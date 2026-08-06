@@ -1,0 +1,8 @@
+# Vivado project artifacts (regenerate locally, don't need to track)
+*.jou
+*.log
+.Xil/
+*.str
+vivado_project/
+*.wdb
+*.pb

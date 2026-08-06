@@ -1,0 +1,140 @@
+# Waveform — VHDL & DSP Academy
+
+A self-contained, local learning app for VHDL-2008, aimed at getting from
+fundamentals through practical DSP building blocks (fixed-point arithmetic,
+FIR/IIR/CIC filters, CORDIC, AXI4-Stream, etc.), using Vivado's own tools —
+no extra installs, no hosting, no account.
+
+Target context: simulation-only for now, conceptually aimed at a
+Zynq UltraScale+ part (no board-specific constraints needed until you
+choose to move something to hardware).
+
+---
+
+## 1. Running the app
+
+Double-click `index.html` — it opens in your default browser and runs
+entirely locally. There is no server, no build step, and no network
+dependency other than loading two Google Fonts on first load (everything
+still works fine offline; it just falls back to system fonts).
+
+Your progress (which modules/tabs you've viewed, coursework checklist,
+quiz scores) is saved via `localStorage` in that browser, tied to this
+file's location on disk. If you ever see progress not saving (some
+browsers restrict `localStorage` for files opened directly via
+`file://`), the fix is to serve the folder over a trivial local HTTP
+server instead of double-clicking it, e.g. from a terminal in this
+folder:
+
+```
+python -m http.server 8000
+```
+
+then open `http://localhost:8000` in your browser. Entirely optional —
+try double-clicking `index.html` first.
+
+---
+
+## 2. Folder structure
+
+```
+vhdl-dsp-academy/
+  index.html, styles.css, app.js   <- the app itself
+  modules/
+    01-combinational-logic/
+      examples/       <- worked examples referenced in the app
+      coursework/      <- skeleton + self-checking testbench
+      solutions/       <- reference solution (don't peek early!)
+    02-... (etc, added as you progress)
+  common/
+    run_sim.tcl              <- template batch simulation driver
+    testbench_template.vhd   <- pattern to copy for new self-checking testbenches
+  README.md (this file)
+```
+
+The app (browser) is where you read theory, browse examples, and take
+quizzes. The **actual VHDL files** live on disk under `modules/` — that's
+what you edit in Vivado (or any text editor) and what gets simulated.
+The app links to the exact path for every file it discusses.
+
+---
+
+## 3. Two ways to simulate your VHDL
+
+Both use Vivado's own simulator (`xsim`) — nothing else to install.
+
+### Option A — Inside Vivado's GUI, Project Mode (recommended — this is your main workflow)
+
+Vivado's own Project Mode is already a full desktop app for exactly this loop: edit a file, click one button, see
+pass/fail and the waveform, no terminal involved. Set it up once per module (a few minutes), then every subsequent
+run is a single click.
+
+1. Open Vivado → **File → New Project**.
+2. Name it and pick a location — anywhere is fine, including a `vivado_project` subfolder inside this
+   `vhdl-dsp-academy` folder.
+3. Project type: **RTL Project**. Leave "Do not specify sources at this time" unchecked if you want to add files
+   now, or check it and add them after — either works.
+4. Add your design source(s) (e.g. `ex2_mux4to1.vhd`, or the coursework skeleton) as **Design Sources**, and the
+   matching testbench (e.g. `ex2_mux4to1_tb.vhd`, or `coursework_tb.vhd`) as a **Simulation Source** — Vivado's
+   "Add Sources" wizard has separate steps for each, don't mix them up.
+5. Default Part: doesn't matter for pure simulation — pick anything, or search for a Zynq UltraScale+ part if you
+   want it to match your eventual target.
+6. Once the project's open, in the **Sources** panel find the testbench under the `sim_1` tree, right-click it, and
+   **Set as Top** (if it isn't already).
+7. In the **Flow Navigator** on the left, click **Run Simulation → Run Behavioral Simulation**.
+
+That's it — Vivado compiles, elaborates, and opens the waveform viewer automatically, with your testbench's
+`report` output (the PASS/FAIL lines) printed in the Tcl Console. From here on, editing a source file and clicking
+**Run Behavioral Simulation** again re-runs the whole thing — no terminal, no retyping paths.
+
+One project can hold every module's files — as you move through the course, just add each new module's sources to
+the same project (or start a fresh project per module, whichever you find tidier) and re-set the top module each time.
+
+<b>One thing to avoid:</b> a `coursework_skeleton.vhd` and its matching `solutions/..._solution.vhd` deliberately
+share the same entity name (they're meant to be swapped in for each other, never compiled together). If you add
+both to the same Vivado project's Sources at once, you'll get a confusing duplicate-entity error that has nothing
+to do with your own code. To peek at a solution, either read the file directly rather than adding it as a source,
+or temporarily remove the skeleton from Sources first.
+
+### Option B — Command line (useful as a fallback, or if you're comfortable in a terminal)
+
+The app's Examples/Coursework tabs include "COPY RUN COMMANDS" buttons that copy the equivalent
+`xvhdl`/`xelab`/`xsim` sequence to your clipboard, for pasting into a Command Prompt window that's had
+`settings64.bat` loaded first (see Vivado's install folder for that script). This is a fine way to get a quick
+pass/fail transcript without opening a project, but Option A is the smoother day-to-day workflow — lean on that one.
+
+---
+
+## 4. Extending the course
+
+Modules 1–15 are fully built — the entire core syllabus, start to finish: Foundations, DSP Core, Systems &
+Integration, Communications, and the Capstone (a resource-shared, FSM-controlled filter that deliberately pulls
+together Modules 3, 5, 6, and 7). Only the optional Module 16 (2D Convolution / Image Processing) remains. The
+app's sidebar shows the full planned syllabus with the rest marked as not-yet-built. To add a module, ask Claude
+(in this chat) something like:
+
+> "Build out module 05 (fixed-point representation) — same structure as module 1: theory, two examples, a
+> ~30 min coursework with a self-checking testbench, and a 5-question quiz."
+
+Claude will write the new `.vhd` files and the corresponding additions to `app.js` for you to drop into this
+folder, keeping the same structure as Module 1. (If you're ever on a plan with Claude Code access, it can do this
+directly inside the folder in one pass — but it's not required; everything here works fine built through chat and
+copied in by hand.)
+
+---
+
+## 5. Planned syllabus
+
+**Foundations** — entities/architectures & combinational logic (built),
+signals/processes/sequential logic, finite state machines, testbenches &
+verification fundamentals.
+
+**DSP Core** — fixed-point number representation, MAC units & pipelining,
+FIR filters, IIR filters & stability, CIC filters (decimation/
+interpolation), CORDIC & FFT concepts.
+
+**Systems & Integration** — clock domain crossing, AXI4-Stream
+interfacing, stimulus generation & signal sources.
+
+**Capstone** — a resource-shared, FSM-controlled filter (ties fixed-point,
+FSMs, and DSP together); optional 2D convolution / image processing.
