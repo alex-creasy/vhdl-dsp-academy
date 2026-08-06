@@ -169,6 +169,25 @@ copied in by hand.)
 
 ---
 
+## 4.5. Bonus / stretch reference files (not yet Vivado-verified)
+
+A few `bonus/` folders exist alongside some modules' usual `examples/coursework/solutions`, holding extensions
+suggested by that module's own stretch-goal content:
+
+- `modules/15-resource-shared-filter/bonus/` — the generalized NUM_TAPS version of the capstone filter (counter-
+  driven FSM instead of fixed named states), tested against a 5-tap kernel.
+- `modules/10-cordic-fft/bonus/` — a small, fixed 4-point radix-2 FFT (`fft4_radix2.vhd`), the honest middle ground
+  between Module 10's FFT theory and a full production core.
+- `modules/14-qpsk-modulation/bonus/` — `qpsk_carrier_mixer.vhd`, the final `tx[n] = I*cos - Q*sin` carrier-mixing
+  stage Module 14's theory (section 14.4) explicitly scoped out.
+
+**These are different from every other file in this course in one important way:** everything else here was
+verified by actually running it through Vivado's simulator. These bonus files were written in a session without
+Vivado available — the underlying math was independently checked (by hand or with a plain Python calculation,
+noted in each file's header), but the VHDL itself has not been compiled or simulated. Treat them as a stretch
+reference to compare your own attempt against, run their testbenches yourself before trusting the results, and
+flag anything that doesn't behave as described.
+
 ## 5. Planned syllabus
 
 **Foundations** — entities/architectures & combinational logic (built),
