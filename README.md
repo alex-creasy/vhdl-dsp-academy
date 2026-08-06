@@ -49,6 +49,9 @@ vhdl-dsp-academy/
   common/
     run_sim.tcl              <- template batch simulation driver
     testbench_template.vhd   <- pattern to copy for new self-checking testbenches
+  tools/
+    lint_content.js          <- sanity-checks app.js after any content edit (see below)
+    new_vivado_project.tcl   <- scaffolds a Vivado project per module/example (see Option C)
   README.md (this file)
 ```
 
@@ -96,6 +99,35 @@ both to the same Vivado project's Sources at once, you'll get a confusing duplic
 to do with your own code. To peek at a solution, either read the file directly rather than adding it as a source,
 or temporarily remove the skeleton from Sources first.
 
+### Option C — Auto-scaffold a project with `tools/new_vivado_project.tcl`
+
+If setting up a fresh project per module/example is starting to feel repetitive, there's a script that does
+Option A's steps 1-5 for you: create the project, add the right design source(s), add the right testbench as a
+simulation source, and set VHDL-2008 as the file type.
+
+From a terminal with Vivado's `bin` directory on PATH, **run from this folder** (`vhdl-dsp-academy`, so its
+relative paths resolve):
+
+```
+vivado -mode batch -source tools/new_vivado_project.tcl -tclargs 7
+```
+
+That creates `vivado_projects/m07_coursework/` with Module 7's coursework skeleton and testbench already added.
+Add a second argument for a specific example instead of the coursework (`ex1`, `ex2`, ...):
+
+```
+vivado -mode batch -source tools/new_vivado_project.tcl -tclargs 7 ex2
+```
+
+For the handful of modules whose coursework pulls in another file (documented in the app's own "Also needed"
+notes — e.g. Module 14's coursework needs Module 7's generic FIR too), the script adds those automatically. Open
+the resulting project in the Vivado GUI, confirm the right testbench is set as top under `sim_1` (right-click →
+Set as Top if Vivado guessed differently), then Run Behavioral Simulation as usual.
+
+**Heads up:** this script was written against Vivado's documented Tcl commands but hasn't been run against a
+real Vivado install (it was built in an environment without one). The file-selection logic has been tested
+directly; the actual `create_project`/`add_files` calls haven't. Treat the first run per module as a trial.
+
 ### Option B — Command line (useful as a fallback, or if you're comfortable in a terminal)
 
 The app's Examples/Coursework tabs include "COPY RUN COMMANDS" buttons that copy the equivalent
@@ -104,6 +136,20 @@ The app's Examples/Coursework tabs include "COPY RUN COMMANDS" buttons that copy
 pass/fail transcript without opening a project, but Option A is the smoother day-to-day workflow — lean on that one.
 
 ---
+
+## 3.5. After editing app.js by hand (or asking Claude to)
+
+`app.js` is a single ~4700-line file with a lot of template-literal HTML inside it — easy to introduce a stray
+unclosed `</div>` or broken backtick without noticing until the page renders oddly. Run the lint script after any
+edit:
+
+```
+node tools/lint_content.js
+```
+
+It checks that `app.js` still parses as valid JavaScript, that every `<div>` has a matching `</div>` across the
+whole file, and prints a per-module content summary (foundation/stretch callout counts, quiz question counts) so
+you can eyeball whether a module still matches the established shape.
 
 ## 4. Extending the course
 
