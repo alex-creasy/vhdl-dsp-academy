@@ -33,6 +33,16 @@
 
     <nav class="lanes" id="lanes"><!-- populated by app.js --></nav>
 
+    <div class="nav-tools">
+      <button class="nav-tool-btn" id="navReviewBtn" onclick="selectView('review')">
+        <span class="nav-tool-icon">&#8635;</span> Review Weak Spots
+        <span class="nav-tool-badge" id="weakSpotBadge" hidden>0</span>
+      </button>
+      <button class="nav-tool-btn" id="navGlossaryBtn" onclick="selectView('glossary')">
+        <span class="nav-tool-icon">&#9678;</span> Glossary
+      </button>
+    </div>
+
     <div class="sidebar-footer">
       <div class="target-chip">
         <span class="chip-dot"></span> TARGET: Zynq UltraScale+ &middot; sim-only
@@ -60,6 +70,8 @@
     <section class="panel" id="panel-examples" hidden></section>
     <section class="panel" id="panel-coursework" hidden></section>
     <section class="panel" id="panel-quiz" hidden></section>
+    <section class="panel view-panel" id="panel-review" hidden></section>
+    <section class="panel view-panel" id="panel-glossary" hidden></section>
   </main>
 </div>
 

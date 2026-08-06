@@ -4481,9 +4481,59 @@ end case;`)}
 
 MODULE_CONTENT.m15 = M15;
 
+// ---------- GLOSSARY ----------
+// VHDL syntax + DSP terms referenced across the course, compiled into one searchable reference.
+// "module" is where each term is introduced/most relevant, used to link back via goToModuleTheory().
+const GLOSSARY = [
+  { term: "entity", module: "m01", def: "The black-box interface of a VHDL design unit — its ports, with no behaviour. Paired with an architecture." },
+  { term: "architecture", module: "m01", def: "The implementation bound to an entity — what actually happens electrically. Dataflow, behavioural, and structural are the three styles this course uses." },
+  { term: "concurrent statement", module: "m01", def: "A statement outside any process (e.g. <code>y &lt;= a and b;</code>) that executes continuously and simultaneously with every other concurrent statement — no top-to-bottom order." },
+  { term: "process", module: "m02", def: "A block of sequential (top-to-bottom) VHDL, the only place assignments happen in order. Runs whenever a signal in its sensitivity list changes." },
+  { term: "sensitivity list", module: "m01", def: "The list of signals in <code>process(...)</code> that trigger the process to re-run. Must include every signal read inside, or simulation can disagree with synthesized hardware." },
+  { term: "signal vs. variable", module: "m02", def: "A signal's new value isn't visible until the process suspends (models a real wire's delay); a variable updates immediately within the same process execution. This distinction is Module 2's central lesson." },
+  { term: "rising_edge(clk)", module: "m02", def: "The standard VHDL idiom for detecting a clock's rising edge inside a process — the trigger for essentially every register in this course." },
+  { term: "generic", module: "m06", def: "A way to parameterize an entity's port widths (or other values) at instantiation time, e.g. <code>DATA_WIDTH : integer := 8</code>, letting one entity serve many configurations." },
+  { term: "for...generate", module: "m07", def: "Instantiates a variable number of identical hardware structures at elaboration time, based on a generic — e.g. one multiplier per FIR tap, however many taps there are." },
+  { term: "component instantiation", module: "m01", def: "Wiring up a previously-defined entity as a sub-block inside another architecture (structural style), connecting its ports via a port map." },
+  { term: "std_logic / std_logic_vector", module: "m01", def: "std_logic is a single 9-value wire ('0','1','Z','X','U'...); std_logic_vector is a bus (array) of them — not inherently numeric." },
+  { term: "signed / unsigned", module: "m05", def: "numeric_std types that give std_logic_vector-like buses actual numeric meaning, enabling +, -, and * with correct two's-complement or unsigned semantics." },
+  { term: "VHDL-2008", module: "m01", def: "The language standard this course targets throughout — notably allows readable 'out' ports and process(all) auto-sensitivity, among other conveniences over VHDL-93/2002." },
+  { term: "delta cycle", module: "m01", def: "A zero-time simulation step used to propagate signal updates within a single simulated instant, before time itself advances. Why chained concurrent assignments 'settle' correctly within one clock edge." },
+  { term: "testbench", module: "m04", def: "A simulation-only VHDL file that drives a design's inputs and checks its outputs, usually reporting PASS/FAIL. Never synthesized into real hardware." },
+  { term: "fixed-point / Q format", module: "m05", def: "Representing fractional numbers using integer hardware by fixing an implied binary point position, e.g. Q1.7 — the standard way FPGAs handle non-integer DSP values." },
+  { term: "saturation vs. wraparound", module: "m05", def: "Two ways a fixed-width value can misbehave on overflow: wraparound silently flips to the opposite sign (dangerous); saturation clamps at the max/min representable value (a deliberate, safer choice)." },
+  { term: "MAC (multiply-accumulate)", module: "m06", def: "The <code>acc &lt;= acc + (a * b)</code> pattern underlying FIR filters, correlators, and matrix multiplication — the reason FPGAs dedicate hard DSP48 silicon to it." },
+  { term: "pipelining", module: "m06", def: "Splitting a long combinational chain into shorter registered stages to allow a higher clock frequency, at the cost of added latency (results take more cycles to appear)." },
+  { term: "latency vs. throughput", module: "m06", def: "Latency is how long one specific result takes to appear; throughput is how often a NEW result appears. Pipelining trades latency for either unchanged or improved throughput." },
+  { term: "critical path / propagation delay", module: "m06", def: "The longest chain of gate delays between two registers — the clock period must exceed it, or timing fails. What Vivado's static timing analysis checks." },
+  { term: "convolution / FIR filter", module: "m07", def: "A Finite Impulse Response filter computes each output as a weighted sum of current and past inputs — mathematically the discrete convolution of the input with the coefficient sequence." },
+  { term: "IIR filter / feedback", module: "m08", def: "A filter whose output depends on past OUTPUTS as well as inputs (feedback), letting it achieve a given response with far fewer coefficients than FIR — at the cost of possible instability." },
+  { term: "stability / poles", module: "m08", def: "An IIR filter is stable iff every pole of its transfer function lies strictly inside the unit circle in the z-plane. Fixed-point coefficient rounding can nudge a pole across that boundary." },
+  { term: "Direct Form I / II", module: "m08", def: "Two standard IIR structures; Direct Form II rearranges the computation so feedforward and feedback paths share one delay line, needing fewer registers than Direct Form I." },
+  { term: "CIC filter", module: "m09", def: "Cascaded Integrator-Comb filter — changes sample rate (decimation/interpolation) using only adders and delay registers, no multipliers at all." },
+  { term: "decimation / interpolation", module: "m09", def: "Decimation lowers a signal's sample rate by discarding samples; interpolation raises it by manufacturing new ones in between." },
+  { term: "CORDIC", module: "m10", def: "COordinate Rotation DIgital Computer — computes rotations, sin/cos, magnitude and phase using only shifts and adds, no multiplier." },
+  { term: "FFT / DFT / butterfly", module: "m10", def: "The Fast Fourier Transform computes the exact same result as the direct Discrete Fourier Transform in O(N log N) instead of O(N&sup2;), built from simple 2-in/2-out 'butterfly' combine operations." },
+  { term: "twiddle factor", module: "m10", def: "One of the complex e^(-j&middot;2&pi;&middot;k/N) constants an FFT butterfly multiplies by — the value Euler's formula reduces to a cos/sin pair." },
+  { term: "metastability", module: "m11", def: "An unstable, briefly-undefined flip-flop output voltage caused by sampling a changing input during setup/hold time — the core risk any clock domain crossing must guard against." },
+  { term: "double-flop synchronizer", module: "m11", def: "Two flip-flops in series, both clocked by the destination domain, with no logic between them — the standard technique for safely crossing a single-bit level signal between clock domains." },
+  { term: "MTBF (synchronizer)", module: "m11", def: "Mean Time Between Failures — the statistical measure of how often a synchronizer might fail to resolve metastability in time; deeper synchronizer chains push MTBF higher." },
+  { term: "Gray code", module: "m11", def: "A numbering scheme where only one bit changes between consecutive values — used for multi-bit CDC (e.g. async FIFO pointers) so a synchronizer never reads a spurious in-between value." },
+  { term: "AXI4-Stream / TVALID / TREADY", module: "m12", def: "The standard point-to-point streaming interface. A transfer happens exactly when TVALID (source has data) AND TREADY (destination can accept) are both high on the same cycle." },
+  { term: "backpressure", module: "m12", def: "A destination's ability to say 'not yet' (TREADY low), forcing the source to hold its data stable rather than advance — never dropping or duplicating data." },
+  { term: "TLAST", module: "m12", def: "An optional AXI4-Stream signal marking the final beat of a packet, turning an otherwise endless stream into discrete framed transfers." },
+  { term: "DDS (Direct Digital Synthesis)", module: "m13", def: "The standard hardware technique for generating a sine wave: a free-running phase accumulator indexes into a precomputed sine lookup table; frequency is set purely by the increment size." },
+  { term: "LFSR", module: "m13", def: "Linear Feedback Shift Register — a shift register with XOR feedback from specific tap positions, producing a deterministic pseudo-random bit sequence with no multiplier." },
+  { term: "QPSK / constellation / I-Q", module: "m14", def: "Quadrature Phase Shift Keying encodes 2 bits per symbol as one of 4 carrier phases, represented in hardware as an (I, Q) coordinate pair rather than an angle directly." },
+  { term: "pulse shaping / Nyquist ISI criterion", module: "m14", def: "Lowpass-filtering I/Q streams before transmission to avoid spreading energy across frequencies; the Nyquist criterion requires a pulse shape that's zero at every OTHER symbol's sampling instant to avoid intersymbol interference." },
+  { term: "resource sharing / time-multiplexing", module: "m15", def: "Reusing one multiplier for many taps by feeding it a different (data, coefficient) pair each cycle via a mux, trading throughput (more cycles per result) for far fewer resources." },
+  { term: "DSP48 slice", module: "m06", def: "Dedicated hard silicon on AMD/Xilinx FPGAs (including the Zynq UltraScale+) purpose-built for fast multiply-accumulate, including a pre-adder and internal pipeline registers." },
+];
+
 // ---------- RENDERING ----------
 let currentModuleId = "m01";
 let currentTab = "theory";
+let currentView = "module"; // "module" | "review" | "glossary"
 
 function flatModules() {
   return SYLLABUS.flatMap(g => g.items);
@@ -4500,7 +4550,7 @@ function renderSidebar() {
     group.items.forEach(mod => {
       const state = moduleState(mod);
       const lane = document.createElement("div");
-      lane.className = "lane" + (mod.id === currentModuleId ? " active" : "") + (mod.state === "todo" ? " locked" : "");
+      lane.className = "lane" + (currentView === "module" && mod.id === currentModuleId ? " active" : "") + (mod.state === "todo" ? " locked" : "");
       lane.innerHTML = `
         <svg class="lane-wave state-${state === 'high' ? 'high' : (state === 'low' ? 'low' : 'progress')}" viewBox="0 0 56 22">
           <path d="${waveformPath(state)}" />
@@ -4518,6 +4568,13 @@ function renderSidebar() {
   const complete = built.filter(m => moduleState(m) === "high");
   document.getElementById("overallProgress").textContent =
     `${complete.length} / ${flatModules().length} MODULES HIGH`;
+
+  document.getElementById("navReviewBtn").classList.toggle("active", currentView === "review");
+  document.getElementById("navGlossaryBtn").classList.toggle("active", currentView === "glossary");
+  const weakCount = computeWeakSpots().length;
+  const badge = document.getElementById("weakSpotBadge");
+  badge.hidden = weakCount === 0;
+  badge.textContent = String(weakCount);
 }
 
 function waveformPath(state) {
@@ -4531,7 +4588,39 @@ function selectModule(id) {
   const mod = flatModules().find(m => m.id === id);
   if (!mod || mod.state === "todo") return;
   currentModuleId = id;
+  currentView = "module";
   render();
+}
+
+function selectView(view) {
+  currentView = view;
+  render();
+}
+
+function goToModuleQuiz(id) {
+  currentModuleId = id;
+  currentView = "module";
+  currentTab = "quiz";
+  render();
+}
+
+function goToModuleTheory(id) {
+  currentModuleId = id;
+  currentView = "module";
+  currentTab = "theory";
+  render();
+}
+
+function showMainSection(view) {
+  document.getElementById("tabbar").hidden = (view !== "module");
+  document.getElementById("moduleHeading").hidden = (view !== "module");
+  if (view !== "module") {
+    ["theory","examples","coursework","quiz"].forEach(t => {
+      document.getElementById("panel-" + t).hidden = true;
+    });
+  }
+  document.getElementById("panel-review").hidden = (view !== "review");
+  document.getElementById("panel-glossary").hidden = (view !== "glossary");
 }
 
 function switchTab(tab) {
@@ -4543,6 +4632,88 @@ function switchTab(tab) {
   if (tab === "theory" || tab === "examples") markTouched(tab);
 }
 
+// ---------- REVIEW WEAK SPOTS ----------
+function computeWeakSpots() {
+  const spots = [];
+  flatModules().forEach(mod => {
+    const content = MODULE_CONTENT[mod.id];
+    const p = progress[mod.id];
+    if (!content || !p || typeof p.quizAnswers !== "object" || !p.quizAnswers) return;
+    Object.entries(p.quizAnswers).forEach(([qiStr, oi]) => {
+      const qi = Number(qiStr);
+      const q = content.quiz[qi];
+      if (!q) return;
+      if (Number(oi) !== q.correct) {
+        spots.push({
+          moduleId: mod.id,
+          moduleTitle: mod.title,
+          qText: q.q,
+          chosenText: q.options[Number(oi)],
+          correctText: q.options[q.correct],
+        });
+      }
+    });
+  });
+  return spots;
+}
+
+function renderReviewView() {
+  showMainSection("review");
+  const spots = computeWeakSpots();
+  const el = document.getElementById("panel-review");
+  let html = `<div class="module-heading">
+    <h1>Review Weak Spots</h1>
+    <p>Every quiz question currently marked wrong, across all 15 modules — answer it again correctly on that
+    module's Check tab to clear it from this list.</p>
+  </div>`;
+  if (spots.length === 0) {
+    html += `<div class="locked-msg">No weak spots right now — either no quizzes attempted yet, or everything
+      answered is currently correct. Nothing to review.</div>`;
+  } else {
+    html += `<div class="weak-spot-list">`;
+    spots.forEach(s => {
+      html += `<div class="weak-spot-item">
+        <div class="weak-spot-module" onclick="goToModuleQuiz('${s.moduleId}')">${s.moduleId.toUpperCase()} — ${s.moduleTitle} &rarr;</div>
+        <div class="weak-spot-q">${s.qText}</div>
+        <div class="weak-spot-answer wrong">Your answer: ${s.chosenText}</div>
+        <div class="weak-spot-answer right">Correct answer: ${s.correctText}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ---------- GLOSSARY ----------
+function renderGlossaryView() {
+  showMainSection("glossary");
+  const el = document.getElementById("panel-glossary");
+  el.innerHTML = `<div class="module-heading">
+      <h1>Glossary</h1>
+      <p>VHDL syntax and DSP terms used across all 15 modules, in one searchable place. Click a module tag to
+      jump to where a term was introduced.</p>
+    </div>
+    <input type="text" class="glossary-search" id="glossarySearch" placeholder="Search terms or definitions...">
+    <div class="glossary-list" id="glossaryList"></div>`;
+  document.getElementById("glossarySearch").addEventListener("input", (e) => paintGlossary(e.target.value));
+  paintGlossary("");
+}
+
+function paintGlossary(query) {
+  const q = query.trim().toLowerCase();
+  const listEl = document.getElementById("glossaryList");
+  const filtered = GLOSSARY.filter(g => !q || g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q));
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="locked-msg">No terms match "${query.replace(/</g,"&lt;")}".</div>`;
+    return;
+  }
+  listEl.innerHTML = filtered.map(g => `
+    <div class="glossary-item">
+      <div class="glossary-term">${g.term} <span class="glossary-tag" onclick="goToModuleTheory('${g.module}')">${g.module.toUpperCase()}</span></div>
+      <div class="glossary-def">${g.def}</div>
+    </div>`).join("");
+}
+
 function markTouched(field) {
   const p = progress[currentModuleId] || {};
   p[field] = true;
@@ -4552,6 +4723,10 @@ function markTouched(field) {
 }
 
 function render() {
+  if (currentView === "review") { renderReviewView(); renderSidebar(); return; }
+  if (currentView === "glossary") { renderGlossaryView(); renderSidebar(); return; }
+
+  showMainSection("module");
   const mod = flatModules().find(m => m.id === currentModuleId);
   const content = MODULE_CONTENT[currentModuleId];
   document.getElementById("moduleIndex").textContent = mod.id.toUpperCase();
@@ -4599,7 +4774,8 @@ function toggleSolution() {
 function renderQuiz(content) {
   const el = document.getElementById("panel-quiz");
   if (!content) { el.innerHTML = placeholderHTML(); return; }
-  let html = `<h2>Quick check — Module 1</h2><p>Five questions. Answer all to mark this module complete on the sidebar.</p>`;
+  const mod = flatModules().find(m => m.id === currentModuleId);
+  let html = `<h2>Quick check — ${mod ? mod.id.toUpperCase() : ""}</h2><p>${content.quiz.length} questions. Answer all to mark this module complete on the sidebar.</p>`;
   content.quiz.forEach((q, qi) => {
     html += `<div class="quiz-q"><div class="quiz-q-text">${qi+1}. ${q.q}</div><div class="quiz-options">`;
     q.options.forEach((opt, oi) => {
