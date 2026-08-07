@@ -5,7 +5,9 @@
   "description": "Waveform \u2014 VHDL & DSP Academy. Stage 1 scaffold: typed, schema-validated content on Vite + Preact.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/dev.mjs",
+    "dev:web": "vite",
+    "dev:sim": "python tools/waveform_server.py --no-browser",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

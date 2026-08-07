@@ -14,13 +14,25 @@ You need Node 18+ (check with `node --version`).
 ```
 cd C:\Users\User\OneDrive\Documents\vhdl-dsp-academy
 npm install
-npm run check      # typecheck + content validation
 npm run dev        # opens http://localhost:5173/app.html
 ```
 
-For the RUN buttons to work, start the Python helper in a second terminal as
-usual (`start_waveform.bat`). The dev server proxies `/api` to it on port
-8756, so both halves are on one origin and there's no CORS setup.
+**One command, one window.** `npm run dev` starts both halves — the Vite dev
+server and the Python simulator helper — and shuts both down on Ctrl+C. Output
+is tagged `[web]` and `[sim]`.
+
+Two processes are genuinely necessary: a browser page cannot launch Vivado,
+which is the whole reason the helper exists. Two *terminals* were not, and the
+helper no longer opens its own browser tab either.
+
+| | |
+|---|---|
+| `npm run dev` | both halves (what you want) |
+| `npm run dev:web` | Vite only — no simulation |
+| `npm run dev:sim` | helper only |
+| `start_waveform.bat` | legacy app, double-clickable, no Node needed |
+
+Then `npm run check` in another window for typecheck + validation + tests.
 
 > **⚠️ OneDrive note.** `npm install` creates `node_modules/` — tens of
 > thousands of small files. OneDrive will try to sync every one of them, which
