@@ -26,3 +26,7 @@ node_modules/
 dist/
 .vite/
 *.tsbuildinfo
+
+# Your own progress through the course, mirrored from the browser
+progress.json
+progress.json.tmp

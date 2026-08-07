@@ -17,7 +17,12 @@
 import type { Module } from "../schema";
 // From model.ts, not schema.ts: model has no runtime dependencies, which
 // keeps this file (and its tests) free of zod and the bundler.
-import { allItemsChecked } from "../model";
+// Explicit .ts: this is a RUNTIME import and tools/test_progress.ts runs
+// this file through plain node, which won't resolve extensionless
+// relative paths. Vite and tsc both accept the extension, so it costs
+// nothing and keeps the module testable without a bundler -- the same
+// convention analyse.ts follows.
+import { allItemsChecked } from "../model.ts";
 
 const KEY = "waveform_progress_v2";
 const LEGACY_KEY = "waveform_progress_v1";
@@ -95,6 +100,94 @@ export function save(p: ProgressMap): void {
   } catch {
     /* storage unavailable (private mode, quota) — progress just won't persist */
   }
+  mirrorToDisk(p);
+}
+
+/* ---------- disk mirror ---------- */
+
+/*
+ * localStorage stays the live store: it is synchronous, needs no helper
+ * running, and every read path in the app already assumes it. Disk is a
+ * MIRROR, written after each save, so that clearing a browser cache
+ * doesn't end a multi-month course.
+ *
+ * Deliberately one-directional in normal use. Two-way sync would need
+ * conflict resolution between a browser and a file that can both change,
+ * and getting that subtly wrong silently loses work — a much worse
+ * failure than the one it would fix.
+ */
+
+const DISK_URL = "/api/progress";
+const MIRROR_DELAY_MS = 800;
+
+let pending: ReturnType<typeof setTimeout> | undefined;
+
+/** Write to disk, debounced. Best-effort: no helper, no mirror, no fuss. */
+export function mirrorToDisk(p: ProgressMap): void {
+  if (typeof fetch !== "function") return;
+  if (pending !== undefined) clearTimeout(pending);
+  pending = setTimeout(() => {
+    pending = undefined;
+    void fetch(DISK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modules: p }),
+    }).catch(() => {
+      /* helper not running — localStorage still holds everything */
+    });
+  }, MIRROR_DELAY_MS);
+}
+
+/** The mirrored copy, or null if there isn't a usable one. */
+export async function loadFromDisk(): Promise<ProgressMap | null> {
+  if (typeof fetch !== "function") return null;
+  try {
+    const r = await fetch(DISK_URL, { cache: "no-store" });
+    if (!r.ok) return null;
+    const doc: unknown = await r.json();
+    if (!doc || typeof doc !== "object") return null;
+    const mods = (doc as { modules?: unknown }).modules;
+    if (!mods || typeof mods !== "object") return null;
+    return mods as ProgressMap;
+  } catch {
+    return null;
+  }
+}
+
+/** Has anything actually been recorded? An empty object is not progress. */
+export function isEmpty(p: ProgressMap | null | undefined): boolean {
+  if (!p) return true;
+  return Object.values(p).every(
+    (m) =>
+      !m ||
+      (!m.theory &&
+        !m.examples &&
+        m.quizScore === undefined &&
+        Object.keys(m.checks ?? {}).length === 0 &&
+        Object.keys(m.quizAnswers ?? {}).length === 0),
+  );
+}
+
+/**
+ * Which copy to start from.
+ *
+ * The rule is deliberately blunt: the disk copy is adopted ONLY when
+ * there is nothing local to lose. That covers the case this exists for --
+ * a cleared cache, a new browser profile -- while making it impossible
+ * for a stale file to overwrite work done in this browser.
+ *
+ * The cost is that two browsers won't merge; the last one to save wins
+ * the file. Preferring the newer timestamp would look smarter and would
+ * silently discard whichever session happened to be behind, which is the
+ * failure worth avoiding.
+ */
+export function chooseProgress(
+  local: ProgressMap,
+  disk: ProgressMap | null,
+): ProgressMap {
+  if (!isEmpty(local)) return local;
+  if (disk && !isEmpty(disk)) return disk;
+  return local;
 }
 
 /* ---------- derived state ---------- */

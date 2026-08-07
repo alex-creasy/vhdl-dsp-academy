@@ -59,6 +59,12 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Where progress is mirrored. localStorage remains the live store -- it is
+# synchronous and works with the helper switched off -- but a browser
+# cache clear should not end a multi-month course, so every save is also
+# written here. Gitignored: this is your progress, not the repo's.
+PROGRESS_PATH = os.path.join(ROOT, "progress.json")
 EXERCISES_PATH = os.path.join(ROOT, "exercises.json")
 CONFIG_PATH = os.path.join(ROOT, "waveform_config.json")
 WORK_DIR = os.path.join(ROOT, ".sim_work")
@@ -537,6 +543,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/exercises"):
             return self._send_json(self.exercises)
 
+        if self.path.startswith("/api/progress"):
+            return self._do_progress_get()
+
         full = self._safe_path(self.path)
         if not full or not os.path.isfile(full):
             self.send_error(404, "Not found")
@@ -671,7 +680,57 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return None, "Malformed JSON body."
 
+    def _do_progress_get(self):
+        try:
+            with open(PROGRESS_PATH, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+        except (IOError, OSError):
+            # No file yet is the normal first-run case, not an error.
+            return self._send_json({"version": 2, "savedAt": None, "modules": {}})
+        except ValueError as exc:
+            # Corrupt file: say so rather than returning {} and letting the
+            # app quietly conclude there was no progress to restore.
+            return self._send_json(
+                {"error": "progress.json is not valid JSON (%s)" % exc}, 500)
+        if not isinstance(doc, dict) or not isinstance(doc.get("modules"), dict):
+            return self._send_json({"error": "progress.json has an unexpected shape"}, 500)
+        return self._send_json(doc)
+
+    def _do_progress_post(self):
+        payload, err = self._read_payload()
+        if err:
+            return self._send_json({"error": err}, 400)
+        modules = payload.get("modules")
+        if not isinstance(modules, dict):
+            return self._send_json({"error": "expected {\"modules\": {...}}"}, 400)
+
+        doc = {
+            "version": 2,
+            "savedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "modules": modules,
+        }
+        # Write to a temp file and rename. A half-written progress.json is
+        # worse than none: it would parse-fail on next load and look like
+        # the course had been reset. os.replace is atomic on both POSIX and
+        # Windows, which matters here because the folder is OneDrive-synced
+        # and can be touched mid-write.
+        tmp = PROGRESS_PATH + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(doc, f, indent=2)
+            os.replace(tmp, PROGRESS_PATH)
+        except (IOError, OSError) as exc:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return self._send_json({"error": "could not write progress: %s" % exc}, 500)
+        return self._send_json(
+            {"ok": True, "savedAt": doc["savedAt"], "modules": len(modules)})
+
     def do_POST(self):
+        if self.path.startswith("/api/progress"):
+            return self._do_progress_post()
         if self.path.startswith("/api/save"):
             return self._do_save()
         if self.path.startswith("/api/revert"):

@@ -449,6 +449,86 @@ def test_ghdl_end_to_end(mock_dir):
             pass
 
 
+def test_progress_endpoint():
+    """The progress mirror. It writes exactly one file and must not be
+    coaxed into writing anywhere else, or into corrupting the file it
+    owns -- a half-written progress.json parses as failure and looks
+    identical to a reset course."""
+    print("\n[6] /api/progress mirror")
+    path = os.path.join(ROOT, "progress.json")
+    existing = None
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            existing = f.read()
+    try:
+        if existing is not None:
+            os.remove(path)
+
+        # A missing file is the normal first run, not an error.
+        st, body = 0, None
+        try:
+            with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
+                st, body = r.status, json.load(r)
+        except Exception as exc:
+            check("GET with no file succeeds", False, str(exc))
+            return
+        check("GET with no file returns 200", st == 200)
+        check("...with an empty module map", body.get("modules") == {})
+        check("...and no savedAt", body.get("savedAt") is None)
+
+        st, body = post_to("/api/progress", {"modules": {"m07": {"theory": True}}})
+        check("POST accepts a module map", st == 200 and body.get("ok") is True)
+        check("...reports what it wrote", body.get("modules") == 1)
+        check("...and stamps a time", bool(body.get("savedAt")))
+        check("file exists on disk", os.path.isfile(path))
+
+        with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
+            body = json.load(r)
+        check("GET returns what was POSTed",
+              body.get("modules", {}).get("m07", {}).get("theory") is True)
+
+        # Shape validation: anything that isn't a module map is refused
+        # rather than written, because the file it would replace is the
+        # user's only backup.
+        for name, payload in [("a list", {"modules": []}),
+                              ("a string", {"modules": "nope"}),
+                              ("nothing at all", {}),
+                              ("null", {"modules": None})]:
+            st, body = post_to("/api/progress", payload)
+            check("rejects %s" % name, st == 400 and "error" in (body or {}))
+
+        with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
+            body = json.load(r)
+        check("a rejected write left the good file intact",
+              body.get("modules", {}).get("m07", {}).get("theory") is True)
+
+        # Overwriting is the normal path -- every save replaces the file.
+        st, body = post_to("/api/progress", {"modules": {"m01": {}, "m02": {}}})
+        check("overwrite succeeds", st == 200)
+        with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
+            body = json.load(r)
+        check("...and fully replaces, not merges",
+              "m07" not in body.get("modules", {}))
+
+        # No temp file should survive a successful write.
+        check("no .tmp left behind", not os.path.exists(path + ".tmp"))
+
+        # A corrupt file must announce itself rather than reporting {} --
+        # "no progress found" would send the app on to overwrite it.
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{ this is not json")
+        st = get_status("/api/progress")
+        check("corrupt file reports an error, not emptiness", st == 500)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        if existing is not None:
+            with open(path, "wb") as f:
+                f.write(existing)
+
+
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
         print("exercises.json missing — run: python tools/sync_exercises.py")
@@ -511,6 +591,7 @@ def main():
         # Needs the live server, so it runs here rather than with the
         # unit-level checks after shutdown.
         test_save_endpoint()
+        test_progress_endpoint()
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m01"})
