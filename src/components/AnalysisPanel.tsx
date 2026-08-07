@@ -98,7 +98,16 @@ export default function AnalysisPanel(props: Props) {
     return () => { cancelled = true; removeEventListener("focus", load); };
   }, [vcdPath]);
 
-  const result = useMemo(() => {
+  // An explicit discriminant rather than relying on `in` narrowing. The
+  // two outcomes have no field in common, so `"missing" in result` LOOKS
+  // like it should narrow -- but the inferred union widened and tsc
+  // flagged both fields as possibly undefined. A tag costs one property
+  // and makes the narrowing something the compiler can't get wrong.
+  type Result =
+    | { ok: false; missing: string[]; available: string[] }
+    | { ok: true; comparison: Comparison; vcd: Vcd; outWidth: number };
+
+  const result = useMemo<Result | null>(() => {
     if (!vcdText) return null;
     const vcd: Vcd = parseVcd(vcdText);
     const find = (n: string) => vcd.signals.find((s) => s.name === n);
@@ -107,9 +116,10 @@ export default function AnalysisPanel(props: Props) {
     const yout = find(props.output);
     if (!clk || !xin || !yout) {
       return {
+        ok: false,
         missing: [props.clock, props.input, props.output].filter((n) => !find(n)),
         available: vcd.signals.map((s) => s.name),
-      } as const;
+      };
     }
     const c = compare({
       clock: clk,
@@ -121,7 +131,7 @@ export default function AnalysisPanel(props: Props) {
       latency: props.latency,
       skew: props.skew,
     });
-    return { comparison: c, vcd, outWidth: yout.width } as const;
+    return { ok: true, comparison: c, vcd, outWidth: yout.width };
   }, [vcdText, props.clock, props.input, props.output, props.latency, props.skew]);
 
   if (!vcdText) {
@@ -142,20 +152,28 @@ export default function AnalysisPanel(props: Props) {
     );
   }
 
-  if (result && "missing" in result) {
+  // Not `if (!result)` plus a non-null assertion later: narrowing the
+  // union here means the success branch below needs no `!` at all, so a
+  // future edit can't silently dereference the failure shape.
+  if (!result || !result.ok) {
+    const missing = result?.missing ?? [];
+    const available = result?.available ?? [];
     return (
       <div class="analysis">
         <div class="analysis-head">{props.title ?? "Measured vs ideal"}</div>
         <div class="analysis-empty">
-          Couldn't find {result.missing.map((m) => <code>{m}</code>).reduce((a, b) => <>{a}, {b}</>)}{" "}
-          in the waveform. Signals present: {result.available.join(", ")}.
+          Couldn't find{" "}
+          {missing.map((m, i) => (
+            <>{i > 0 && ", "}<code>{m}</code></>
+          ))}{" "}
+          in the waveform. Signals present: {available.join(", ") || "none"}.
         </div>
       </div>
     );
   }
 
-  const c: Comparison = result!.comparison;
-  const lsb = resolution(Q(result!.outWidth, props.outputFracBits));
+  const c: Comparison = result.comparison;
+  const lsb = resolution(Q(result.outWidth, props.outputFracBits));
   const guess = estimateLatency(c.measured, c.reference);
 
   // One set of axes for both traces, so the comparison is visual as well
@@ -277,7 +295,7 @@ export default function AnalysisPanel(props: Props) {
           sample 0
         </text>
         <text class="sigplot-tick" x={W - R} y={H - B + 14} text-anchor="end">
-          {known.length - 1} ({formatTime(c.times.at(-1) ?? 0, result!.vcd.timescale)})
+          {known.length - 1} ({formatTime(c.times.at(-1) ?? 0, result.vcd.timescale)})
         </text>
       </svg>
 
