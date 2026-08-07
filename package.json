@@ -2,7 +2,7 @@
   "name": "waveform-vhdl-dsp-academy",
   "version": "2.0.0-alpha.1",
   "private": true,
-  "description": "Waveform — VHDL & DSP Academy. Stage 1 scaffold: typed, schema-validated content on Vite + Preact.",
+  "description": "Waveform \u2014 VHDL & DSP Academy. Stage 1 scaffold: typed, schema-validated content on Vite + Preact.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,8 @@
     "verify:migration": "python tools/verify_migration.py --all",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
     "lint:legacy": "node tools/lint_content.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:visuals && npm run lint:legacy"
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:visuals && npm run lint:legacy",
+    "test:vcd": "node --experimental-strip-types tools/test_vcd.ts"
   },
   "dependencies": {
     "preact": "^10.24.3",

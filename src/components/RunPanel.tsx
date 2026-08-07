@@ -10,6 +10,7 @@
 import { useState } from "preact/hooks";
 import { getExercise } from "~/lib/exercises";
 import { run, commandsFor, type RunResult, type HelperStatus } from "~/lib/api";
+import WaveformViewer from "./WaveformViewer";
 
 interface Props {
   exercise: string;
@@ -22,6 +23,26 @@ export default function RunPanel({ exercise, label, helper }: Props) {
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string>("");
   const [copied, setCopied] = useState("");
+  // The VCD is fetched on demand rather than shipped with the result:
+  // these run to megabytes on longer simulations, and most runs are
+  // read as a pass/fail transcript without anyone opening the waveform.
+  const [waves, setWaves] = useState<string | null>(null);
+  const [loadingWaves, setLoadingWaves] = useState(false);
+  const [wavesError, setWavesError] = useState("");
+
+  const loadWaves = async (path: string) => {
+    setLoadingWaves(true);
+    setWavesError("");
+    try {
+      const r = await fetch("/" + path.replace(/^\/+/, ""));
+      if (!r.ok) throw new Error(`Could not read ${path} (HTTP ${r.status})`);
+      setWaves(await r.text());
+    } catch (e) {
+      setWavesError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingWaves(false);
+    }
+  };
 
   const ex = getExercise(exercise);
   if (!ex) {
@@ -38,6 +59,10 @@ export default function RunPanel({ exercise, label, helper }: Props) {
     setError("");
     setResult(null);
     try {
+      // Drop any waveform from the previous run before showing the new
+      // result, or the old trace sits under a fresh transcript.
+      setWaves(null);
+      setWavesError("");
       setResult(await run(exercise, gui));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -142,10 +167,22 @@ export default function RunPanel({ exercise, label, helper }: Props) {
           </div>
           {result.vcd && (
             <div class="sim-vcd">
-              Waveform captured: <code>{result.vcd}</code>
-              {result.vcdBytes ? ` (${Math.round(result.vcdBytes / 1024)} kB)` : ""}
+              <button
+                class="btn-secondary"
+                type="button"
+                onClick={() => (waves ? setWaves(null) : loadWaves(result.vcd!))}
+                disabled={loadingWaves}
+              >
+                {loadingWaves ? "LOADING…" : waves ? "HIDE WAVEFORM" : "◳ SHOW WAVEFORM"}
+              </button>
+              <span class="sim-vcd-meta">
+                <code>{result.vcd}</code>
+                {result.vcdBytes ? ` · ${Math.round(result.vcdBytes / 1024)} kB` : ""}
+              </span>
             </div>
           )}
+          {waves && <WaveformViewer text={waves} />}
+          {wavesError && <div class="sim-out sim-error">{wavesError}</div>}
           <pre class="sim-transcript">{result.transcript}</pre>
         </div>
       )}
