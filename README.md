@@ -14,7 +14,14 @@ choose to move something to hardware).
 ## 1. Running the app
 
 **Recommended: double-click `start_waveform.bat`.** This starts a small local
-helper and opens the app in your browser. With the helper running, every
+helper and opens the app in your browser.
+
+> **If it complains about Python / the Microsoft Store:** Windows ships a
+> placeholder `python.exe` that does nothing but advertise the Store, and it
+> sits on your PATH by default. `start_waveform.bat` detects and skips it, and
+> falls back to **the Python that Vivado already bundles** — so you usually
+> don't need to install anything. If it still can't find one, run
+> `check_python.bat` for a report on what's actually on your machine. With the helper running, every
 exercise gets a real **▶ RUN SIMULATION** button — press it and the compile,
 elaborate and simulate steps happen for you, with the PASS/FAIL transcript
 appearing inline in the page. Leave the console window it opens alone while
@@ -64,6 +71,7 @@ vhdl-dsp-academy/
     testbench_template.vhd   <- pattern to copy for new self-checking testbenches
   index.html, styles.css, app.js, visuals.js   <- the app itself
   start_waveform.bat         <- double-click: starts the helper + opens the app
+  check_python.bat           <- diagnostic, if the helper can't find Python
   run_test.bat               <- double-click: menu to run any exercise directly
   exercises.json             <- shared registry of what each exercise compiles
   tools/

@@ -9,38 +9,100 @@ REM  cannot launch Vivado, browsers block that deliberately.
 REM
 REM  Leave the console window this opens alone while you work; closing
 REM  it stops the helper (the app still works, just without RUN buttons).
+REM
+REM  FINDING PYTHON
+REM  --------------
+REM  Windows ships a placeholder "python"/"py" that does nothing except
+REM  advertise the Microsoft Store, and it sits on PATH by default. So a
+REM  name being findable proves nothing -- every candidate below is made
+REM  to actually print something, and is only accepted if it does.
+REM  Vivado also bundles its own Python, which we fall back to, so you
+REM  usually don't need to install anything at all.
+REM
+REM  If auto-detection ever gets it wrong, hard-code it here:
+REM     set PYEXE="C:\Path\To\python.exe"
+REM  (keep the quotes) and add  goto found  on the next line.
 REM ============================================================
 
+setlocal
 cd /d "%~dp0"
 
-set PYEXE=
-where py >nul 2>&1 && set PYEXE=py
-if "%PYEXE%"=="" ( where python >nul 2>&1 && set PYEXE=python )
-if "%PYEXE%"=="" ( where python3 >nul 2>&1 && set PYEXE=python3 )
+set "PYEXE="
 
-if "%PYEXE%"=="" (
-  echo.
-  echo   Python was not found on your PATH.
-  echo.
-  echo   Vivado ships with one, so you can also try running this instead:
-  echo     "C:\Xilinx\Vivado\2025.1\tps\win64\python-3.9.7\python.exe" tools\waveform_server.py
-  echo   ^(adjust the version/path to match your install^)
-  echo.
-  echo   Or install Python from https://www.python.org/downloads/
-  echo   ticking "Add python.exe to PATH" during setup.
-  echo.
-  echo   You can still use the app without this: just open index.html.
-  echo   You will get copy-to-clipboard commands instead of RUN buttons.
-  echo.
-  pause
-  exit /b 1
+REM ---- 1. the usual names, each genuinely executed ---------------------
+call :try_cmd py
+if defined PYEXE goto found
+call :try_cmd python
+if defined PYEXE goto found
+call :try_cmd python3
+if defined PYEXE goto found
+
+REM ---- 2. Vivado's own bundled Python ----------------------------------
+echo Checking for the Python bundled with Vivado...
+for %%R in ("C:\Xilinx\Vivado" "D:\Xilinx\Vivado" "C:\Program Files\Xilinx\Vivado" "C:\Xilinx\Vitis\Vivado") do (
+  if exist "%%~R\*" (
+    for /f "delims=" %%V in ('dir /b /ad /o-n "%%~R" 2^>nul') do (
+      for /f "delims=" %%P in ('dir /b /ad "%%~R\%%V\tps\win64\python*" 2^>nul') do (
+        if not defined PYEXE call :try_path "%%~R\%%V\tps\win64\%%P\python.exe"
+      )
+    )
+  )
 )
+if defined PYEXE goto found
 
-echo Starting the Waveform helper with %PYEXE% ...
-%PYEXE% tools\waveform_server.py
+REM ---- 3. give up, with genuinely useful advice ------------------------
+echo.
+echo   ============================================================
+echo    No working Python could be found.
+echo   ============================================================
+echo.
+echo    If you saw a message about the Microsoft Store, that was
+echo    Windows' placeholder stub, not a real Python. Easiest fixes:
+echo.
+echo      A^) Turn the stub off so it stops shadowing real installs:
+echo         Settings ^> Apps ^> Advanced app settings ^>
+echo         App execution aliases ^> switch OFF python.exe and python3.exe
+echo.
+echo      B^) Install Python from https://www.python.org/downloads/
+echo         and TICK "Add python.exe to PATH" during setup.
+echo.
+echo      C^) Point this script at any python.exe you already have:
+echo         edit the top of this file, see FINDING PYTHON.
+echo.
+echo    You do NOT need the helper to use the app. Open index.html and
+echo    everything works except the in-app RUN buttons -- and you can
+echo    still run any testbench by double-clicking run_test.bat.
+echo.
+pause
+exit /b 1
 
-if errorlevel 1 (
+:found
+echo Starting the Waveform helper using: %PYEXE%
+echo.
+%PYEXE% "tools\waveform_server.py"
+set RC=%errorlevel%
+if not "%RC%"=="0" (
   echo.
-  echo The helper exited with an error. See the message above.
+  echo The helper exited with code %RC%. See the message above.
   pause
 )
+exit /b %RC%
+
+REM ---------------------------------------------------------------------
+REM  Candidate verification.
+REM  The Store stub resolves as a name but cannot execute anything, so we
+REM  demand real output. findstr returns 0 only on an exact match, which
+REM  neither the stub nor a missing command can fake.
+REM ---------------------------------------------------------------------
+:try_cmd
+%~1 -c "print('PYOK3')" 2>nul | findstr /b /c:"PYOK3" >nul 2>&1
+if errorlevel 1 goto :eof
+set PYEXE=%~1
+goto :eof
+
+:try_path
+if not exist "%~1" goto :eof
+"%~1" -c "print('PYOK3')" 2>nul | findstr /b /c:"PYOK3" >nul 2>&1
+if errorlevel 1 goto :eof
+set PYEXE="%~1"
+goto :eof
