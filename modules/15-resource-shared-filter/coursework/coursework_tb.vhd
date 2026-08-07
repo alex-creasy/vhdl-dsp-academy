@@ -76,6 +76,11 @@ begin
         else
             report "TESTS FAILED: " & integer'image(fail_count) & " failing" severity error;
         end if;
+        -- Ends the simulation. Without this the free-running clock above
+        -- keeps generating events forever, so `run all` never returns --
+        -- the testbench passes and then hangs. std.env.stop is the
+        -- VHDL-2008 way to say "the test is over".
+        std.env.stop;
         wait;
     end process;
 end architecture sim;
