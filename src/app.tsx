@@ -44,6 +44,22 @@ function readHash(): { view: View; id: string; tab: Tab } {
 export default function App() {
   const [route, setRoute] = useState(readHash);
   const [progress, setProgress] = useState<P.ProgressMap>(() => P.load());
+
+  // Restore from the disk mirror when this browser has nothing stored --
+  // a cleared cache or a fresh profile. Runs once, and only adopts the
+  // file when there is no local work it could overwrite.
+  useEffect(() => {
+    let cancelled = false;
+    void P.loadFromDisk().then((disk) => {
+      if (cancelled || !disk) return;
+      setProgress((local) => {
+        const chosen = P.chooseProgress(local, disk);
+        if (chosen !== local) P.save(chosen);
+        return chosen;
+      });
+    });
+    return () => { cancelled = true; };
+  }, []);
   const [helper, setHelper] = useState<HelperStatus>({
     available: false,
     vivado: false,
