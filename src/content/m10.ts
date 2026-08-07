@@ -7,9 +7,9 @@
    overwrite it.
    ============================================================ */
 
-import type { Module } from "../schema";
+import type { ModuleInput } from "../schema";
 
-const M10: Module = {
+const M10: ModuleInput = {
   id: "m10",
   index: 10,
   group: "DSP CORE",

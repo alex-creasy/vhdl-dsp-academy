@@ -4,7 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    // "node" is for the scripts in tools/ and for vite.config.ts, which
+    // legitimately use node:fs, node:path and process.
+    "types": ["vite/client", "node"],
 
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
@@ -21,6 +23,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowJs": false,
+    // tools/*.ts are run directly by node/tsx, which require the explicit
+    // .ts extension on relative imports. Legal here because noEmit is on.
+    "allowImportingTsExtensions": true,
 
     "baseUrl": ".",
     "paths": {

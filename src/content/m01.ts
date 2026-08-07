@@ -14,9 +14,9 @@
    Prose stays as HTML because prose is genuinely just prose.
    ============================================================ */
 
-import type { Module } from "../schema";
+import type { ModuleInput } from "../schema";
 
-const M01: Module = {
+const M01: ModuleInput = {
   id: "m01",
   index: 1,
   group: "FOUNDATIONS",

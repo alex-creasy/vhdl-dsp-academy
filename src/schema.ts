@@ -198,7 +198,24 @@ export const Module = z.object({
   coursework: z.array(Block).default([]),
   quiz: z.array(QuizQuestion).default([]),
 });
+/**
+ * The parsed module: every `.default()` has been applied, so `state`,
+ * `lang`, `config` and friends are always present. This is what the app
+ * and the helpers in model.ts consume.
+ */
 export type Module = z.infer<typeof Module>;
+
+/**
+ * The *authored* module, as written in src/content/mNN.ts.
+ *
+ * z.infer describes a module after parsing, which makes every field with
+ * a `.default()` required — correct for consumers, wrong for authors, who
+ * shouldn't have to write `state: "built"` or `lang: "vhdl"` on every
+ * block just to satisfy the compiler. z.input is the pre-parse view, so
+ * defaults are optional. Content files annotate with this; validateModule
+ * turns it into a Module.
+ */
+export type ModuleInput = z.input<typeof Module>;
 
 /* ---------- helpers ---------- */
 
