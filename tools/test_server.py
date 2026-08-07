@@ -163,7 +163,20 @@ def test_save_endpoint():
 
     target = "modules/01-combinational-logic/examples/ex2_mux4to1.vhd"
     full = os.path.join(ROOT, target)
+    backup = full + ".orig"
     original = open(full, encoding="utf-8").read()
+
+    # If the user has edited this file in the app, a pristine .orig already
+    # exists — and the server deliberately does NOT overwrite it, so it
+    # holds THEIR original rather than whatever the file contains now.
+    # Without stashing it, the assertions below compare the wrong pair and
+    # fail for a reason that has nothing to do with the code under test.
+    # (This is exactly what happened the first time someone used the
+    # editor before running the suite.)
+    stashed = None
+    if os.path.exists(backup):
+        stashed = open(backup, encoding="utf-8").read()
+        os.remove(backup)
 
     try:
         # --- refusals ---
@@ -225,13 +238,17 @@ def test_save_endpoint():
                             {"key": "ex2_mux4to1", "file": "../../etc/passwd"})
         check("revert refuses traversal too", status == 400, "got %s" % status)
     finally:
-        # Never leave the user's source modified by a test run.
+        # Never leave the user's source modified by a test run, and put
+        # back any pristine copy that was theirs rather than ours.
         with open(full, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(original)
         try:
-            os.remove(full + ".orig")
+            os.remove(backup)
         except OSError:
             pass
+        if stashed is not None:
+            with open(backup, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(stashed)
 
 
 def test_backend_selection_and_scripts():
