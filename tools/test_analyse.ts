@@ -128,6 +128,78 @@ chk("wrong coefficients produce error", wrong.error.maxAbs > 0, true);
 // h[1] differs by 1, so the impulse of 3 mismatches by 3.
 chk("error magnitude is explainable", wrong.error.maxAbs, 3);
 
+/* --------------------------------------------- real testbench timing ----
+   The fixture above drives stimulus BEFORE the edge. A real VHDL
+   testbench usually doesn't: the common shape is
+
+       x_in <= inputs(i);
+       wait until rising_edge(clk); wait for 1 ns;   -- check y here
+                                                     -- loop: next x_in
+                                                     -- lands at edge+1ns
+
+   so the next input appears at exactly the instant we sample the output.
+   Sampling the INPUT there too reads the next cycle's value, computes
+   the reference from stimulus shifted one early, and reports a correct
+   design as one sample late. Module 7 did precisely this: max error
+   3.00, rms 1.95, on a design that passed all ten of its own checks.
+   ------------------------------------------------------------------- */
+
+let tbText = `$timescale 1ps $end
+$scope module tb $end
+$var wire 1 ! clk $end
+$var wire 8 " x_in [7:0] $end
+$var wire 14 # y_out [13:0] $end
+$upscope $end
+$enddefinitions $end
+#0
+0!
+b${bits(X[0]!, 8)} "
+b00000000000000 #
+`;
+for (let i = 0; i < X.length; i++) {
+  const rise = 5000 + i * 10000;
+  tbText += `#${rise}\n1!\n`;
+  // y settles at the edge (zero-delay registered assignment, as real
+  // simulators dump it); the NEXT x arrives 1 ns later.
+  tbText += `b${bits(Y[i]!, 14)} #\n`;
+  if (i + 1 < X.length) tbText += `#${rise + 1000}\nb${bits(X[i + 1]!, 8)} "\n`;
+  tbText += `#${rise + 5000}\n0!\n`;
+}
+
+const tb = parseVcd(tbText);
+const tbClk = tb.signals.find((s) => s.name === "clk")!;
+const tbX = tb.signals.find((s) => s.name === "x_in")!;
+const tbY = tb.signals.find((s) => s.name === "y_out")!;
+
+const tbOpts = {
+  clock: tbClk, input: tbX, output: tbY,
+  inputFormat: Q(8, 0), outputFormat: Q(14, 0),
+  model: (x: number[]) => fir(x, [1, 2, 1]),
+  skew: 1000,
+};
+
+const good = compare(tbOpts);
+chk("input read at the edge, not at output-skew", good.stimulus, X);
+chk("output still read after the edge", good.measured, Y);
+chk("correct design scores zero against a real testbench", good.error.maxAbs, 0);
+
+// The regression itself: sampling the input at the output's offset.
+const bad = compare({ ...tbOpts, inputSkew: 1000 });
+chk("sampling input late loses the first sample", bad.stimulus[0], X[1]);
+chk("...and manufactures error on a correct design", bad.error.maxAbs > 0, true);
+chk("...which looks exactly like one sample of latency",
+  estimateLatency(bad.measured, bad.reference).lag, 1);
+
+/* ------------------------------------------------------------------ enob */
+
+// A full scale of 1.0 was once the default. A signal swinging 0..6 then
+// scored "ENOB -2.8 bits" -- confident, precise and meaningless.
+chk("no ENOB when full scale wasn't stated", good.error.enob, null);
+const scaled = compare({ ...tbOpts, inputSkew: 1000, fullScale: 8191 });
+chk("ENOB reported when full scale is known", typeof scaled.error.enob, "number");
+chk("and it is a plausible figure for 14 bits",
+  scaled.error.enob! > 8 && scaled.error.enob! < 14, true);
+
 /* ---------------------------------------------------------------- latency */
 
 // A design one cycle late should be detected, not scored as broken.

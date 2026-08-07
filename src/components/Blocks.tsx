@@ -136,6 +136,7 @@ function BlockView({
           model={b.model}
           latency={b.latency}
           skew={b.skew}
+          inputSkew={b.inputSkew}
           title={b.title}
           caption={b.caption}
         />

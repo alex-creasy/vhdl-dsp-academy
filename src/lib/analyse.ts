@@ -92,8 +92,28 @@ export interface CompareOptions {
   /** Ideal model: same input samples in, expected output out. */
   model: (x: number[]) => number[];
   edge?: Edge;
-  /** Sampling offset from the edge, in VCD time units. */
+  /**
+   * Sampling offset from the edge for the OUTPUT, in VCD time units.
+   * Positive: read the registered value after clock-to-Q.
+   */
   skew?: number;
+  /**
+   * Sampling offset for the INPUT. Defaults to 0 -- ON the edge -- and
+   * that difference from `skew` is not an oversight.
+   *
+   * A flip-flop captures the input that is present AT the edge and
+   * presents its output shortly AFTER. Those are two different instants,
+   * so one offset can't serve both. Sampling the input late is worse
+   * than imprecise: a testbench typically drives the next stimulus a
+   * moment after the edge it just checked, so reading the input at
+   * `edge + skew` picks up the value for the NEXT cycle. The reference
+   * is then computed from stimulus shifted one sample early, and a
+   * perfectly correct design is reported as one sample late.
+   *
+   * That is exactly what Module 7 showed: max error 3.00 on a design
+   * whose testbench passes every check.
+   */
+  inputSkew?: number;
   /**
    * Output lag in samples. A pipelined design produces y[n] some cycles
    * after x[n]; without this the comparison misreads latency as error.
@@ -113,7 +133,7 @@ export function compare(o: CompareOptions): Comparison {
   }
 
   const skew = o.skew ?? 0;
-  const stimulus = sampleAt(o.input, edges, o.inputFormat, skew);
+  const stimulus = sampleAt(o.input, edges, o.inputFormat, o.inputSkew ?? 0);
   const measured = sampleAt(o.output, edges, o.outputFormat, skew);
 
   const unknownIn = stimulus.filter((v) => v === null).length;
@@ -140,7 +160,7 @@ export function compare(o: CompareOptions): Comparison {
     measured,
     reference,
     stimulus,
-    error: errorStats(measured, reference, o.fullScale ?? 1),
+    error: errorStats(measured, reference, o.fullScale),
     warnings,
   };
 }

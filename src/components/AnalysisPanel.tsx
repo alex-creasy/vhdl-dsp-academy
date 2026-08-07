@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { getExercise } from "~/lib/exercises";
 import { parseVcd, formatTime, type Vcd } from "~/lib/vcd";
-import { Q, resolution } from "~/lib/fixed";
+import { Q, resolution, maxValue } from "~/lib/fixed";
 import { fir, iirLeaky, cicDecimate } from "~/lib/reference";
 import { compare, estimateLatency, type Comparison } from "~/lib/analyse";
 
@@ -33,6 +33,7 @@ interface Props {
   model: ModelSpec;
   latency: number;
   skew: number;
+  inputSkew: number;
   title?: string;
   caption?: string;
 }
@@ -130,9 +131,16 @@ export default function AnalysisPanel(props: Props) {
       model: modelFn(props.model),
       latency: props.latency,
       skew: props.skew,
+      inputSkew: props.inputSkew,
+      // Full scale is the output FORMAT's range, not the data's. ENOB
+      // means "how many of your 14 bits survive"; scoring it against the
+      // signal that happens to be present would answer a different
+      // question and flatter a small test vector.
+      fullScale: maxValue(Q(yout.width, props.outputFracBits)),
     });
     return { ok: true, comparison: c, vcd, outWidth: yout.width };
-  }, [vcdText, props.clock, props.input, props.output, props.latency, props.skew]);
+  }, [vcdText, props.clock, props.input, props.output, props.latency, props.skew, props.inputSkew,
+      props.outputFracBits, props.inputFracBits]);
 
   if (!vcdText) {
     return (

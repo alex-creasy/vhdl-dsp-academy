@@ -165,8 +165,14 @@ const AnalysisBlock = z.object({
   ]),
   /** Output lag in samples, for a pipelined design. */
   latency: z.number().int().min(0).default(0),
-  /** Sampling offset past the clock edge, in VCD time units. */
+  /** Output sampling offset past the clock edge, in VCD time units. */
   skew: z.number().int().min(0).default(1000),
+  /**
+   * Input sampling offset. Defaults to 0 -- the input is read AT the
+   * edge, because that's the value the flip-flop captures. Sampling it
+   * late reads the stimulus a testbench drives for the NEXT cycle.
+   */
+  inputSkew: z.number().int().min(0).default(0),
   title: z.string().optional(),
   caption: z.string().optional(),
 });

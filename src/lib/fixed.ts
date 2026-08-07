@@ -118,7 +118,7 @@ export interface ErrorStats {
 export function errorStats(
   measured: (number | null)[],
   reference: number[],
-  fullScale = 1,
+  fullScale?: number,
 ): ErrorStats {
   let maxAbs = 0;
   let sumSq = 0;
@@ -140,8 +140,14 @@ export function errorStats(
   const rms = n > 0 ? Math.sqrt(sumSq / n) : 0;
   // ENOB from SNR: bits ≈ (SNR_dB - 1.76) / 6.02, with SNR from the
   // RMS of a full-scale sine against the RMS error.
+  //
+  // Omitted entirely when the caller doesn't say what full scale IS.
+  // The old default of 1.0 meant a signal swinging 0..6 was scored
+  // against a full scale of 1 and reported "ENOB -2.8 bits" -- a
+  // confident, precise, meaningless number. No figure is better than a
+  // wrong one.
   let enob: number | null = null;
-  if (n > 0 && rms > 0 && fullScale > 0) {
+  if (n > 0 && rms > 0 && fullScale !== undefined && fullScale > 0) {
     const snrDb = 20 * Math.log10(fullScale / (2 * Math.SQRT2 * rms));
     enob = (snrDb - 1.76) / 6.02;
   }
