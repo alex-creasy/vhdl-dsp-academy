@@ -612,13 +612,26 @@
   color: #c9d3d6;
 }
 .analysis-svg { display: block; width: 100%; }
+/* Coincident traces are the GOOD outcome, so the plot has to make
+   agreement legible rather than making one line vanish. Z-order alone
+   can't do that -- whichever draws last simply hides the other. So the
+   measured trace is drawn as a wide soft band and the ideal as a thin
+   dashed line on top of it: when they agree you see a green band with a
+   blue dashed spine, and when they diverge the band and the spine
+   separate visibly. */
+.analysis-measured {
+  stroke: var(--signal-high);
+  stroke-width: 4;
+  stroke-opacity: 0.55;
+  stroke-linejoin: round;
+  fill: none;
+}
 .analysis-ideal {
   stroke: var(--signal-clk);
   stroke-width: 1.4;
   stroke-dasharray: 5 3;
   fill: none;
 }
-.analysis-measured { stroke: var(--signal-high); stroke-width: 1.8; fill: none; }
 .analysis-err { stroke: var(--signal-warn); stroke-width: 1.6; fill: none; }
 .analysis-legend {
   display: flex;
@@ -638,7 +651,11 @@
   margin-right: 6px;
   vertical-align: middle;
 }
-.analysis-legend .key.measured::before { background: var(--signal-high); }
+.analysis-legend .key.measured::before {
+  background: var(--signal-high);
+  opacity: 0.55;
+  height: 4px;
+}
 .analysis-legend .key.ideal::before {
   background: repeating-linear-gradient(90deg, var(--signal-clk) 0 5px, transparent 5px 8px);
 }
