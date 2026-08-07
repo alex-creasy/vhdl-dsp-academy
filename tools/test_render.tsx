@@ -25,6 +25,9 @@
    ============================================================ */
 
 import { JSDOM } from "jsdom";
+// Type-only, so it is erased before runtime and can be a static import
+// even though preact itself must be loaded AFTER the DOM globals exist.
+import type { ComponentChildren } from "preact";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost:5173/",
@@ -44,7 +47,7 @@ g.removeEventListener = dom.window.removeEventListener.bind(dom.window);
 // exercises their error path, which is the branch worth smoke-testing.
 g.fetch = async () => { throw new Error("no helper in tests"); };
 
-const { render, type ComponentChildren } = await import("preact");
+const { render } = await import("preact");
 
 const Blocks = (await import("../src/components/Blocks.tsx")).default;
 const AnalysisPanel = (await import("../src/components/AnalysisPanel.tsx")).default;
