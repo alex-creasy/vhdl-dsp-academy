@@ -1,0 +1,1679 @@
+/* ============================================================
+   WAVEFORM — VISUAL TOOLKIT
+   Interactive diagrams, timing charts and animations for the course.
+
+   Loaded BEFORE app.js (see index.html) because app.js's module content
+   calls viz() at definition time.
+
+   Design rules this file sticks to:
+     - Pure inline SVG / Canvas / JS. No CDN, no build step, no image
+       files — the app stays a single offline folder you can double-click.
+     - Every renderer is passive until initialised: module content emits a
+       placeholder <div class="viz">, and initVisuals() wires it up after
+       the panel is in the DOM.
+     - Any renderer starting an animation returns a cleanup function, so
+       switching module/tab cancels it instead of leaking rAF loops.
+   ============================================================ */
+
+// ---------- CORE ----------
+
+const VIZ_RENDERERS = {};
+let activeVizCleanups = [];
+
+/* Emits a placeholder for a visual. Called inside module content strings.
+   kind    : key into VIZ_RENDERERS
+   cfg     : plain-JSON config passed to the renderer
+   opts    : { title, caption } */
+function viz(kind, cfg, opts) {
+  cfg = cfg || {};
+  opts = opts || {};
+  const id = "viz_" + Math.random().toString(36).slice(2, 9);
+  const cfgStr = encodeURIComponent(JSON.stringify(cfg));
+  return `<div class="viz" id="${id}" data-viz-kind="${kind}" data-viz-cfg="${cfgStr}">
+    ${opts.title ? `<div class="viz-title">${opts.title}</div>` : ""}
+    <div class="viz-body"></div>
+    ${opts.caption ? `<div class="viz-caption">${opts.caption}</div>` : ""}
+  </div>`;
+}
+
+/* Tear down anything animating from a previous render. */
+function destroyVisuals() {
+  activeVizCleanups.forEach(fn => { try { fn(); } catch (e) { /* ignore */ } });
+  activeVizCleanups = [];
+}
+
+/* Find every uninitialised .viz placeholder under root and render it. */
+function initVisuals(root) {
+  const scope = root || document;
+  scope.querySelectorAll(".viz").forEach(el => {
+    if (el.dataset.vizReady === "1") return;
+    const kind = el.dataset.vizKind;
+    const renderer = VIZ_RENDERERS[kind];
+    const body = el.querySelector(".viz-body");
+    if (!renderer || !body) {
+      if (body) body.innerHTML = `<div class="viz-error">No renderer registered for "${kind}".</div>`;
+      return;
+    }
+    let cfg = {};
+    try { cfg = JSON.parse(decodeURIComponent(el.dataset.vizCfg || "%7B%7D")); } catch (e) { /* default */ }
+    try {
+      const cleanup = renderer(body, cfg);
+      if (typeof cleanup === "function") activeVizCleanups.push(cleanup);
+      el.dataset.vizReady = "1";
+    } catch (e) {
+      body.innerHTML = `<div class="viz-error">This visual failed to render: ${e.message}</div>`;
+    }
+  });
+}
+
+// ---------- SMALL HELPERS ----------
+
+const VIZ_COLORS = {
+  high: "#39FF9F", clk: "#4FB8FF", warn: "#FFB454", stretch: "#B57BFF",
+  bad: "#FF6B6B", text: "#E6EDF0", dim: "#7C8A91", faint: "#4A565C",
+  grid: "#1E272C", panel: "#12181C", raised: "#161D22",
+};
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+/* Builds a control bar. items: array of
+   {type:'button', label, onClick}
+   {type:'toggle', label, value, onChange}
+   {type:'slider', label, min, max, step, value, onChange, fmt}
+   {type:'readout', label, id}                                          */
+function vizControls(container, items) {
+  const bar = document.createElement("div");
+  bar.className = "viz-controls";
+  items.forEach(item => {
+    if (item.type === "button") {
+      const b = document.createElement("button");
+      b.className = "viz-btn";
+      b.textContent = item.label;
+      b.onclick = () => item.onClick(b);
+      bar.appendChild(b);
+      item.el = b;
+    } else if (item.type === "toggle") {
+      const b = document.createElement("button");
+      b.className = "viz-toggle" + (item.value ? " on" : "");
+      b.innerHTML = `${item.label} <span class="viz-toggle-state">${item.value ? "1" : "0"}</span>`;
+      b.onclick = () => {
+        item.value = !item.value;
+        b.classList.toggle("on", item.value);
+        b.querySelector(".viz-toggle-state").textContent = item.value ? "1" : "0";
+        item.onChange(item.value);
+      };
+      bar.appendChild(b);
+      item.el = b;
+    } else if (item.type === "slider") {
+      const wrap = document.createElement("label");
+      wrap.className = "viz-slider";
+      const out = document.createElement("span");
+      out.className = "viz-slider-val";
+      const fmt = item.fmt || (v => v);
+      out.textContent = fmt(item.value);
+      const inp = document.createElement("input");
+      inp.type = "range";
+      inp.min = item.min; inp.max = item.max; inp.step = item.step || 1; inp.value = item.value;
+      inp.oninput = () => {
+        const v = Number(inp.value);
+        out.textContent = fmt(v);
+        item.onChange(v);
+      };
+      wrap.innerHTML = `<span class="viz-slider-label">${item.label}</span>`;
+      wrap.appendChild(inp);
+      wrap.appendChild(out);
+      bar.appendChild(wrap);
+      item.el = inp;
+    } else if (item.type === "readout") {
+      const s = document.createElement("span");
+      s.className = "viz-readout";
+      s.innerHTML = `<span class="viz-readout-label">${item.label}</span><span class="viz-readout-val" id="${item.id}">—</span>`;
+      bar.appendChild(s);
+      item.el = s;
+    }
+  });
+  container.appendChild(bar);
+  return bar;
+}
+
+/* ---------- TIMING DIAGRAM PRIMITIVE ----------
+   Renders a classic logic-analyzer style timing chart.
+   opts:
+     cycles   : number of clock cycles to draw
+     signals  : [{ name, type:'clk'|'bit'|'bus', values:[...], color }]
+                bit  -> values are 0/1
+                bus  -> values are strings (drawn as hex-style cells)
+                clk  -> values ignored, drawn as a square wave
+     marks    : [{ cycle, label, color }]   vertical annotation lines
+     cursor   : cycle index to highlight (or null)                        */
+function timingDiagramSVG(opts) {
+  const cycles = opts.cycles;
+  const signals = opts.signals;
+  const cw = opts.cellWidth || 46;      // px per cycle
+  const rowH = 34;
+  const labelW = opts.labelWidth || 96;
+  const topPad = 20, botPad = 8;
+  const w = labelW + cycles * cw + 14;
+  const h = topPad + signals.length * rowH + botPad;
+
+  let s = `<svg viewBox="0 0 ${w} ${h}" class="viz-svg" style="min-width:${Math.min(w, 860)}px">`;
+
+  // cycle number ruler + vertical gridlines
+  for (let c = 0; c <= cycles; c++) {
+    const x = labelW + c * cw;
+    s += `<line x1="${x}" y1="${topPad - 6}" x2="${x}" y2="${h - botPad}" stroke="${VIZ_COLORS.grid}" stroke-width="1"/>`;
+    if (c < cycles) {
+      s += `<text x="${x + cw / 2}" y="${topPad - 9}" class="viz-tick" text-anchor="middle">${c}</text>`;
+    }
+  }
+
+  // cursor highlight
+  if (opts.cursor !== null && opts.cursor !== undefined && opts.cursor >= 0 && opts.cursor < cycles) {
+    const x = labelW + opts.cursor * cw;
+    s += `<rect x="${x}" y="${topPad - 6}" width="${cw}" height="${h - botPad - topPad + 6}"
+            fill="${VIZ_COLORS.clk}" opacity="0.10"/>`;
+  }
+
+  signals.forEach((sig, i) => {
+    const yTop = topPad + i * rowH + 5;
+    const yBot = yTop + 18;
+    const color = sig.color || (sig.type === "clk" ? VIZ_COLORS.clk : VIZ_COLORS.high);
+    s += `<text x="${labelW - 10}" y="${yBot - 4}" class="viz-signame" text-anchor="end">${esc(sig.name)}</text>`;
+
+    if (sig.type === "clk") {
+      let d = "";
+      for (let c = 0; c < cycles; c++) {
+        const x0 = labelW + c * cw, xm = x0 + cw / 2, x1 = x0 + cw;
+        d += (c === 0 ? `M${x0},${yBot}` : "") + ` L${xm},${yBot} L${xm},${yTop} L${x1},${yTop} L${x1},${yBot}`;
+      }
+      s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
+    } else if (sig.type === "bus") {
+      for (let c = 0; c < cycles; c++) {
+        const x0 = labelW + c * cw, x1 = x0 + cw;
+        const val = sig.values[c];
+        const changed = c === 0 || sig.values[c - 1] !== val;
+        const bev = 4;
+        if (val === null || val === undefined) {
+          s += `<line x1="${x0}" y1="${(yTop + yBot) / 2}" x2="${x1}" y2="${(yTop + yBot) / 2}"
+                  stroke="${VIZ_COLORS.faint}" stroke-width="1.4" stroke-dasharray="3 3"/>`;
+        } else {
+          if (changed) {
+            s += `<path d="M${x0},${(yTop + yBot) / 2} L${x0 + bev},${yTop} L${x1},${yTop}
+                          M${x0},${(yTop + yBot) / 2} L${x0 + bev},${yBot} L${x1},${yBot}"
+                    fill="none" stroke="${color}" stroke-width="1.5"/>`;
+          } else {
+            s += `<path d="M${x0},${yTop} L${x1},${yTop} M${x0},${yBot} L${x1},${yBot}"
+                    fill="none" stroke="${color}" stroke-width="1.5"/>`;
+          }
+          s += `<text x="${x0 + cw / 2}" y="${yBot - 5}" class="viz-busval" text-anchor="middle">${esc(val)}</text>`;
+        }
+      }
+    } else { // bit
+      let d = "";
+      let prev = null;
+      for (let c = 0; c < cycles; c++) {
+        const x0 = labelW + c * cw, x1 = x0 + cw;
+        const v = sig.values[c];
+        const y = v ? yTop : yBot;
+        if (c === 0) d += `M${x0},${y}`;
+        else if (prev !== v) d += ` L${x0},${y}`;
+        d += ` L${x1},${y}`;
+        prev = v;
+      }
+      s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.8"/>`;
+    }
+  });
+
+  // annotation marks
+  (opts.marks || []).forEach(m => {
+    const x = labelW + m.cycle * cw + cw / 2;
+    const col = m.color || VIZ_COLORS.warn;
+    s += `<line x1="${x}" y1="${topPad - 6}" x2="${x}" y2="${h - botPad}" stroke="${col}"
+            stroke-width="1.2" stroke-dasharray="4 3" opacity="0.9"/>`;
+    if (m.label) {
+      s += `<text x="${x}" y="${h - botPad + 2}" class="viz-mark" text-anchor="middle" fill="${col}">${esc(m.label)}</text>`;
+    }
+  });
+
+  s += `</svg>`;
+  return s;
+}
+
+/* ---------- XY PLOT PRIMITIVE ----------
+   series: [{ points:[[x,y],...], color, mode:'line'|'stem'|'dot', label }] */
+function plotXY(opts) {
+  const w = opts.width || 520, h = opts.height || 190;
+  const padL = opts.padL || 42, padR = 12, padT = 14, padB = 26;
+  const xMin = opts.xMin, xMax = opts.xMax, yMin = opts.yMin, yMax = opts.yMax;
+  const sx = v => padL + (v - xMin) / (xMax - xMin) * (w - padL - padR);
+  const sy = v => h - padB - (v - yMin) / (yMax - yMin) * (h - padT - padB);
+
+  let s = `<svg viewBox="0 0 ${w} ${h}" class="viz-svg">`;
+  s += `<rect x="${padL}" y="${padT}" width="${w - padL - padR}" height="${h - padT - padB}"
+          fill="none" stroke="${VIZ_COLORS.grid}"/>`;
+
+  // gridlines + axis labels
+  const yTicks = opts.yTicks || 4;
+  for (let i = 0; i <= yTicks; i++) {
+    const v = yMin + (yMax - yMin) * i / yTicks;
+    const y = sy(v);
+    s += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${VIZ_COLORS.grid}" opacity="0.6"/>`;
+    s += `<text x="${padL - 6}" y="${y + 3}" class="viz-tick" text-anchor="end">${opts.yFmt ? opts.yFmt(v) : v.toFixed(0)}</text>`;
+  }
+  if (yMin < 0 && yMax > 0) {
+    s += `<line x1="${padL}" y1="${sy(0)}" x2="${w - padR}" y2="${sy(0)}" stroke="${VIZ_COLORS.dim}" stroke-width="1"/>`;
+  }
+  const xTicks = opts.xTicks || 0;
+  for (let i = 0; i <= xTicks; i++) {
+    const v = xMin + (xMax - xMin) * i / xTicks;
+    s += `<text x="${sx(v)}" y="${h - padB + 14}" class="viz-tick" text-anchor="middle">${opts.xFmt ? opts.xFmt(v) : v.toFixed(0)}</text>`;
+  }
+  if (opts.xLabel) s += `<text x="${(w + padL) / 2}" y="${h - 2}" class="viz-axlabel" text-anchor="middle">${esc(opts.xLabel)}</text>`;
+  if (opts.yLabel) s += `<text x="10" y="${(h) / 2}" class="viz-axlabel" text-anchor="middle" transform="rotate(-90 10 ${h / 2})">${esc(opts.yLabel)}</text>`;
+
+  (opts.series || []).forEach(ser => {
+    const col = ser.color || VIZ_COLORS.high;
+    if (ser.mode === "stem") {
+      ser.points.forEach(([x, y]) => {
+        s += `<line x1="${sx(x)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(y)}" stroke="${col}" stroke-width="1.6"/>`;
+        s += `<circle cx="${sx(x)}" cy="${sy(y)}" r="3.2" fill="${col}"/>`;
+      });
+    } else if (ser.mode === "dot") {
+      ser.points.forEach(([x, y]) => {
+        s += `<circle cx="${sx(x)}" cy="${sy(y)}" r="3" fill="${col}"/>`;
+      });
+    } else {
+      const d = ser.points.map(([x, y], i) => `${i ? "L" : "M"}${sx(x).toFixed(2)},${sy(y).toFixed(2)}`).join(" ");
+      s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${ser.width || 1.8}"
+              ${ser.dash ? `stroke-dasharray="${ser.dash}"` : ""}/>`;
+    }
+  });
+
+  s += `</svg>`;
+  return s;
+}
+
+/* Simple animation-loop helper that self-registers for cleanup.
+   step(dtMs, elapsedMs) is called each frame while running.
+   If `el` is supplied, the loop keeps its rAF alive but does no work
+   while that element is off-screen — so an animation left playing on the
+   Theory tab doesn't keep burning frames once you switch to Examples,
+   and resumes exactly where it was when you come back.               */
+function vizLoop(step, el) {
+  let raf = null, last = null, start = null, running = false;
+  function visible() {
+    if (!el) return true;
+    return el.isConnected !== false && el.offsetParent !== null;
+  }
+  function frame(ts) {
+    if (!running) return;
+    if (!visible()) { last = ts; raf = requestAnimationFrame(frame); return; }
+    if (start === null) { start = ts; last = ts; }
+    const dt = ts - last;
+    last = ts;
+    step(dt, ts - start);
+    raf = requestAnimationFrame(frame);
+  }
+  return {
+    start() { if (!running) { running = true; last = null; start = null; raf = requestAnimationFrame(frame); } },
+    stop()  { running = false; if (raf) cancelAnimationFrame(raf); raf = null; },
+    get running() { return running; },
+    cleanup() { running = false; if (raf) cancelAnimationFrame(raf); raf = null; },
+  };
+}
+
+/* Standard play/pause + step + reset control set used by most animations.
+   Returns the loop object; caller supplies onTick (advance one step) and onReset. */
+function vizPlayback(container, opts) {
+  const intervalMs = opts.intervalMs || 700;
+  let acc = 0;
+  const loop = vizLoop((dt) => {
+    acc += dt;
+    // clamp: after a long hidden/backgrounded stretch, don't fire a burst of catch-up ticks
+    if (acc > intervalMs * 3) acc = intervalMs;
+    while (acc >= intervalMs) { acc -= intervalMs; opts.onTick(); }
+  }, container);
+  const playBtn = { type: "button", label: "▶ PLAY", onClick: (b) => {
+    if (loop.running) { loop.stop(); b.textContent = "▶ PLAY"; }
+    else { loop.start(); b.textContent = "⏸ PAUSE"; }
+  }};
+  const items = [
+    playBtn,
+    { type: "button", label: "STEP ›", onClick: () => { loop.stop(); if (playBtn.el) playBtn.el.textContent = "▶ PLAY"; opts.onTick(); } },
+    { type: "button", label: "↺ RESET", onClick: () => { loop.stop(); if (playBtn.el) playBtn.el.textContent = "▶ PLAY"; acc = 0; opts.onReset(); } },
+  ];
+  if (opts.extraControls) items.push(...opts.extraControls);
+  vizControls(container, items);
+  return loop;
+}
+
+// ============================================================
+//  MODULE 1 — combinational logic
+// ============================================================
+
+/* Interactive logic gate: toggle the inputs, watch the output follow
+   continuously — reinforcing "this is always-on hardware, not a
+   sequence of instructions". */
+VIZ_RENDERERS.gate = function (root, cfg) {
+  const op = cfg.op || "and";
+  let a = 0, b = 0;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function compute() {
+    switch (op) {
+      case "and": return a & b;
+      case "or":  return a | b;
+      case "xor": return a ^ b;
+      default:    return a & b;
+    }
+  }
+
+  function draw() {
+    const y = compute();
+    const onCol = VIZ_COLORS.high, offCol = VIZ_COLORS.faint;
+    const ac = a ? onCol : offCol, bc = b ? onCol : offCol, yc = y ? onCol : offCol;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 420 150" class="viz-svg">
+        <line x1="20" y1="50" x2="150" y2="50" stroke="${ac}" stroke-width="2.5"/>
+        <line x1="20" y1="100" x2="150" y2="100" stroke="${bc}" stroke-width="2.5"/>
+        <text x="14" y="45" class="viz-pinlabel" text-anchor="end" fill="${ac}">a=${a}</text>
+        <text x="14" y="105" class="viz-pinlabel" text-anchor="end" fill="${bc}">b=${b}</text>
+        ${op === "and"
+          ? `<path d="M150,25 L195,25 A50,50 0 0 1 195,125 L150,125 Z" fill="${VIZ_COLORS.raised}" stroke="${VIZ_COLORS.clk}" stroke-width="2"/>`
+          : `<path d="M148,25 Q178,75 148,125 Q215,125 245,75 Q215,25 148,25 Z" fill="${VIZ_COLORS.raised}" stroke="${VIZ_COLORS.clk}" stroke-width="2"/>`}
+        ${op === "xor" ? `<path d="M138,25 Q168,75 138,125" fill="none" stroke="${VIZ_COLORS.clk}" stroke-width="2"/>` : ""}
+        <text x="${op === "and" ? 190 : 185}" y="80" class="viz-gatelabel" text-anchor="middle">${op.toUpperCase()}</text>
+        <line x1="${op === "and" ? 245 : 245}" y1="75" x2="340" y2="75" stroke="${yc}" stroke-width="2.5"/>
+        <circle cx="350" cy="75" r="9" fill="${y ? onCol : VIZ_COLORS.panel}" stroke="${yc}" stroke-width="2"/>
+        <text x="368" y="80" class="viz-pinlabel" fill="${yc}">y=${y}</text>
+      </svg>`;
+  }
+
+  vizControls(root, [
+    { type: "toggle", label: "a", value: false, onChange: v => { a = v ? 1 : 0; draw(); } },
+    { type: "toggle", label: "b", value: false, onChange: v => { b = v ? 1 : 0; draw(); } },
+  ]);
+  draw();
+};
+
+/* 4-to-1 mux: change sel, watch the selected path light up. */
+VIZ_RENDERERS.mux4 = function (root, cfg) {
+  let sel = 0;
+  const dvals = [1, 0, 1, 1];
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const rows = dvals.map((v, i) => {
+      const active = i === sel;
+      const col = active ? VIZ_COLORS.high : VIZ_COLORS.faint;
+      const y = 30 + i * 34;
+      return `
+        <line x1="30" y1="${y}" x2="150" y2="${y}" stroke="${col}" stroke-width="${active ? 2.6 : 1.6}"/>
+        <text x="24" y="${y + 4}" class="viz-pinlabel" text-anchor="end" fill="${col}">d${i}=${v}</text>
+        ${active ? `<circle cx="150" cy="${y}" r="4" fill="${VIZ_COLORS.high}"/>` : ""}`;
+    }).join("");
+    const outv = dvals[sel];
+    wrap.innerHTML = `
+      <svg viewBox="0 0 430 190" class="viz-svg">
+        ${rows}
+        <path d="M150,14 L200,40 L200,150 L150,176 Z" fill="${VIZ_COLORS.raised}" stroke="${VIZ_COLORS.clk}" stroke-width="2"/>
+        <text x="175" y="99" class="viz-gatelabel" text-anchor="middle">MUX</text>
+        <line x1="175" y1="176" x2="175" y2="188" stroke="${VIZ_COLORS.warn}" stroke-width="2"/>
+        <text x="182" y="188" class="viz-pinlabel" fill="${VIZ_COLORS.warn}">sel="${sel.toString(2).padStart(2, "0")}"</text>
+        <line x1="200" y1="95" x2="330" y2="95" stroke="${VIZ_COLORS.high}" stroke-width="2.6"/>
+        <circle cx="340" cy="95" r="9" fill="${outv ? VIZ_COLORS.high : VIZ_COLORS.panel}" stroke="${VIZ_COLORS.high}" stroke-width="2"/>
+        <text x="358" y="100" class="viz-pinlabel" fill="${VIZ_COLORS.high}">y=${outv}</text>
+      </svg>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "sel", min: 0, max: 3, step: 1, value: 0,
+      fmt: v => `"${Number(v).toString(2).padStart(2, "0")}"`,
+      onChange: v => { sel = v; draw(); } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 2 — signals, processes, sequential logic
+// ============================================================
+
+/* D flip-flop timing: shows d sampled only on rising edges. */
+VIZ_RENDERERS.dff = function (root, cfg) {
+  const cycles = 8;
+  const d = [0, 1, 1, 0, 0, 1, 0, 1];
+  // q updates at each rising edge with the value d had just before it
+  const q = [];
+  for (let c = 0; c < cycles; c++) q.push(c === 0 ? 0 : d[c - 1]);
+  let cursor = -1;
+
+  const chart = document.createElement("div");
+  root.appendChild(chart);
+
+  function draw() {
+    chart.innerHTML = timingDiagramSVG({
+      cycles,
+      cursor: cursor >= 0 ? cursor : null,
+      signals: [
+        { name: "clk", type: "clk" },
+        { name: "d",   type: "bit", values: d, color: VIZ_COLORS.warn },
+        { name: "q",   type: "bit", values: q, color: VIZ_COLORS.high },
+      ],
+      marks: cursor >= 0 ? [{ cycle: cursor, label: "rising edge", color: VIZ_COLORS.clk }] : [],
+    });
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 850,
+    onTick: () => { cursor = (cursor + 1) % cycles; draw(); },
+    onReset: () => { cursor = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+/* Signal vs variable — the module's core lesson, side by side.
+   Both processes do the same three assignments; the signal version
+   sees the OLD value mid-process, the variable version the new one. */
+VIZ_RENDERERS.signalVsVariable = function (root, cfg) {
+  const steps = [
+    { line: 0, sig: { a: 1, b: 0, c: 0 }, vr: { a: 1, b: 0, c: 0 }, note: "Before the process runs: a=1, b=0, c=0." },
+    { line: 1, sig: { a: 1, b: 0, c: 0, pend: "a←2" }, vr: { a: 2, b: 0, c: 0 }, note: "Assign a. The VARIABLE updates immediately; the SIGNAL only schedules the update." },
+    { line: 2, sig: { a: 1, b: 1, c: 0, pend: "a←2" }, vr: { a: 2, b: 2, c: 0 }, note: "b := a. Variable reads the NEW a (2). Signal still reads the OLD a (1)." },
+    { line: 3, sig: { a: 1, b: 1, c: 1, pend: "a←2" }, vr: { a: 2, b: 2, c: 2 }, note: "c := b. Same divergence carries through." },
+    { line: 4, sig: { a: 2, b: 1, c: 1 }, vr: { a: 2, b: 2, c: 2 }, note: "Process suspends — only NOW does the signal's a become 2. Final results differ." },
+  ];
+  let i = 0;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function cell(label, v, hot) {
+    return `<div class="viz-var ${hot ? "hot" : ""}"><span class="viz-var-name">${label}</span><span class="viz-var-val">${v}</span></div>`;
+  }
+
+  function draw() {
+    const st = steps[i];
+    const codeLines = ["-- (initial state)", "a &lt;= 2;   /  a := 2;", "b &lt;= a;   /  b := a;", "c &lt;= b;   /  c := b;", "-- process suspends"];
+    wrap.innerHTML = `
+      <div class="viz-svc">
+        <div class="viz-svc-code">
+          ${codeLines.map((l, k) => `<div class="viz-codeline ${k === st.line ? "active" : ""}">${l}</div>`).join("")}
+        </div>
+        <div class="viz-svc-cols">
+          <div class="viz-svc-col">
+            <div class="viz-svc-title" style="color:${VIZ_COLORS.warn}">SIGNAL (&lt;=)</div>
+            ${cell("a", st.sig.a, st.line === 1)}${cell("b", st.sig.b, st.line === 2)}${cell("c", st.sig.c, st.line === 3)}
+            ${st.sig.pend ? `<div class="viz-pending">scheduled: ${st.sig.pend}</div>` : `<div class="viz-pending empty">no pending update</div>`}
+          </div>
+          <div class="viz-svc-col">
+            <div class="viz-svc-title" style="color:${VIZ_COLORS.high}">VARIABLE (:=)</div>
+            ${cell("a", st.vr.a, st.line === 1)}${cell("b", st.vr.b, st.line === 2)}${cell("c", st.vr.c, st.line === 3)}
+            <div class="viz-pending empty">updates immediately</div>
+          </div>
+        </div>
+      </div>
+      <div class="viz-note">${st.note}</div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 1900,
+    onTick: () => { i = (i + 1) % steps.length; draw(); },
+    onReset: () => { i = 0; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 3 — finite state machines
+// ============================================================
+
+/* Interactive FSM: a 4-state sequence detector for "1011".
+   Toggle the input bit, press STEP, watch the state move. */
+VIZ_RENDERERS.fsm = function (root, cfg) {
+  // states positioned around a wide arc
+  const states = [
+    { id: "S0", label: "S0", x: 70,  y: 70, desc: "nothing matched yet" },
+    { id: "S1", label: "S1", x: 200, y: 70, desc: "seen 1" },
+    { id: "S2", label: "S2", x: 330, y: 70, desc: "seen 10" },
+    { id: "S3", label: "S3", x: 460, y: 70, desc: "seen 101" },
+  ];
+  // transition table for detecting 1011 (Moore: output high in S3 on the final 1)
+  const next = {
+    S0: { 0: "S0", 1: "S1" },
+    S1: { 0: "S2", 1: "S1" },
+    S2: { 0: "S0", 1: "S3" },
+    S3: { 0: "S2", 1: "S1" },
+  };
+  let cur = "S0", inp = 1, lastEdge = null, detected = false;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    let arcs = "";
+    states.forEach(s => {
+      [0, 1].forEach(bit => {
+        const to = next[s.id][bit];
+        const from = s, target = states.find(t => t.id === to);
+        const active = lastEdge && lastEdge.from === s.id && lastEdge.bit === bit;
+        const col = active ? VIZ_COLORS.high : VIZ_COLORS.faint;
+        const wdt = active ? 2.4 : 1.2;
+        if (from.id === to) {
+          arcs += `<path d="M${from.x - 14},${from.y - 24} A20,20 0 1 1 ${from.x + 14},${from.y - 24}"
+                     fill="none" stroke="${col}" stroke-width="${wdt}" marker-end="url(#vh)"/>
+                   <text x="${from.x}" y="${from.y - 50}" class="viz-edge" text-anchor="middle" fill="${col}">${bit}</text>`;
+        } else {
+          const dir = target.x > from.x ? 1 : -1;
+          const midY = from.y + (dir > 0 ? -46 : 52);
+          arcs += `<path d="M${from.x + dir * 26},${from.y} Q${(from.x + target.x) / 2},${midY} ${target.x - dir * 26},${target.y}"
+                     fill="none" stroke="${col}" stroke-width="${wdt}" marker-end="url(#vh)"/>
+                   <text x="${(from.x + target.x) / 2}" y="${midY + (dir > 0 ? -3 : 13)}" class="viz-edge" text-anchor="middle" fill="${col}">${bit}</text>`;
+        }
+      });
+    });
+
+    const nodes = states.map(s => {
+      const active = s.id === cur;
+      const isOut = s.id === "S3";
+      const col = active ? VIZ_COLORS.high : VIZ_COLORS.dim;
+      return `<circle cx="${s.x}" cy="${s.y}" r="25" fill="${active ? "rgba(57,255,159,0.14)" : VIZ_COLORS.raised}"
+                stroke="${col}" stroke-width="${active ? 2.6 : 1.4}"/>
+              ${isOut ? `<circle cx="${s.x}" cy="${s.y}" r="20" fill="none" stroke="${col}" stroke-width="1"/>` : ""}
+              <text x="${s.x}" y="${s.y + 5}" class="viz-statelabel" text-anchor="middle" fill="${col}">${s.label}</text>
+              <text x="${s.x}" y="${s.y + 44}" class="viz-statedesc" text-anchor="middle">${s.desc}</text>`;
+    }).join("");
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 540 170" class="viz-svg">
+        <defs><marker id="vh" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+          <path d="M0,0 L7,3.5 L0,7 Z" fill="${VIZ_COLORS.faint}"/></marker></defs>
+        ${arcs}${nodes}
+      </svg>
+      <div class="viz-note">
+        Current state: <b style="color:${VIZ_COLORS.high}">${cur}</b> &nbsp;&middot;&nbsp;
+        detected output: <b style="color:${detected ? VIZ_COLORS.high : VIZ_COLORS.dim}">${detected ? "1" : "0"}</b>
+        ${detected ? ' &mdash; the sequence <code>1011</code> just completed.' : ""}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "toggle", label: "input bit", value: true, onChange: v => { inp = v ? 1 : 0; } },
+    { type: "button", label: "STEP › (clock edge)", onClick: () => {
+        const from = cur;
+        cur = next[cur][inp];
+        detected = (from === "S3" && inp === 1) || (from === "S2" && inp === 1 && false);
+        // "1011" completes when we were in S3 (seen 101) and read a 1
+        detected = (from === "S3" && inp === 1);
+        lastEdge = { from, bit: inp };
+        draw();
+      } },
+    { type: "button", label: "↺ RESET", onClick: () => { cur = "S0"; lastEdge = null; detected = false; draw(); } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 4 — testbenches & verification
+// ============================================================
+
+/* Who drives what: the single most common early confusion. */
+VIZ_RENDERERS.testbenchFlow = function (root, cfg) {
+  root.innerHTML = `
+    <svg viewBox="0 0 560 250" class="viz-svg">
+      <defs><marker id="tbarrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="${VIZ_COLORS.clk}"/></marker>
+        <marker id="tbarrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="${VIZ_COLORS.high}"/></marker></defs>
+
+      <rect x="20" y="30" width="180" height="190" rx="8" fill="${VIZ_COLORS.raised}"
+            stroke="${VIZ_COLORS.clk}" stroke-width="2"/>
+      <text x="110" y="56" class="viz-blocktitle" text-anchor="middle" fill="${VIZ_COLORS.clk}">TESTBENCH</text>
+      <text x="110" y="76" class="viz-blocksub" text-anchor="middle">(no ports — top level)</text>
+      <text x="36" y="104" class="viz-bullet">• generates clk</text>
+      <text x="36" y="126" class="viz-bullet">• drives stimulus</text>
+      <text x="36" y="148" class="viz-bullet">• knows expected values</text>
+      <text x="36" y="170" class="viz-bullet">• asserts / reports</text>
+      <text x="36" y="196" class="viz-bullet" fill="${VIZ_COLORS.warn}">• simulation-only</text>
+
+      <rect x="360" y="70" width="180" height="110" rx="8" fill="${VIZ_COLORS.raised}"
+            stroke="${VIZ_COLORS.high}" stroke-width="2"/>
+      <text x="450" y="98" class="viz-blocktitle" text-anchor="middle" fill="${VIZ_COLORS.high}">DUT</text>
+      <text x="450" y="118" class="viz-blocksub" text-anchor="middle">your design</text>
+      <text x="450" y="142" class="viz-blocksub" text-anchor="middle" fill="${VIZ_COLORS.warn}">synthesizable RTL</text>
+
+      <line x1="200" y1="105" x2="352" y2="105" stroke="${VIZ_COLORS.clk}" stroke-width="2" marker-end="url(#tbarrow)"/>
+      <text x="276" y="97" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.clk}">clk, inputs</text>
+
+      <line x1="352" y1="152" x2="200" y2="152" stroke="${VIZ_COLORS.high}" stroke-width="2" marker-end="url(#tbarrow2)"/>
+      <text x="276" y="170" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.high}">outputs (checked)</text>
+
+      <text x="280" y="238" class="viz-blocksub" text-anchor="middle">
+        The testbench is the top level and drives the simulation — the DUT only reacts.
+      </text>
+    </svg>`;
+};
+
+// ============================================================
+//  MODULE 5 — fixed-point representation
+// ============================================================
+
+/* Click individual bits; see the signed integer and Q-format value update. */
+VIZ_RENDERERS.fixedPoint = function (root, cfg) {
+  const N = 8;
+  let bits = [0, 1, 0, 1, 0, 0, 0, 0];   // MSB first
+  let fracBits = 4;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function intVal() {
+    // two's complement, MSB is sign
+    let v = 0;
+    for (let i = 0; i < N; i++) v = (v << 1) | bits[i];
+    if (bits[0]) v -= (1 << N);
+    return v;
+  }
+
+  function draw() {
+    const iv = intVal();
+    const scaled = iv / Math.pow(2, fracBits);
+    const intBits = N - 1 - fracBits;
+    const cells = bits.map((b, i) => {
+      const weightExp = (N - 1 - i) - fracBits;
+      const isSign = i === 0;
+      const weight = isSign ? -Math.pow(2, weightExp) : Math.pow(2, weightExp);
+      const inFrac = (N - 1 - i) < fracBits;
+      return `<div class="viz-bit ${b ? "on" : ""} ${isSign ? "sign" : ""} ${inFrac ? "frac" : ""}" data-i="${i}">
+                <span class="viz-bit-v">${b}</span>
+                <span class="viz-bit-w">${weight === Math.floor(weight) ? weight : weight.toFixed(weight >= 0.01 ? 3 : 4)}</span>
+              </div>`;
+    }).join("");
+
+    wrap.innerHTML = `
+      <div class="viz-bitrow">${cells}</div>
+      <div class="viz-bitlegend">
+        <span><i class="sw sign"></i> sign bit (negative weight)</span>
+        <span><i class="sw int"></i> integer bits</span>
+        <span><i class="sw frac"></i> fractional bits</span>
+        <span class="viz-bitpoint">binary point after bit ${intBits + 1}</span>
+      </div>
+      <div class="viz-fpout">
+        <div><span class="viz-fplabel">raw integer</span><span class="viz-fpval">${iv}</span></div>
+        <div><span class="viz-fplabel">Q${intBits}.${fracBits} value</span><span class="viz-fpval hot">${scaled.toFixed(fracBits > 0 ? Math.min(fracBits, 4) : 0)}</span></div>
+        <div><span class="viz-fplabel">resolution</span><span class="viz-fpval">${(1 / Math.pow(2, fracBits)).toFixed(Math.min(fracBits, 4))}</span></div>
+        <div><span class="viz-fplabel">range</span><span class="viz-fpval">${(-Math.pow(2, intBits)).toFixed(2)} … ${(Math.pow(2, intBits) - 1 / Math.pow(2, fracBits)).toFixed(2)}</span></div>
+      </div>`;
+
+    wrap.querySelectorAll(".viz-bit").forEach(el => {
+      el.onclick = () => { const i = Number(el.dataset.i); bits[i] = bits[i] ? 0 : 1; draw(); };
+    });
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "fractional bits", min: 0, max: 7, step: 1, value: 4,
+      fmt: v => `Q${7 - v}.${v}`, onChange: v => { fracBits = v; draw(); } },
+    { type: "button", label: "RANDOMISE", onClick: () => { bits = bits.map(() => Math.random() < 0.5 ? 0 : 1); draw(); } },
+    { type: "button", label: "CLEAR", onClick: () => { bits = bits.map(() => 0); draw(); } },
+  ]);
+  draw();
+};
+
+/* Saturation vs wraparound, on a number line. */
+VIZ_RENDERERS.saturation = function (root, cfg) {
+  const W = 5;                       // 5-bit signed: -16..15
+  const MAX = Math.pow(2, W - 1) - 1, MIN = -Math.pow(2, W - 1);
+  let a = 10, b = 9;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const raw = a + b;
+    const wrapped = ((raw - MIN) % (MAX - MIN + 1) + (MAX - MIN + 1)) % (MAX - MIN + 1) + MIN;
+    const saturated = Math.max(MIN, Math.min(MAX, raw));
+    const overflow = raw > MAX || raw < MIN;
+
+    const w = 520, h = 92, padL = 30, padR = 30;
+    const sx = v => padL + (v - MIN) / (MAX - MIN) * (w - padL - padR);
+    const tick = v => `<line x1="${sx(v)}" y1="46" x2="${sx(v)}" y2="54" stroke="${VIZ_COLORS.faint}"/>
+                       <text x="${sx(v)}" y="68" class="viz-tick" text-anchor="middle">${v}</text>`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" class="viz-svg">
+        <line x1="${padL}" y1="50" x2="${w - padR}" y2="50" stroke="${VIZ_COLORS.dim}" stroke-width="1.5"/>
+        ${[MIN, -8, 0, 8, MAX].map(tick).join("")}
+        <circle cx="${sx(Math.max(MIN, Math.min(MAX, a)))}" cy="50" r="5" fill="${VIZ_COLORS.clk}"/>
+        <text x="${sx(Math.max(MIN, Math.min(MAX, a)))}" y="36" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.clk}">a=${a}</text>
+        <circle cx="${sx(saturated)}" cy="50" r="6" fill="${VIZ_COLORS.high}"/>
+        <text x="${sx(saturated)}" y="22" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.high}">sat=${saturated}</text>
+        ${overflow ? `<circle cx="${sx(wrapped)}" cy="50" r="6" fill="${VIZ_COLORS.bad}"/>
+          <text x="${sx(wrapped)}" y="88" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.bad}">wrapped=${wrapped}</text>` : ""}
+      </svg>
+      <div class="viz-note">
+        ${a} + ${b} = <b>${raw}</b>.
+        ${overflow
+          ? `That doesn't fit in ${W} signed bits (max ${MAX}). Wraparound silently gives
+             <b style="color:${VIZ_COLORS.bad}">${wrapped}</b> — the wrong sign entirely.
+             Saturation clamps to <b style="color:${VIZ_COLORS.high}">${saturated}</b>, which is at least still the
+             largest value it can represent.`
+          : `That fits comfortably in ${W} signed bits — both approaches agree. Push the sliders further to force an overflow.`}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "a", min: MIN, max: MAX, step: 1, value: a, onChange: v => { a = v; draw(); } },
+    { type: "slider", label: "b", min: MIN, max: MAX, step: 1, value: b, onChange: v => { b = v; draw(); } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 6 — MAC units & pipelining
+// ============================================================
+
+/* The headline visual for this module: unpipelined vs 2-stage pipelined,
+   running side by side, so "same throughput, more latency" stops being
+   an assertion and becomes something you watch happen. */
+VIZ_RENDERERS.pipeline = function (root, cfg) {
+  const cycles = 9;
+  let t = -1;                       // current cycle (-1 = not started)
+  const inputs = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    // Unpipelined: input at cycle c produces its result in the same cycle.
+    // Pipelined: stage1 registers at c+1, stage2 (result) appears at c+2.
+    const unpipe = [], s1 = [], s2 = [];
+    for (let c = 0; c < cycles; c++) {
+      unpipe.push(c <= t ? inputs[c] : null);
+      s1.push(c >= 1 && c <= t ? inputs[c - 1] : null);
+      s2.push(c >= 2 && c <= t ? inputs[c - 2] : null);
+    }
+
+    wrap.innerHTML = `
+      <div class="viz-pipe-row">
+        <div class="viz-pipe-label">UNPIPELINED &mdash; multiply+add in one long cycle</div>
+        ${timingDiagramSVG({
+          cycles, cursor: t >= 0 ? t : null, cellWidth: 52, labelWidth: 108,
+          signals: [
+            { name: "input", type: "bus", values: inputs.map((v, c) => c <= t ? v : null), color: VIZ_COLORS.warn },
+            { name: "result", type: "bus", values: unpipe, color: VIZ_COLORS.high },
+          ],
+        })}
+      </div>
+      <div class="viz-pipe-row">
+        <div class="viz-pipe-label">2-STAGE PIPELINED &mdash; same work, split across two shorter cycles</div>
+        ${timingDiagramSVG({
+          cycles, cursor: t >= 0 ? t : null, cellWidth: 52, labelWidth: 108,
+          signals: [
+            { name: "input", type: "bus", values: inputs.map((v, c) => c <= t ? v : null), color: VIZ_COLORS.warn },
+            { name: "stage1 (×)", type: "bus", values: s1, color: VIZ_COLORS.clk },
+            { name: "result (+)", type: "bus", values: s2, color: VIZ_COLORS.high },
+          ],
+        })}
+      </div>
+      <div class="viz-note">
+        ${t < 0 ? "Press PLAY. Watch input A specifically." :
+          t < 2 ? `Cycle ${t}: the pipeline is still <b>filling</b> — inputs have gone in, no result out yet.` :
+          `Cycle ${t}: <b>latency</b> — input ${inputs[t]} went in this cycle, but the result appearing now is
+           ${inputs[t - 2]} from 2 cycles ago. <b>Throughput</b> — a new result still emerges every single cycle,
+           exactly like the unpipelined version. That's the whole trade.`}
+      </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 900,
+    onTick: () => { t = t + 1 >= cycles ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 7 — FIR filters
+// ============================================================
+
+/* Tapped delay line: samples visibly shifting right, each tap multiplied
+   by its coefficient, all summed into one output. */
+VIZ_RENDERERS.firDelayLine = function (root, cfg) {
+  const H = cfg.coeffs || [1, 2, 1];
+  const stream = [4, 0, 0, 6, 2, 0, 0, 0, 3, 0, 0, 0];
+  const N = H.length;
+  let t = -1;
+  let taps = new Array(N).fill(0);
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function recompute() {
+    taps = new Array(N).fill(0);
+    for (let c = 0; c <= t; c++) {
+      taps.unshift(stream[c] !== undefined ? stream[c] : 0);
+      taps.length = N;
+    }
+  }
+
+  function draw() {
+    recompute();
+    const products = taps.map((v, i) => v * H[i]);
+    const total = products.reduce((a, b) => a + b, 0);
+    const boxW = 74, gap = 26;
+    const w = N * boxW + (N - 1) * gap + 150, h = 210;
+
+    let s = `<svg viewBox="0 0 ${w} ${h}" class="viz-svg">
+      <defs><marker id="firA" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <path d="M0,0 L7,3.5 L0,7 Z" fill="${VIZ_COLORS.dim}"/></marker></defs>
+      <text x="14" y="40" class="viz-pinlabel" fill="${VIZ_COLORS.warn}">x[n]</text>`;
+
+    taps.forEach((v, i) => {
+      const x = 70 + i * (boxW + gap);
+      const hot = v !== 0;
+      s += `<rect x="${x}" y="20" width="${boxW}" height="42" rx="4"
+              fill="${hot ? "rgba(255,180,84,0.16)" : VIZ_COLORS.raised}"
+              stroke="${hot ? VIZ_COLORS.warn : VIZ_COLORS.grid}" stroke-width="${hot ? 2 : 1.2}"/>
+            <text x="${x + boxW / 2}" y="${47}" class="viz-tapval" text-anchor="middle"
+              fill="${hot ? VIZ_COLORS.warn : VIZ_COLORS.faint}">${v}</text>
+            <text x="${x + boxW / 2}" y="${14}" class="viz-tick" text-anchor="middle">x[n-${i}]</text>`;
+      if (i < N - 1) {
+        s += `<line x1="${x + boxW}" y1="41" x2="${x + boxW + gap - 4}" y2="41"
+                stroke="${VIZ_COLORS.dim}" stroke-width="1.4" marker-end="url(#firA)"/>`;
+      }
+      // multiplier
+      s += `<line x1="${x + boxW / 2}" y1="62" x2="${x + boxW / 2}" y2="88" stroke="${VIZ_COLORS.dim}" stroke-width="1.2"/>
+            <circle cx="${x + boxW / 2}" cy="100" r="13" fill="${VIZ_COLORS.raised}" stroke="${VIZ_COLORS.clk}" stroke-width="1.6"/>
+            <text x="${x + boxW / 2}" y="105" class="viz-op" text-anchor="middle">×</text>
+            <text x="${x + boxW / 2 + 24}" y="105" class="viz-edge" fill="${VIZ_COLORS.clk}">h${i}=${H[i]}</text>
+            <line x1="${x + boxW / 2}" y1="113" x2="${x + boxW / 2}" y2="140" stroke="${VIZ_COLORS.dim}" stroke-width="1.2"/>
+            <text x="${x + boxW / 2}" y="136" class="viz-tapval" text-anchor="middle"
+              fill="${products[i] ? VIZ_COLORS.high : VIZ_COLORS.faint}">${products[i]}</text>`;
+    });
+
+    const sumY = 158;
+    s += `<line x1="${70 + boxW / 2}" y1="${sumY}" x2="${70 + (N - 1) * (boxW + gap) + boxW / 2}" y2="${sumY}"
+            stroke="${VIZ_COLORS.dim}" stroke-width="1.4"/>`;
+    taps.forEach((_, i) => {
+      const x = 70 + i * (boxW + gap) + boxW / 2;
+      s += `<line x1="${x}" y1="140" x2="${x}" y2="${sumY}" stroke="${VIZ_COLORS.dim}" stroke-width="1.2"/>`;
+    });
+    const cx = 70 + (N - 1) * (boxW + gap) + boxW / 2;
+    s += `<line x1="${cx}" y1="${sumY}" x2="${cx + 46}" y2="${sumY}" stroke="${VIZ_COLORS.dim}" stroke-width="1.4"/>
+          <circle cx="${cx + 62}" cy="${sumY}" r="15" fill="${VIZ_COLORS.raised}" stroke="${VIZ_COLORS.high}" stroke-width="1.8"/>
+          <text x="${cx + 62}" y="${sumY + 5}" class="viz-op" text-anchor="middle">Σ</text>
+          <text x="${cx + 62}" y="${sumY + 34}" class="viz-tapval" text-anchor="middle" fill="${VIZ_COLORS.high}">y[n]=${total}</text>
+        </svg>`;
+
+    wrap.innerHTML = s + `<div class="viz-note">
+      ${t < 0 ? `Press PLAY to stream samples in. The input is an <b>impulse</b> sequence — watch the output.` :
+        `Cycle ${t}: input <b style="color:${VIZ_COLORS.warn}">${stream[t] !== undefined ? stream[t] : 0}</b>.
+         Output y[n] = ${products.join(" + ")} = <b style="color:${VIZ_COLORS.high}">${total}</b>.
+         Notice a single impulse of height A produces exactly A×[${H.join(", ")}] on the way out —
+         the coefficients themselves. That's the impulse-response check the testbenches use.`}
+    </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 950,
+    onTick: () => { t = t + 1 >= stream.length ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+/* Interactive impulse response: drag the coefficients, see the response. */
+VIZ_RENDERERS.firResponse = function (root, cfg) {
+  let H = [1, 2, 3, 2, 1];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const maxH = Math.max(4, ...H.map(Math.abs));
+    // crude magnitude response |H(e^jw)| sampled across 0..pi
+    const pts = [];
+    for (let k = 0; k <= 64; k++) {
+      const w = Math.PI * k / 64;
+      let re = 0, im = 0;
+      H.forEach((h, n) => { re += h * Math.cos(-w * n); im += h * Math.sin(-w * n); });
+      pts.push([w / Math.PI, Math.sqrt(re * re + im * im)]);
+    }
+    const maxMag = Math.max(...pts.map(p => p[1]), 1);
+
+    wrap.innerHTML = `
+      <div class="viz-two-up">
+        <div>
+          <div class="viz-subtitle">Impulse response (= the coefficients)</div>
+          ${plotXY({
+            width: 330, height: 175, xMin: -0.5, xMax: H.length - 0.5, yMin: -maxH, yMax: maxH,
+            xTicks: H.length - 1, yTicks: 4, xLabel: "sample n",
+            series: [{ points: H.map((h, i) => [i, h]), mode: "stem", color: VIZ_COLORS.high }],
+          })}
+        </div>
+        <div>
+          <div class="viz-subtitle">Magnitude response |H(e<tspan>jω</tspan>)|</div>
+          ${plotXY({
+            width: 330, height: 175, xMin: 0, xMax: 1, yMin: 0, yMax: maxMag * 1.08,
+            xTicks: 2, yTicks: 4, xLabel: "frequency (× π rad/sample)",
+            xFmt: v => v === 0 ? "0" : (v === 1 ? "π" : "π/2"),
+            yFmt: v => v.toFixed(0),
+            series: [{ points: pts, color: VIZ_COLORS.clk }],
+          })}
+        </div>
+      </div>
+      <div class="viz-note">
+        ${H.every((v, i) => v === H[H.length - 1 - i])
+          ? `These coefficients are <b style="color:${VIZ_COLORS.high}">symmetric</b> — this filter has exactly linear phase,
+             and could be built with ${Math.ceil(H.length / 2)} multipliers instead of ${H.length} using the pre-adder trick.`
+          : `These coefficients are <b style="color:${VIZ_COLORS.warn}">not symmetric</b> — so this filter no longer has
+             exactly linear phase, and the symmetric-folding optimisation doesn't apply.`}
+      </div>`;
+  }
+
+  const controls = H.map((h, i) => ({
+    type: "slider", label: `h${i}`, min: -4, max: 6, step: 1, value: h,
+    onChange: v => { H[i] = v; draw(); },
+  }));
+  vizControls(root, controls);
+  draw();
+};
+
+// ============================================================
+//  MODULE 8 — IIR filters & stability
+// ============================================================
+
+/* Leaky integrator step response with a live SHIFT slider, plus the
+   pole position on the z-plane unit circle. */
+VIZ_RENDERERS.iirStability = function (root, cfg) {
+  let shift = 3;
+  const STEPS = 60, X = 100;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const alpha = 1 / Math.pow(2, shift);
+    const pole = 1 - alpha;
+    let y = 0;
+    const pts = [];
+    for (let n = 0; n < STEPS; n++) {
+      pts.push([n, y]);
+      y = y + (X - y) * alpha;
+    }
+    // 63% settling point (one time constant)
+    let tau = pts.findIndex(p => p[1] >= X * 0.632);
+    if (tau < 0) tau = STEPS - 1;
+
+    const R = 66, cxp = 96, cyp = 92;
+    const px = cxp + pole * R, py = cyp;
+
+    wrap.innerHTML = `
+      <div class="viz-two-up">
+        <div>
+          <div class="viz-subtitle">Step response &mdash; y converges toward x=100</div>
+          ${plotXY({
+            width: 340, height: 185, xMin: 0, xMax: STEPS - 1, yMin: 0, yMax: 118,
+            xTicks: 4, yTicks: 4, xLabel: "clock cycle",
+            series: [
+              { points: [[0, X], [STEPS - 1, X]], color: VIZ_COLORS.faint, dash: "4 4", width: 1.2 },
+              { points: pts, color: VIZ_COLORS.high },
+            ],
+          })}
+        </div>
+        <div>
+          <div class="viz-subtitle">Pole position on the z-plane</div>
+          <svg viewBox="0 0 196 186" class="viz-svg">
+            <circle cx="${cxp}" cy="${cyp}" r="${R}" fill="none" stroke="${VIZ_COLORS.grid}" stroke-width="1.4"/>
+            <line x1="${cxp - R - 12}" y1="${cyp}" x2="${cxp + R + 12}" y2="${cyp}" stroke="${VIZ_COLORS.grid}"/>
+            <line x1="${cxp}" y1="${cyp - R - 12}" x2="${cxp}" y2="${cyp + R + 12}" stroke="${VIZ_COLORS.grid}"/>
+            <text x="${cxp + R + 4}" y="${cyp - 6}" class="viz-tick">Re</text>
+            <text x="${cxp + 6}" y="${cyp - R - 4}" class="viz-tick">Im</text>
+            <text x="${cxp + R}" y="${cyp + 14}" class="viz-tick" text-anchor="middle">1</text>
+            <path d="M${px - 6},${py - 6} L${px + 6},${py + 6} M${px + 6},${py - 6} L${px - 6},${py + 6}"
+              stroke="${VIZ_COLORS.high}" stroke-width="2.4"/>
+            <text x="${px}" y="${py - 14}" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.high}">
+              z=${pole.toFixed(4)}</text>
+            <text x="${cxp}" y="176" class="viz-tick" text-anchor="middle">inside the circle ⇒ stable</text>
+          </svg>
+        </div>
+      </div>
+      <div class="viz-note">
+        With <code>SHIFT=${shift}</code> each cycle moves y by 1/${Math.pow(2, shift)} of the remaining distance, so the
+        pole sits at <b style="color:${VIZ_COLORS.high}">z = 1 − 2<sup>−${shift}</sup> = ${pole.toFixed(4)}</b> —
+        strictly inside the unit circle, which is exactly <i>why</i> this filter is guaranteed stable.
+        It reaches 63% of the target in about <b>${tau}</b> cycles.
+        Larger SHIFT pushes the pole closer to z=1: smoother, but slower. At z=1 exactly you'd have Example 2's
+        <b style="color:${VIZ_COLORS.bad}">unstable accumulator</b>, which never settles at all.
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "SHIFT", min: 1, max: 7, step: 1, value: shift,
+      fmt: v => `${v}  (α=1/${Math.pow(2, v)})`, onChange: v => { shift = v; draw(); } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 9 — CIC filters
+// ============================================================
+
+/* Decimation made visible: fast input, slow valid output, with the
+   boxcar equivalence spelled out as it happens. */
+VIZ_RENDERERS.cicDecimate = function (root, cfg) {
+  const R = 4;
+  const stream = [1, 2, 3, 4, 5, 6, 7, 8, 2, 2, 2, 2];
+  let t = -1;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const inVals = [], integ = [], outVals = [], validVals = [];
+    let acc = 0, combPrev = 0, count = 0;
+    for (let c = 0; c < stream.length; c++) {
+      if (c <= t) {
+        acc += stream[c];
+        inVals.push(String(stream[c]));
+        integ.push(String(acc));
+        if (count === R - 1) {
+          const o = acc - combPrev;
+          combPrev = acc; count = 0;
+          outVals.push(String(o)); validVals.push(1);
+        } else {
+          count++;
+          outVals.push(outVals.length ? outVals[outVals.length - 1] : "—");
+          validVals.push(0);
+        }
+      } else {
+        inVals.push(null); integ.push(null); outVals.push(null); validVals.push(0);
+      }
+    }
+
+    const groups = [];
+    for (let g = 0; g * R < stream.length; g++) {
+      const slice = stream.slice(g * R, g * R + R);
+      if ((g * R + R - 1) <= t) groups.push(`${slice.join("+")} = <b>${slice.reduce((a, b) => a + b, 0)}</b>`);
+    }
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles: stream.length, cursor: t >= 0 ? t : null, cellWidth: 46, labelWidth: 118,
+      signals: [
+        { name: "clk (fast)", type: "clk" },
+        { name: "x_in", type: "bus", values: inVals, color: VIZ_COLORS.warn },
+        { name: "integrator", type: "bus", values: integ, color: VIZ_COLORS.clk },
+        { name: "y_out", type: "bus", values: outVals, color: VIZ_COLORS.high },
+        { name: "valid_out", type: "bit", values: validVals, color: VIZ_COLORS.high },
+      ],
+      marks: [3, 7, 11].filter(c => c <= t).map(c => ({ cycle: c, label: "decimate", color: VIZ_COLORS.high })),
+    }) + `<div class="viz-note">
+      ${t < 0 ? `Press PLAY. Input arrives every cycle; output is only <b>valid</b> once every R=${R} cycles.` :
+        `The integrator accumulates every single cycle without bound — on its own that's Module 8's "unstable"
+         accumulator. The comb stage subtracts the previous decimated total, which brings it back down.
+         ${groups.length ? `Completed outputs so far are just plain sums of ${R} inputs: ${groups.join(" &nbsp;·&nbsp; ")}
+         — the <b>boxcar equivalence</b>, exactly as the theory predicts.` : ""}`}
+    </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 820,
+    onTick: () => { t = t + 1 >= stream.length ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 10 — CORDIC & FFT
+// ============================================================
+
+/* Animated CORDIC: watch the vector converge on a target angle through
+   successive shrinking micro-rotations. */
+VIZ_RENDERERS.cordic = function (root, cfg) {
+  let target = 60;                  // degrees
+  let stage = 0;
+  const MAXSTAGE = 8;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function trace() {
+    // rotation mode: drive the angle accumulator toward zero
+    let x = 1, y = 0, z = target;
+    const pts = [[x, y, z, null]];
+    for (let i = 0; i < stage; i++) {
+      const d = z >= 0 ? 1 : -1;
+      const f = Math.pow(2, -i);
+      const nx = x - d * y * f;
+      const ny = y + d * x * f;
+      z = z - d * (Math.atan(f) * 180 / Math.PI);
+      x = nx; y = ny;
+      pts.push([x, y, z, d]);
+    }
+    return pts;
+  }
+
+  function draw() {
+    const pts = trace();
+    const last = pts[pts.length - 1];
+    const cx = 150, cy = 150, S = 46;
+    const mag = Math.sqrt(last[0] * last[0] + last[1] * last[1]);
+    const ang = Math.atan2(last[1], last[0]) * 180 / Math.PI;
+
+    let paths = "";
+    pts.forEach((p, i) => {
+      const isLast = i === pts.length - 1;
+      const col = isLast ? VIZ_COLORS.high : VIZ_COLORS.faint;
+      paths += `<line x1="${cx}" y1="${cy}" x2="${cx + p[0] * S}" y2="${cy - p[1] * S}"
+                  stroke="${col}" stroke-width="${isLast ? 2.6 : 1}" opacity="${isLast ? 1 : 0.55}"/>`;
+    });
+    const tx = cx + Math.cos(target * Math.PI / 180) * S * 2.4;
+    const ty = cy - Math.sin(target * Math.PI / 180) * S * 2.4;
+
+    wrap.innerHTML = `
+      <div class="viz-two-up">
+        <svg viewBox="0 0 300 300" class="viz-svg">
+          <line x1="20" y1="${cy}" x2="285" y2="${cy}" stroke="${VIZ_COLORS.grid}"/>
+          <line x1="${cx}" y1="20" x2="${cx}" y2="285" stroke="${VIZ_COLORS.grid}"/>
+          <circle cx="${cx}" cy="${cy}" r="${S}" fill="none" stroke="${VIZ_COLORS.grid}" stroke-dasharray="3 3"/>
+          <line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="${VIZ_COLORS.warn}"
+            stroke-width="1.4" stroke-dasharray="5 4"/>
+          <text x="${tx}" y="${ty - 8}" class="viz-edge" text-anchor="middle" fill="${VIZ_COLORS.warn}">target ${target}°</text>
+          ${paths}
+          <circle cx="${cx + last[0] * S}" cy="${cy - last[1] * S}" r="4.5" fill="${VIZ_COLORS.high}"/>
+        </svg>
+        <div class="viz-cordic-table">
+          <div class="viz-subtitle">Iteration state</div>
+          <table class="viz-table">
+            <tr><th>i</th><th>d</th><th>angle left</th></tr>
+            ${pts.slice(1).map((p, i) => `<tr class="${i === pts.length - 2 ? "hot" : ""}">
+              <td>${i}</td><td>${p[3] > 0 ? "+1" : "−1"}</td><td>${p[2].toFixed(3)}°</td></tr>`).join("")
+              || `<tr><td colspan="3" class="viz-empty">press STEP</td></tr>`}
+          </table>
+        </div>
+      </div>
+      <div class="viz-note">
+        After <b>${stage}</b> stage${stage === 1 ? "" : "s"}: vector angle is
+        <b style="color:${VIZ_COLORS.high}">${ang.toFixed(3)}°</b> vs target ${target}°
+        (error ${Math.abs(ang - target).toFixed(3)}°). Magnitude has grown to <b>${mag.toFixed(4)}</b> —
+        that's the <b>CORDIC gain</b> converging toward K≈1.647, which real designs correct by pre- or post-scaling.
+        Every step used only a shift and an add: no multiplier anywhere.
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "target angle", min: -80, max: 80, step: 5, value: target,
+      fmt: v => `${v}°`, onChange: v => { target = v; if (stage > 0) draw(); else draw(); } },
+    { type: "button", label: "STEP ›", onClick: () => { stage = Math.min(MAXSTAGE, stage + 1); draw(); } },
+    { type: "button", label: "↺ RESET", onClick: () => { stage = 0; draw(); } },
+  ]);
+  draw();
+};
+
+/* Radix-2 FFT butterfly network for N=8 — the structure, made concrete. */
+VIZ_RENDERERS.fftButterfly = function (root, cfg) {
+  const N = 8, stages = 3;
+  const colX = [70, 200, 330, 460];
+  const rowY = i => 26 + i * 30;
+  let s = `<svg viewBox="0 0 540 280" class="viz-svg">`;
+
+  for (let i = 0; i < N; i++) {
+    s += `<text x="46" y="${rowY(i) + 4}" class="viz-tick" text-anchor="end">x[${[0, 4, 2, 6, 1, 5, 3, 7][i]}]</text>`;
+    s += `<text x="486" y="${rowY(i) + 4}" class="viz-tick">X[${i}]</text>`;
+  }
+
+  for (let st = 0; st < stages; st++) {
+    const span = Math.pow(2, st);
+    for (let i = 0; i < N; i++) {
+      const partner = (Math.floor(i / span) % 2 === 0) ? i + span : i - span;
+      const col = (Math.floor(i / span) % 2 === 0) ? VIZ_COLORS.high : VIZ_COLORS.clk;
+      s += `<line x1="${colX[st]}" y1="${rowY(i)}" x2="${colX[st + 1]}" y2="${rowY(i)}"
+              stroke="${VIZ_COLORS.grid}" stroke-width="1"/>`;
+      s += `<line x1="${colX[st]}" y1="${rowY(i)}" x2="${colX[st + 1]}" y2="${rowY(partner)}"
+              stroke="${col}" stroke-width="1.1" opacity="0.75"/>`;
+    }
+    s += `<text x="${(colX[st] + colX[st + 1]) / 2}" y="266" class="viz-tick" text-anchor="middle">stage ${st + 1}</text>`;
+  }
+  for (let i = 0; i < N; i++) {
+    s += `<circle cx="${colX[0]}" cy="${rowY(i)}" r="3" fill="${VIZ_COLORS.dim}"/>
+          <circle cx="${colX[3]}" cy="${rowY(i)}" r="3" fill="${VIZ_COLORS.dim}"/>`;
+  }
+  s += `</svg>`;
+
+  root.innerHTML = s + `<div class="viz-note">
+    An 8-point radix-2 FFT: <b>log₂(8) = 3</b> stages of butterflies, each stage doing 4 simple
+    2-in/2-out combines. That's 12 butterflies total versus the 64 complex multiply-accumulates a direct DFT
+    would need — the whole O(N log N) vs O(N²) saving, visible as structure. Note the inputs are in
+    <b>bit-reversed order</b> (x[0], x[4], x[2], x[6]…) so the outputs come out in natural order.
+  </div>`;
+};
+
+// ============================================================
+//  MODULE 11 — clock domain crossing
+// ============================================================
+
+/* Two unrelated clocks, a signal crossing between them, and what the
+   double-flop actually buys you. */
+VIZ_RENDERERS.cdcSync = function (root, cfg) {
+  const cycles = 10;
+  let t = -1;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const src   = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
+    const meta  = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1];     // first flop — may be metastable at the transition
+    const stage2= [0, 0, 0, 0, 1, 1, 1, 1, 1, 1];     // second flop — clean
+    const upto = a => a.map((v, c) => c <= t ? v : 0);
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles, cursor: t >= 0 ? t : null, cellWidth: 50, labelWidth: 132,
+      signals: [
+        { name: "clk_dst", type: "clk" },
+        { name: "async_in", type: "bit", values: upto(src), color: VIZ_COLORS.warn },
+        { name: "stage1 (flop 1)", type: "bit", values: upto(meta), color: VIZ_COLORS.bad },
+        { name: "stage2 (flop 2)", type: "bit", values: upto(stage2), color: VIZ_COLORS.high },
+      ],
+      marks: t >= 3 ? [{ cycle: 3, label: "risk window", color: VIZ_COLORS.bad }] : [],
+    }) + `<div class="viz-note">
+      ${t < 3 ? `Press PLAY. <code>async_in</code> comes from a completely unrelated clock domain — nothing
+                 guarantees it changes at a convenient moment.` :
+        `At cycle 3 <code>async_in</code> changed close to <code>clk_dst</code>'s edge. In real silicon
+         <b style="color:${VIZ_COLORS.bad}">stage1 may go metastable</b> here — briefly sitting between 0 and 1.
+         By cycle 4 it has resolved, and <b style="color:${VIZ_COLORS.high}">stage2</b> samples a clean value.
+         That extra clock period of settling time is the entire point of the double-flop.
+         <b>Important:</b> RTL simulation models flops as ideal, so a waveform like this can never actually
+         <i>show</i> metastability — only the structure that protects against it.`}
+    </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 850,
+    onTick: () => { t = t + 1 >= cycles ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 12 — AXI4-Stream
+// ============================================================
+
+/* Click TVALID/TREADY per cycle; transfers light up only where both are
+   high. Makes the one-line protocol rule impossible to misread. */
+VIZ_RENDERERS.axiHandshake = function (root, cfg) {
+  const cycles = 10;
+  let tvalid = [0, 1, 1, 1, 1, 0, 1, 1, 1, 0];
+  let tready = [1, 1, 0, 0, 1, 1, 1, 0, 1, 1];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const xfer = tvalid.map((v, c) => (v && tready[c]) ? 1 : 0);
+    const count = xfer.reduce((a, b) => a + b, 0);
+    // data advances only when a transfer happens
+    let d = 0;
+    const data = xfer.map(x => { const label = "D" + d; if (x) d++; return label; });
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles, cellWidth: 50, labelWidth: 108,
+      signals: [
+        { name: "clk", type: "clk" },
+        { name: "TDATA", type: "bus", values: data, color: VIZ_COLORS.dim },
+        { name: "TVALID", type: "bit", values: tvalid, color: VIZ_COLORS.warn },
+        { name: "TREADY", type: "bit", values: tready, color: VIZ_COLORS.clk },
+        { name: "transfer!", type: "bit", values: xfer, color: VIZ_COLORS.high },
+      ],
+      marks: xfer.map((x, c) => x ? { cycle: c, label: "✓", color: VIZ_COLORS.high } : null).filter(Boolean),
+    }) + `
+      <div class="viz-cyclegrid">
+        <div class="viz-cyclegrid-label">click to toggle:</div>
+        <div class="viz-cyclegrid-row"><span>TVALID</span>${tvalid.map((v, c) =>
+          `<button class="viz-cyc ${v ? "on warn" : ""}" data-sig="v" data-c="${c}">${v}</button>`).join("")}</div>
+        <div class="viz-cyclegrid-row"><span>TREADY</span>${tready.map((v, c) =>
+          `<button class="viz-cyc ${v ? "on clk" : ""}" data-sig="r" data-c="${c}">${v}</button>`).join("")}</div>
+      </div>
+      <div class="viz-note">
+        <b style="color:${VIZ_COLORS.high}">${count}</b> transfer${count === 1 ? "" : "s"} in ${cycles} cycles.
+        A transfer happens on exactly the cycles where TVALID <b>and</b> TREADY are both high — that one rule is the
+        entire protocol. Notice TDATA holds its value whenever a transfer doesn't complete: backpressure causes
+        <b>delay</b>, never data loss or duplication.
+      </div>`;
+
+    wrap.querySelectorAll(".viz-cyc").forEach(b => {
+      b.onclick = () => {
+        const c = Number(b.dataset.c);
+        if (b.dataset.sig === "v") tvalid[c] = tvalid[c] ? 0 : 1;
+        else tready[c] = tready[c] ? 0 : 1;
+        draw();
+      };
+    });
+  }
+  draw();
+};
+
+// ============================================================
+//  MODULE 13 — stimulus generation
+// ============================================================
+
+/* DDS: phase wheel spinning, sine trace emerging, increment adjustable. */
+VIZ_RENDERERS.dds = function (root, cfg) {
+  let inc = 3;                     // phase increment
+  const PHASE_BITS = 6;            // 64 phase steps
+  const LUT = 16;
+  let phase = 0;
+  const history = [];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const maxPhase = Math.pow(2, PHASE_BITS);
+    const angle = phase / maxPhase * 2 * Math.PI;
+    const lutIndex = Math.floor(phase / maxPhase * LUT) % LUT;
+    const sample = Math.round(Math.sin(lutIndex / LUT * 2 * Math.PI) * 100);
+    const cx = 92, cy = 92, R = 66;
+
+    let ticks = "";
+    for (let i = 0; i < LUT; i++) {
+      const a = i / LUT * 2 * Math.PI;
+      const active = i === lutIndex;
+      ticks += `<circle cx="${cx + Math.cos(a) * R}" cy="${cy - Math.sin(a) * R}" r="${active ? 5 : 2.5}"
+                  fill="${active ? VIZ_COLORS.high : VIZ_COLORS.faint}"/>`;
+    }
+
+    wrap.innerHTML = `
+      <div class="viz-two-up">
+        <svg viewBox="0 0 190 190" class="viz-svg">
+          <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${VIZ_COLORS.grid}" stroke-width="1.4"/>
+          ${ticks}
+          <line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(angle) * R}" y2="${cy - Math.sin(angle) * R}"
+            stroke="${VIZ_COLORS.warn}" stroke-width="2.4"/>
+          <circle cx="${cx}" cy="${cy}" r="3" fill="${VIZ_COLORS.warn}"/>
+          <text x="${cx}" y="182" class="viz-tick" text-anchor="middle">phase accumulator = ${phase}</text>
+        </svg>
+        <div>
+          <div class="viz-subtitle">Output samples</div>
+          ${plotXY({
+            width: 330, height: 165, xMin: 0, xMax: 47, yMin: -120, yMax: 120,
+            xTicks: 4, yTicks: 4, xLabel: "clock cycle",
+            series: [{ points: history.map((v, i) => [i, v]), mode: "line", color: VIZ_COLORS.high }],
+          })}
+        </div>
+      </div>
+      <div class="viz-note">
+        Increment = <b style="color:${VIZ_COLORS.warn}">${inc}</b> per cycle, accumulator wraps at ${maxPhase}, so one
+        full sine cycle takes <b>${(maxPhase / inc).toFixed(1)}</b> clock cycles — i.e.
+        F<sub>out</sub> = (${inc} × F<sub>clk</sub>) / ${maxPhase}.
+        Raise the increment and the wheel spins faster: <b>higher output frequency, identical hardware</b>.
+        Current LUT entry: ${lutIndex} → sample ${sample}.
+      </div>`;
+  }
+
+  function tick() {
+    phase = (phase + inc) % Math.pow(2, PHASE_BITS);
+    const lutIndex = Math.floor(phase / Math.pow(2, PHASE_BITS) * LUT) % LUT;
+    history.push(Math.round(Math.sin(lutIndex / LUT * 2 * Math.PI) * 100));
+    if (history.length > 48) history.shift();
+    draw();
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 110,
+    onTick: tick,
+    onReset: () => { phase = 0; history.length = 0; draw(); },
+    extraControls: [
+      { type: "slider", label: "phase increment", min: 1, max: 12, step: 1, value: inc,
+        onChange: v => { inc = v; draw(); } },
+    ],
+  });
+  draw();
+  return loop.cleanup;
+};
+
+/* LFSR: watch it walk all 15 nonzero states and never touch 0000. */
+VIZ_RENDERERS.lfsr = function (root, cfg) {
+  let state = [1, 0, 0, 0];
+  const seen = new Set();
+  let steps = 0;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const val = parseInt(state.join(""), 2);
+    seen.add(val);
+    const fb = state[3] ^ state[0];
+    const cells = state.map((b, i) => `
+      <div class="viz-lfsr-cell ${b ? "on" : ""}">
+        <span class="viz-lfsr-b">${b}</span><span class="viz-lfsr-i">s${3 - i}</span>
+      </div>`).join("");
+
+    const grid = [];
+    for (let v = 0; v < 16; v++) {
+      grid.push(`<div class="viz-lfsr-slot ${v === 0 ? "never" : ""} ${seen.has(v) ? "seen" : ""} ${v === val ? "cur" : ""}">
+        ${v.toString(2).padStart(4, "0")}</div>`);
+    }
+
+    wrap.innerHTML = `
+      <div class="viz-lfsr-row">${cells}
+        <div class="viz-lfsr-fb">feedback = s3 XOR s0 = <b>${fb}</b></div>
+      </div>
+      <div class="viz-subtitle" style="margin-top:14px">All 16 possible states &mdash; ${seen.size} of 15 visited</div>
+      <div class="viz-lfsr-grid">${grid.join("")}</div>
+      <div class="viz-note">
+        Step ${steps}. The greyed <code>0000</code> slot can <b>never</b> be reached: XOR of all zeros is always
+        zero, so an LFSR that ever entered it would be stuck there forever — which is exactly why the seed and
+        reset value must always be nonzero. A maximal-length 4-bit LFSR visits the other
+        <b style="color:${VIZ_COLORS.high}">15</b> states exactly once before repeating.
+      </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 520,
+    onTick: () => {
+      const fb = state[3] ^ state[0];
+      state = [fb, state[0], state[1], state[2]];
+      steps++;
+      draw();
+    },
+    onReset: () => { state = [1, 0, 0, 0]; seen.clear(); steps = 0; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 14 — QPSK
+// ============================================================
+
+/* Click a constellation point (or the bit buttons) and see the mapping,
+   the phase, and why Gray coding matters. */
+VIZ_RENDERERS.qpsk = function (root, cfg) {
+  const MAP = {
+    "00": [ 100,  100], "01": [-100,  100],
+    "11": [-100, -100], "10": [ 100, -100],
+  };
+  let bits = "00";
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function neighbours(b) {
+    // constellation neighbours = points differing in exactly 1 bit position
+    return Object.keys(MAP).filter(k => {
+      let diff = 0;
+      for (let i = 0; i < 2; i++) if (k[i] !== b[i]) diff++;
+      return diff === 1;
+    });
+  }
+
+  function draw() {
+    const [I, Q] = MAP[bits];
+    const cx = 150, cy = 150, S = 0.85;
+    const nb = neighbours(bits);
+    const phase = (Math.atan2(Q, I) * 180 / Math.PI + 360) % 360;
+
+    const pts = Object.entries(MAP).map(([k, [pi, pq]]) => {
+      const active = k === bits;
+      const isNb = nb.includes(k);
+      const col = active ? VIZ_COLORS.high : (isNb ? VIZ_COLORS.warn : VIZ_COLORS.faint);
+      return `<circle cx="${cx + pi * S}" cy="${cy - pq * S}" r="${active ? 9 : 6}" fill="${active ? col : VIZ_COLORS.panel}"
+                stroke="${col}" stroke-width="2" class="viz-qpsk-pt" data-b="${k}" style="cursor:pointer"/>
+              <text x="${cx + pi * S}" y="${cy - pq * S - 16}" class="viz-edge" text-anchor="middle" fill="${col}">"${k}"</text>`;
+    }).join("");
+
+    wrap.innerHTML = `
+      <div class="viz-two-up">
+        <svg viewBox="0 0 300 300" class="viz-svg">
+          <line x1="24" y1="${cy}" x2="276" y2="${cy}" stroke="${VIZ_COLORS.grid}"/>
+          <line x1="${cx}" y1="24" x2="${cx}" y2="276" stroke="${VIZ_COLORS.grid}"/>
+          <text x="272" y="${cy - 8}" class="viz-tick">I</text>
+          <text x="${cx + 8}" y="32" class="viz-tick">Q</text>
+          <circle cx="${cx}" cy="${cy}" r="${Math.sqrt(2) * 100 * S}" fill="none"
+            stroke="${VIZ_COLORS.grid}" stroke-dasharray="4 4"/>
+          <line x1="${cx}" y1="${cy}" x2="${cx + I * S}" y2="${cy - Q * S}" stroke="${VIZ_COLORS.high}" stroke-width="2"/>
+          ${pts}
+        </svg>
+        <div>
+          <div class="viz-subtitle">Symbol → I/Q</div>
+          <table class="viz-table">
+            <tr><th>bits</th><th>I</th><th>Q</th><th>phase</th></tr>
+            ${Object.entries(MAP).map(([k, [pi, pq]]) => `<tr class="${k === bits ? "hot" : ""}">
+              <td>"${k}"</td><td>${pi > 0 ? "+" : ""}${pi}</td><td>${pq > 0 ? "+" : ""}${pq}</td>
+              <td>${((Math.atan2(pq, pi) * 180 / Math.PI + 360) % 360).toFixed(0)}°</td></tr>`).join("")}
+          </table>
+        </div>
+      </div>
+      <div class="viz-note">
+        Sending <b style="color:${VIZ_COLORS.high}">"${bits}"</b> → I=${I}, Q=${Q}, carrier phase ${phase.toFixed(0)}°.
+        Its nearest neighbours (<b style="color:${VIZ_COLORS.warn}">${nb.map(n => `"${n}"`).join(" and ")}</b>) each differ
+        by exactly <b>one</b> bit — that's Gray coding. If noise pushes the receiver into mistaking this symbol for an
+        adjacent one, the error costs 1 wrong bit, not 2. Every point sits the same distance from the origin, so all
+        four symbols are transmitted at equal amplitude (constant envelope).
+      </div>`;
+
+    wrap.querySelectorAll(".viz-qpsk-pt").forEach(el => {
+      el.onclick = () => { bits = el.dataset.b; draw(); };
+    });
+  }
+
+  vizControls(root, [
+    { type: "button", label: "00", onClick: () => { bits = "00"; draw(); } },
+    { type: "button", label: "01", onClick: () => { bits = "01"; draw(); } },
+    { type: "button", label: "11", onClick: () => { bits = "11"; draw(); } },
+    { type: "button", label: "10", onClick: () => { bits = "10"; draw(); } },
+  ]);
+  draw();
+};
+
+/* Pulse shaping: hard symbol jumps vs the FIR-smoothed version. */
+VIZ_RENDERERS.pulseShape = function (root, cfg) {
+  const H = [1, 2, 1], sym = [100, 100, -100, -100, -100, 100, -100, 100];
+  const OS = 4;                                   // samples per symbol
+  const raw = [];
+  sym.forEach(v => { for (let k = 0; k < OS; k++) raw.push(v); });
+  const shaped = raw.map((_, n) => {
+    let acc = 0;
+    H.forEach((h, k) => { acc += h * (raw[n - k] !== undefined ? raw[n - k] : 0); });
+    return acc / H.reduce((a, b) => a + b, 0);
+  });
+
+  root.innerHTML = plotXY({
+    width: 560, height: 200, xMin: 0, xMax: raw.length - 1, yMin: -130, yMax: 130,
+    xTicks: 4, yTicks: 4, xLabel: "sample", 
+    series: [
+      { points: raw.map((v, i) => [i, v]), color: VIZ_COLORS.faint, width: 1.4, dash: "3 3" },
+      { points: shaped.map((v, i) => [i, v]), color: VIZ_COLORS.high, width: 2.2 },
+    ],
+  }) + `<div class="viz-note">
+    <span style="color:${VIZ_COLORS.faint}">Dashed</span>: raw symbols, jumping instantly between +100 and −100.
+    <span style="color:${VIZ_COLORS.high}">Solid</span>: the same stream through Module 7's <code>[1,2,1]</code> FIR.
+    Those instantaneous edges are what spread energy across many frequencies and spill outside the allocated
+    channel — smoothing them is the entire job of pulse shaping. Real systems use a raised-cosine shape chosen to
+    also satisfy the Nyquist ISI criterion, but the mechanism is exactly this.
+  </div>`;
+};
+
+// ============================================================
+//  MODULE 15 — resource sharing (capstone)
+// ============================================================
+
+/* Parallel vs shared, side by side, cycle by cycle. */
+VIZ_RENDERERS.resourceShare = function (root, cfg) {
+  const X = [10, 20, 30], H = [1, 2, 1];
+  const N = 3;
+  let t = -1;                    // -1 idle; 0..N-1 = MAC steps; N = done
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const total = X.reduce((a, x, i) => a + x * H[i], 0);
+    let acc = 0;
+    for (let i = 0; i <= Math.min(t, N - 1); i++) acc += X[i] * H[i];
+
+    // parallel: all three multipliers busy in the same cycle
+    const par = X.map((x, i) => `
+      <div class="viz-mulbox ${t >= 0 ? "busy" : ""}">
+        <div class="viz-mulop">${x} × ${H[i]}</div>
+        <div class="viz-mulres">${t >= 0 ? x * H[i] : "—"}</div>
+        <div class="viz-mullab">multiplier ${i + 1}</div>
+      </div>`).join("");
+
+    // shared: one multiplier, showing whichever tap it's on this cycle
+    const active = t >= 0 && t < N;
+    const shared = `
+      <div class="viz-mulbox single ${active ? "busy" : ""}">
+        <div class="viz-mulop">${active ? `${X[t]} × ${H[t]}` : "idle"}</div>
+        <div class="viz-mulres">${active ? X[t] * H[t] : "—"}</div>
+        <div class="viz-mullab">the ONE multiplier</div>
+      </div>`;
+
+    const stateName = t < 0 ? "S_IDLE" : (t < N ? `S_MAC${t}` : "S_DONE");
+
+    wrap.innerHTML = `
+      <div class="viz-compare">
+        <div class="viz-compare-col">
+          <div class="viz-compare-title" style="color:${VIZ_COLORS.warn}">PARALLEL (Module 7)</div>
+          <div class="viz-mulrow">${par}</div>
+          <div class="viz-compare-out">y = <b>${t >= 0 ? total : "—"}</b></div>
+          <div class="viz-compare-cost">${N} multipliers &middot; <b>1 cycle</b> per result</div>
+        </div>
+        <div class="viz-compare-col">
+          <div class="viz-compare-title" style="color:${VIZ_COLORS.high}">RESOURCE-SHARED (Module 15)</div>
+          <div class="viz-mulrow">${shared}</div>
+          <div class="viz-fsmstate">FSM state: <b>${stateName}</b> &nbsp;·&nbsp; accumulator: <b>${t >= 0 ? acc : 0}</b></div>
+          <div class="viz-compare-out">y = <b>${t >= N ? total : "—"}</b></div>
+          <div class="viz-compare-cost"><b>1 multiplier</b> &middot; ${N} cycles per result</div>
+        </div>
+      </div>
+      <div class="viz-note">
+        ${t < 0 ? `Press PLAY to run one filter computation on both architectures at once.` :
+          t < N ? `Cycle ${t + 1}: the parallel version already has every product. The shared version is on tap
+                   <b>${t}</b> only — its mux is routing x${t}/h${t} into the single multiplier, and the accumulator
+                   is building the total one term at a time.` :
+                  `Done. Identical answer (<b>${total}</b>), identical arithmetic — but one used ${N} multipliers for
+                   1 cycle, the other used 1 multiplier for ${N} cycles. That is the whole trade-off this capstone is
+                   about, and it's directly visible in Vivado's DSP48 utilization report.`}
+      </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 1000,
+    onTick: () => { t = t + 1 > N ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};

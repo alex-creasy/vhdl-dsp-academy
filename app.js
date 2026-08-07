@@ -474,6 +474,11 @@ begin
     y <= a and b;
 end architecture dataflow;`)}
 
+    ${viz("gate", { op: "and" }, {
+      title: "INTERACTIVE — AN AND GATE IS ALWAYS ON",
+      caption: "Toggle a and b. The output doesn't wait to be 'called' — it follows its inputs continuously, the way real wired-up silicon does. That's what a concurrent signal assignment describes."
+    })}
+
     <p>Note the <code>library ieee; use ieee.std_logic_1164.all;</code> pair at the top — almost every file you write
     will start with this. It brings in <code>std_logic</code>, the 9-value logic type ('0','1','Z','X','U'...) that
     VHDL uses instead of a plain bit, which matters once you start simulating undriven or contended signals.</p>
@@ -536,6 +541,11 @@ begin
         end case;
     end process;
 end architecture behavioural;`)}
+
+    ${viz("mux4", {}, {
+      title: "INTERACTIVE — 4-TO-1 MULTIPLEXER",
+      caption: "Move sel and watch which input gets routed through. All four inputs are permanently wired in and present at once; sel only decides which one reaches the output."
+    })}
 
     <div class="callout warn">
       <span class="callout-label">COMMON TRAP</span>
@@ -808,6 +818,11 @@ end process;`)}
       at that edge, not reacted to independently.
     </div>
 
+    ${viz("dff", {}, {
+      title: "ANIMATED — WHEN DOES A FLIP-FLOP ACTUALLY SAMPLE?",
+      caption: "Press PLAY and follow the cursor. d changes whenever it likes, but q only ever changes on a rising clock edge, taking whatever value d held just before that edge. That one-cycle lag IS the register."
+    })}
+
     <h2>2.3 — Synchronous vs asynchronous reset</h2>
     <p>The template above is a <strong>synchronous</strong> reset — <code>reset</code> is only checked at the clock
     edge, same as any other input. An <strong>asynchronous</strong> reset takes effect immediately, regardless of
@@ -840,6 +855,11 @@ end process;`)}
     only becomes visible once the process suspends (here, at the end of this clock edge) — it is never immediately
     readable within the same execution. This is exactly how real flip-flops behave (all registers in a clocked block
     update "simultaneously" on the same edge), and it's why VHDL models it this way.</p>
+
+    ${viz("signalVsVariable", {}, {
+      title: "ANIMATED — THE SAME CODE, SIGNAL vs VARIABLE",
+      caption: "Step through both columns at once. The variable column updates the instant each line executes; the signal column holds its old value until the process suspends at the end. Same three lines, genuinely different results."
+    })}
 
     <div class="callout warn">
       <span class="callout-label">SIGNALS VS VARIABLES</span>
@@ -1140,6 +1160,11 @@ end process p_next;`)}
     <p>Keeping these separate is a deliberate discipline, not a VHDL requirement — it makes the design much easier
     to reason about (and debug) once it grows past a handful of states, because "what triggers a state change" and
     "what happens on a clock edge" are never tangled together in the same block.</p>
+
+    ${viz("fsm", {}, {
+      title: "INTERACTIVE — STEP AN FSM THROUGH ITS TRANSITIONS",
+      caption: "A sequence detector for 1011. Set the input bit, then press STEP to apply a clock edge. The lit arrow is the transition just taken; the double-ringed state is where the output asserts. Try feeding it 1-0-1-1."
+    })}
 
     <h2>3.3 — Moore: output is a function of state only</h2>
     <p>In a <strong>Moore</strong> machine, outputs depend <em>only</em> on the current state — never directly on
@@ -1455,6 +1480,11 @@ const M04 = {
     value, report PASS/FAIL, tally a running total, print a final summary. That shape has a name —
     <strong>self-checking testbench</strong> — and it's worth naming explicitly now that it's second nature, because
     this module is about deliberately levelling it up rather than introducing something unrelated.</p>
+
+    ${viz("testbenchFlow", {}, {
+      title: "WHO DRIVES WHAT",
+      caption: "The single most common early confusion: the testbench is the top level of a simulation, not the design. It generates the clock and every input; the DUT just reacts. This is why xsim elaborates the testbench, not your entity."
+    })}
 
     <h2>4.2 — Exhaustive testing: when you can just check everything</h2>
     <p>Every testbench so far picked a handful of hand-chosen vectors — reasonable, since e.g. a 4-bit adder has
@@ -1877,6 +1907,11 @@ const M05 = {
       but "Q1.15" in one document isn't guaranteed to mean the same bit layout in another.
     </div>
 
+    ${viz("fixedPoint", {}, {
+      title: "INTERACTIVE — CLICK BITS, MOVE THE BINARY POINT",
+      caption: "Click any bit to toggle it; drag the slider to move the binary point. The same 8 raw bits mean completely different real-world values depending on the Q format you've decided they're in — and that decision lives only in your head and your comments, never in the hardware."
+    })}
+
     <h2>5.10 — The scaling relationship</h2>
     <p>The hardware only ever stores a plain two's-complement integer. The "binary point" is a bookkeeping fiction —
     it exists in your head and your documentation, not in the silicon. The relationship is simple:</p>
@@ -1931,6 +1966,11 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
     overflow in audio, for instance, doesn't gently clip, it wraps from a large positive value straight to a large
     negative one — an audible, ugly glitch. <strong>Saturation</strong> clamps to the maximum or minimum
     representable value instead, which degrades far more gracefully. This module's coursework builds exactly this.</p>
+
+    ${viz("saturation", {}, {
+      title: "INTERACTIVE — WATCH AN OVERFLOW WRAP",
+      caption: "5-bit signed, range −16…15. Push a and b until their sum won't fit. Saturation clamps to the rail; wraparound flips to completely the wrong sign — silently, with no error. That difference is the whole reason saturating adders exist."
+    })}
 
     <div class="callout">
       <span class="callout-label">A REAL, WELL-KNOWN GOTCHA</span>
@@ -2176,6 +2216,11 @@ end entity mac_unit;`)}
     result) goes up. What you gain is <strong>throughput</strong>: once the pipeline is full, a NEW result still
     emerges every single clock cycle, regardless of how many stages deep the pipeline is. Latency and throughput are
     genuinely different things, and this is the concrete case where that distinction stops being abstract:</p>
+    ${viz("pipeline", {}, {
+      title: "ANIMATED — LATENCY vs THROUGHPUT, SIDE BY SIDE",
+      caption: "Both rows are fed the same inputs A, B, C… every cycle. Watch how the pipelined version's results appear 2 cycles later than the unpipelined one (that's latency) — but once running, both still produce one new result per cycle (that's throughput, unchanged)."
+    })}
+
     <div class="callout">
       <span class="callout-label">CONCRETE EXAMPLE</span>
       A 2-stage pipelined MAC: input presented at cycle N produces its result at cycle N+2 (latency = 2 cycles).
@@ -2449,6 +2494,11 @@ end process;`)}
     <p>This is the same fundamental idea as Module 2's shift register coursework — a FIR filter's delay line
     genuinely is a shift register, just one you're about to tap for multiplication rather than reading out serially.</p>
 
+    ${viz("firDelayLine", { coeffs: [1, 2, 1] }, {
+      title: "ANIMATED — THE TAPPED DELAY LINE, RUNNING",
+      caption: "Samples shift right one register per clock, each tap gets multiplied by its coefficient, and everything sums into y[n]. Watch what a single impulse produces on the way out — it's the coefficients themselves, which is exactly the verification trick section 7.6 describes."
+    })}
+
     <h2>7.4 — Generate, formally</h2>
     <p>You've seen <code>for...generate</code> mentioned in passing since Module 1's solution notes — this module
     is where it earns its keep. It lets you instantiate a <em>variable number</em> of identical structures (here,
@@ -2486,6 +2536,11 @@ end generate gen_mults;`)}
       hardware plumbing is just what it takes to compute that sum continuously, one sample at a time, instead of
       all at once offline.
     </div>
+
+    ${viz("firResponse", {}, {
+      title: "INTERACTIVE — COEFFICIENTS SHAPE THE FREQUENCY RESPONSE",
+      caption: "Drag the coefficient sliders. The left plot is the impulse response (literally the coefficients); the right is what the filter actually does across frequency. Try making them symmetric vs asymmetric, or all-positive (smoothing/lowpass) vs alternating signs (edge-detecting/highpass)."
+    })}
 
     <h2>7.7 — What this course's examples don't cover (yet)</h2>
     <p>A fully combinational adder-tree summing many wide products has a long critical path — real high-tap-count
@@ -2701,6 +2756,11 @@ const M08 = {
     <code>x</code> — classic exponential smoothing. Because the feedback "gain" here is strictly less than 1 (a
     right-shift by any positive amount always shrinks the difference), this filter is guaranteed to converge,
     never diverge, for any input.</p>
+
+    ${viz("iirStability", {}, {
+      title: "INTERACTIVE — THE POLE, AND WHAT IT DOES TO THE RESPONSE",
+      caption: "Move SHIFT and watch both plots at once: the step response settles at a different speed, and the pole slides along the real axis. Larger SHIFT pushes the pole toward z=1 — smoother and slower. Reach z=1 exactly and you have Example 2's unstable accumulator, which never settles at all."
+    })}
 
     <h2>8.4 — What instability actually looks like</h2>
     <p>Example 2 shows the other side, deliberately: <code>y[n] = y[n-1] + x[n]</code>, with an implicit feedback
@@ -2951,6 +3011,11 @@ const M09 = {
     fires, so a <code>valid_out</code> signal — high exactly on those cycles — tells downstream logic when to
     actually pay attention.</p>
 
+    ${viz("cicDecimate", {}, {
+      title: "ANIMATED — DECIMATE BY 4, WITH THE BOXCAR CHECK",
+      caption: "Input arrives every cycle; valid_out only pulses once every R=4. Watch the integrator climb without bound (Module 8's 'unstable' accumulator, deliberately) while the comb stage subtracts it back down — and notice each output is just the plain sum of the last 4 inputs."
+    })}
+
     <h2>9.4 — A useful shortcut for verification: the boxcar equivalence</h2>
     <p>A single-stage (N=1) CIC decimator is mathematically identical to a simple <code>R</code>-point "boxcar"
     sum — each output equals the plain sum of the <code>R</code> input samples since the last output. This isn't
@@ -3158,6 +3223,11 @@ where d[i] = +1 or -1 (which direction to rotate this step)`)}
     is exactly the <code>i=0</code> stage (45°); Example 2 chains it with <code>i=1</code>; the coursework adds a
     third.</p>
 
+    ${viz("cordic", {}, {
+      title: "INTERACTIVE — WATCH CORDIC CONVERGE ON AN ANGLE",
+      caption: "Pick a target angle, then press STEP repeatedly. Each iteration rotates by a smaller fixed angle (45°, 26.57°, 14.04°…), choosing direction by the sign of the remaining error — and every one is just a shift and an add. Notice the vector also getting longer: that's the CORDIC gain accumulating."
+    })}
+
     <h2>10.3 — Two modes: rotation and vectoring</h2>
     <p>In <strong>rotation mode</strong>, you supply a target angle (as an accumulating angle register that starts
     at the target and is driven toward zero — <code>d[i]</code> is chosen each step based on that register's sign),
@@ -3223,6 +3293,11 @@ B' = A - W·B
     characteristic bit-reversed input or output ordering, depending on the variant). This is conceptually very
     similar territory to this module's CORDIC cascades: a repeated small structure, chained together, converging on
     a result no single stage could produce alone.</p>
+
+    ${viz("fftButterfly", {}, {
+      title: "THE RADIX-2 BUTTERFLY NETWORK (N=8)",
+      caption: "Three stages of simple 2-in/2-out combines replace 64 complex multiply-accumulates. This structure is the entire O(N log N) saving — and the bonus folder for this module has a working 4-point version in VHDL you can simulate."
+    })}
 
     <div class="callout">
       <span class="callout-label">WHY THIS IS THEORY-ONLY IN THIS COURSE</span>
@@ -3445,6 +3520,11 @@ const M11 = {
     still-metastable value could produce different, inconsistent results on different downstream paths, defeating
     the entire point.</p>
 
+    ${viz("cdcSync", {}, {
+      title: "ANIMATED — A SIGNAL CROSSING CLOCK DOMAINS",
+      caption: "async_in changes whenever its own domain feels like it — including right at clk_dst's edge. Stage 1 absorbs that risk; stage 2 samples a full clock period later, by which point it has resolved. Note the honest caveat: simulation can show you the structure, never the metastability itself."
+    })}
+
     <h2>11.4 — Why a plain double-flop isn't enough for a pulse</h2>
     <p>A single-cycle <strong>pulse</strong> is a genuinely different problem: if that one source-domain cycle
     simply doesn't line up with when the destination clock happens to sample it, the pulse can be missed entirely —
@@ -3665,6 +3745,11 @@ const M12 = {
       Stream protocol, translated out of signal names.
     </div>
 
+    ${viz("axiHandshake", {}, {
+      title: "INTERACTIVE — CLICK CYCLES, SEE WHICH ONES TRANSFER",
+      caption: "Toggle TVALID and TREADY on any cycle. A transfer only occurs where both are high at once — try making one high while the other is low and confirm nothing moves. Notice TDATA holds steady through the stalls: backpressure delays data, it never drops or duplicates it."
+    })}
+
     <h2>12.4 — Backpressure: what must happen when TREADY is low</h2>
     <p>If TREADY is low, the source must <strong>hold TDATA and TVALID stable</strong> — never drop the data,
     never advance to the next value, never lower TVALID — until TREADY eventually goes high and the transfer
@@ -3881,12 +3966,22 @@ const M13 = {
       resource trade-off, not a right-or-wrong choice.
     </div>
 
+    ${viz("dds", {}, {
+      title: "ANIMATED — THE PHASE WHEEL DRIVING A SINE",
+      caption: "The accumulator ticks around the wheel by a fixed increment each cycle; its upper bits index the sine lookup table, producing the trace on the right. Raise the increment and the wheel spins faster — higher output frequency, with the hardware completely unchanged."
+    })}
+
     <h2>13.3 — LFSRs: pseudo-random noise with no multiplier</h2>
     <p>A <strong>Linear Feedback Shift Register</strong> is exactly what it sounds like: a shift register (Module 2
     again) whose serial input is XOR feedback taken from specific bit positions ("taps"), rather than an external
     signal. With the right tap positions, an N-bit LFSR is <strong>maximal-length</strong> — it cycles through all
     <code>2ᴺ - 1</code> nonzero states exactly once before repeating, giving a simple, deterministic,
     good-enough-for-testing pseudo-random bit source, using nothing but a shift register and a couple of XOR gates.</p>
+
+    ${viz("lfsr", {}, {
+      title: "ANIMATED — AN LFSR WALKING ALL 15 NONZERO STATES",
+      caption: "Press PLAY and watch the state grid fill in. It visits every one of the 15 nonzero states exactly once before repeating — and never touches 0000, which is greyed out because it's genuinely unreachable (and would be a permanent trap if you ever seeded it there)."
+    })}
 
     <div class="callout warn">
       <span class="callout-label">THE CLASSIC LFSR GOTCHA</span>
@@ -4104,6 +4199,11 @@ const M14 = {
       trigonometry needed once the mapping table (14.2) is built.
     </div>
 
+    ${viz("qpsk", {}, {
+      title: "INTERACTIVE — THE QPSK CONSTELLATION",
+      caption: "Click any constellation point (or use the buttons). Its two nearest neighbours highlight in orange — each differs by exactly one bit, which is Gray coding doing its job: the most likely kind of receiver error costs you 1 wrong bit rather than 2."
+    })}
+
     <h2>14.3 — Why pulse shaping matters</h2>
     <p>Jumping instantly between constellation points — a hard discontinuity every symbol — wastes bandwidth: sharp
     edges in time correspond to energy spread across many frequencies (this is the frequency-domain intuition from
@@ -4113,6 +4213,11 @@ const M14 = {
     "raised-cosine" filter, chosen for particular spectral properties), but any lowpass FIR does the same
     <em>job</em>, which is exactly why this module's Example 2 and coursework reuse Module 7's simple
     <code>[1,2,1]</code> kernel directly rather than building something new.</p>
+
+    ${viz("pulseShape", {}, {
+      title: "PULSE SHAPING — BEFORE AND AFTER",
+      caption: "The dashed trace is what raw symbol transitions look like: instantaneous jumps. Those sharp edges are exactly what spreads energy across neighbouring frequencies. The solid trace is the same stream through Module 7's [1,2,1] FIR."
+    })}
 
     <h2>14.4 — The full modulation equation</h2>
     <p>Once you have pulse-shaped I and Q streams, the actual transmitted signal is produced by mixing each with a
@@ -4313,6 +4418,11 @@ const M15 = {
       approach is "better" in the abstract — which one makes sense depends entirely on whether you actually need a
       brand-new result every single clock cycle, or can comfortably wait several cycles for each one.
     </div>
+
+    ${viz("resourceShare", {}, {
+      title: "ANIMATED — THE CAPSTONE TRADE-OFF, RUNNING",
+      caption: "One filter computation, both architectures at once. The parallel version finishes in a single cycle using three multipliers; the shared version takes three cycles using one, with the FSM stepping its mux through the taps. Same answer, completely different silicon cost."
+    })}
 
     <h2>15.3 — The FSM's job: sequencing the mux</h2>
     <p>Something has to decide, cycle by cycle, which (data, coefficient) pair the shared multiplier sees next, and
@@ -4629,6 +4739,10 @@ function switchTab(tab) {
   ["theory","examples","coursework","quiz"].forEach(t => {
     document.getElementById("panel-" + t).hidden = (t !== tab);
   });
+  // Initialise visuals only once the panel is actually visible — SVG inside a
+  // hidden element has no layout, which breaks any sizing done at init time.
+  const panel = document.getElementById("panel-" + tab);
+  if (panel && typeof initVisuals === "function") initVisuals(panel);
   if (tab === "theory" || tab === "examples") markTouched(tab);
 }
 
@@ -4723,6 +4837,9 @@ function markTouched(field) {
 }
 
 function render() {
+  // Cancel any animation loops from the outgoing panels before replacing their DOM.
+  if (typeof destroyVisuals === "function") destroyVisuals();
+
   if (currentView === "review") { renderReviewView(); renderSidebar(); return; }
   if (currentView === "glossary") { renderGlossaryView(); renderSidebar(); return; }
 

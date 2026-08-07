@@ -42,13 +42,22 @@ const pass = (msg) => { console.log(`  ok:   ${msg}`); };
 
 console.log(`Linting ${target}\n`);
 
-// ---- 1. JS syntax check ----
+// ---- 1. JS syntax check (both app.js and visuals.js) ----
 console.log("[1] JS syntax (node --check)");
 try {
   execSync(`node --check "${target}"`, { stdio: "pipe" });
   pass("app.js parses as valid JavaScript");
 } catch (e) {
   fail("app.js has a syntax error:\n" + e.stderr.toString());
+}
+const visualsPath = path.join(path.dirname(target), "visuals.js");
+if (fs.existsSync(visualsPath)) {
+  try {
+    execSync(`node --check "${visualsPath}"`, { stdio: "pipe" });
+    pass("visuals.js parses as valid JavaScript");
+  } catch (e) {
+    fail("visuals.js has a syntax error:\n" + e.stderr.toString());
+  }
 }
 
 const text = fs.readFileSync(target, "utf8");
@@ -96,5 +105,24 @@ if (moduleIds.length === 0) {
   });
 }
 
+// ---- 4. Every viz() placeholder has a matching renderer in visuals.js ----
+console.log("\n[4] viz() placeholders vs registered renderers");
+if (fs.existsSync(visualsPath)) {
+  const vsrc = fs.readFileSync(visualsPath, "utf8");
+  const registered = new Set([...vsrc.matchAll(/VIZ_RENDERERS\.([A-Za-z0-9_]+)\s*=/g)].map(m => m[1]));
+  const used = [...text.matchAll(/\$\{viz\("([A-Za-z0-9_]+)"/g)].map(m => m[1]);
+  const usedSet = new Set(used);
+  const missing = [...usedSet].filter(k => !registered.has(k));
+  const unused = [...registered].filter(k => !usedSet.has(k));
+  if (missing.length) fail(`app.js calls viz() for kinds with no renderer: ${missing.join(", ")}`);
+  else pass(`all ${usedSet.size} visual kinds used (${used.length} placements) have renderers`);
+  if (unused.length) warn(`renderers defined but never placed: ${unused.join(", ")}`);
+} else {
+  warn("visuals.js not found — skipping visual checks");
+}
+
 console.log("\n" + (ok ? "PASS — no blocking issues found." : "FAIL — see above."));
+if (ok) {
+  console.log("Also worth running:  node tools/test_visuals_render.js  &&  node tools/test_visuals_math.js");
+}
 process.exit(ok ? 0 : 1);

@@ -39,7 +39,6 @@ try double-clicking `index.html` first.
 
 ```
 vhdl-dsp-academy/
-  index.html, styles.css, app.js   <- the app itself
   modules/
     01-combinational-logic/
       examples/       <- worked examples referenced in the app
@@ -49,8 +48,11 @@ vhdl-dsp-academy/
   common/
     run_sim.tcl              <- template batch simulation driver
     testbench_template.vhd   <- pattern to copy for new self-checking testbenches
+  index.html, styles.css, app.js, visuals.js   <- the app itself
   tools/
-    lint_content.js          <- sanity-checks app.js after any content edit (see below)
+    lint_content.js          <- sanity-checks app.js/visuals.js after any content edit (see below)
+    test_visuals_render.js   <- headless smoke test: every visual still draws
+    test_visuals_math.js     <- checks the maths inside the visuals is correct
     new_vivado_project.tcl   <- scaffolds a Vivado project per module/example (see Option C)
   README.md (this file)
 ```
@@ -147,9 +149,28 @@ edit:
 node tools/lint_content.js
 ```
 
-It checks that `app.js` still parses as valid JavaScript, that every `<div>` has a matching `</div>` across the
-whole file, and prints a per-module content summary (foundation/stretch callout counts, quiz question counts) so
-you can eyeball whether a module still matches the established shape.
+It checks that `app.js` and `visuals.js` still parse as valid JavaScript, that every `<div>` has a matching
+`</div>` across the whole file, that every `viz()` placeholder has a matching renderer, and prints a per-module
+content summary (foundation/stretch callout counts, quiz question counts) so you can eyeball whether a module
+still matches the established shape.
+
+If you touch `visuals.js`, also run the two visual test harnesses:
+
+```
+node tools/test_visuals_render.js    # every renderer still draws valid markup
+node tools/test_visuals_math.js      # the numbers the visuals teach are correct
+```
+
+The second one matters more than it sounds: a diagram that renders beautifully but teaches the wrong value is
+worse than no diagram at all, so each check independently re-derives what a renderer computes (two's complement
+decode, FIR impulse response, CIC boxcar equivalence, the CORDIC gain constant, QPSK Gray adjacency, and so on).
+
+### Interactive visuals
+
+Every module has 1–2 interactive diagrams or animations built into its Theory tab — timing diagrams you can step
+through, an FSM you can clock manually, clickable fixed-point bits, a draggable filter-coefficient explorer, an
+animated CORDIC rotation, a clickable AXI handshake, a QPSK constellation, and so on. They live in `visuals.js`
+as hand-written inline SVG with no libraries or image files, so the app stays a single offline folder.
 
 ## 4. Extending the course
 
