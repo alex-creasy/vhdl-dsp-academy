@@ -381,9 +381,17 @@ Define the content schema in Zod. Migrate modules one at a time — the old app 
 working throughout. VHDL stops being duplicated: the app reads `modules/**/*.vhd` as the
 single source. Fold `run_test.bat` generation into `sync_exercises.py`.
 
-**Stage 2 — Simulation layer**
-FastAPI rewrite of the helper (same key-only allowlist, port the existing test suite
-first). Add the GHDL backend behind a runtime switch. Emit VCD from every run.
+**Stage 2 — Simulation layer** ✅ *done*
+GHDL added as a second backend with automatic selection; VCD capture from both.
+
+> **Revision: the FastAPI rewrite was dropped.** On implementation it didn't
+> justify itself. The helper exposes *one* endpoint that accepts *one*
+> allowlisted key — FastAPI's schema validation, async and generated docs all
+> solve problems this doesn't have. Against that, it would have added a pip
+> dependency to something that currently runs on a bare Python install and is
+> launched by double-clicking a `.bat`. The security model is the valuable part
+> of that file and it was already written and tested. Rewriting working,
+> well-covered code to use a framework it doesn't need is churn, not progress.
 
 **Stage 3 — The features you actually want**
 In-app CodeMirror editor with save-and-run. In-browser waveform viewer fed by the VCDs

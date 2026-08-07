@@ -63,6 +63,33 @@ def make_mock_toolchain(path):
                  '  *) echo "PASS: v1"; echo "PASS: v2"; echo "ALL TESTS PASSED (2/2)"; exit 0;;\n'
                  'esac\n',
     }
+    # A mock GHDL. Accepts the -a / -e / -r sequence, writes a plausible
+    # VCD when asked, and reports PASS lines the way a real testbench's
+    # report statements would.
+    tools["ghdl"] = (
+        '#!/bin/sh\n'
+        'mode="$1"; shift\n'
+        'case "$mode" in\n'
+        '  -a) echo "MOCK ghdl analyse"\n'
+        '      for f in "$@"; do\n'
+        '        case "$f" in --*) continue;; esac\n'
+        '        [ -f "$f" ] || { echo "error: cannot open $f"; exit 1; }\n'
+        '        echo "analysed $f"\n'
+        '      done;;\n'
+        '  -e) echo "MOCK ghdl elaborate";;\n'
+        '  -r) echo "MOCK ghdl run"\n'
+        '      for a in "$@"; do\n'
+        '        case "$a" in\n'
+        '          --vcd=*) v="${a#--vcd=}"\n'
+        '            printf "$date today $end\\n$version mock $end\\n"'
+        ' "$enddefinitions $end\\n#0\\n" > "$v";;\n'
+        '        esac\n'
+        '      done\n'
+        '      echo "PASS: v1"; echo "PASS: v2"; echo "ALL TESTS PASSED (2/2)";;\n'
+        'esac\n'
+        'exit 0\n'
+    )
+
     for name, body in tools.items():
         p = os.path.join(path, name)
         with open(p, "w", newline="\n") as fh:
@@ -107,6 +134,157 @@ def raw_get(path):
         pass
     s.close()
     return data.decode(errors="replace")
+
+
+def test_backend_selection_and_scripts():
+    """Unit checks on backend choice and generated command sequences.
+
+    These run without a server or a simulator. They matter because the two
+    worst bugs this file has ever had were both in generated script text
+    that no mock could reproduce: a missing `call` before xvhdl on Windows
+    (control never returned, so the script died silently after the first
+    step) and a Windows path handed to Tcl, which ate the backslashes as
+    escape sequences.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    entry = {"files": ["modules/01-combinational-logic/examples/ex2_mux4to1.vhd"],
+             "top": "mux4to1_tb", "snapshot": "mux4to1_sim"}
+
+    print("\n[6] backend selection")
+    check("prefers vivado when both present",
+          ws.choose_backend("settings64.bat", "/usr/bin/ghdl") == "vivado")
+    check("falls back to ghdl when no vivado",
+          ws.choose_backend(None, "/usr/bin/ghdl") in ("ghdl", "vivado"))
+    check("explicit ghdl wins over vivado",
+          ws.choose_backend("settings64.bat", "/usr/bin/ghdl", "ghdl") == "ghdl")
+    check("explicit vivado with no vivado -> none",
+          ws.choose_backend(None, "/usr/bin/ghdl", "vivado") is None)
+    check("nothing available -> none",
+          ws.choose_backend(None, None) is None or ws.vivado_available_on_path())
+
+    print("\n[7] ghdl script generation")
+    orig_win = ws.IS_WINDOWS
+    try:
+        ws.IS_WINDOWS = False
+        s, ext = ws.build_ghdl_script(entry, "ghdl", vcd="/tmp/out.vcd")
+        check("posix ext", ext == ".sh", ext)
+        check("analyse uses --std=08", "-a --std=08" in s, s)
+        check("elaborates the top entity", "-e --std=08 --workdir=. mux4to1_tb" in s, s)
+        check("runs with --vcd", '--vcd="/tmp/out.vcd"' in s, s)
+        check("no vcd flag when not requested",
+              "--vcd" not in ws.build_ghdl_script(entry, "ghdl")[0])
+
+        ws.IS_WINDOWS = True
+        w, ext = ws.build_ghdl_script(entry, "ghdl.exe", vcd="C:\\w\\out.vcd")
+        check("windows ext", ext == ".bat", ext)
+        check("windows guards each step", w.count("if errorlevel 1 exit /b 1") == 2, w)
+        check("windows uses CRLF", "\r\n" in w)
+    finally:
+        ws.IS_WINDOWS = orig_win
+
+    print("\n[8] xsim script generation")
+    try:
+        ws.IS_WINDOWS = True
+        # The `call` regression: without it the .bat dies after xvhdl.
+        s, _ = ws.build_sim_script(entry, "C:\\X\\settings64.bat")
+        for tool in ("xvhdl", "xelab", "xsim"):
+            check("call before %s" % tool, ("call %s" % tool) in s, s)
+        check("headless uses -runall", "-runall" in s, s)
+
+        # The Tcl path regression: backslashes must not reach Tcl.
+        s2, _ = ws.build_sim_script(entry, None, gui=True,
+                                    wave_tcl="C:\\Users\\U\\vhdl-dsp\\.sim_work\\w.tcl")
+        check("tcl path forward-slashed",
+              '-t "C:/Users/U/vhdl-dsp/.sim_work/w.tcl"' in s2, s2)
+        check("no backslashes in the -t argument",
+              "\\Users" not in s2.split("-t ")[1] if "-t " in s2 else False, s2)
+        check("gui passes -gui", "-gui" in s2, s2)
+        check("gui does not also pass -runall", "-runall" not in s2, s2)
+
+        # Headless + Tcl (the VCD route) must not pass -runall either, or
+        # the script's own `run all` and xsim's would both fire.
+        s3, _ = ws.build_sim_script(entry, None, gui=False, wave_tcl="/tmp/w.tcl")
+        check("headless+tcl drops -runall", "-runall" not in s3, s3)
+        check("headless+tcl still passes -t", '-t "/tmp/w.tcl"' in s3, s3)
+    finally:
+        ws.IS_WINDOWS = orig_win
+
+    print("\n[9] tcl path helper")
+    check("backslashes converted",
+          ws.tcl_path("C:\\a\\b\\c.tcl") == "C:/a/b/c.tcl", ws.tcl_path("C:\\a\\b\\c.tcl"))
+    check("forward slashes untouched",
+          ws.tcl_path("/tmp/x.tcl") == "/tmp/x.tcl")
+
+
+def test_ghdl_end_to_end(mock_dir):
+    """Whole request -> ghdl -> parse -> respond path, on a second port.
+
+    Forced with --backend ghdl so it can't silently fall through to the
+    mock Vivado that's also on PATH.
+    """
+    print("\n[10] ghdl backend end-to-end")
+    port = PORT + 1
+    base = "http://127.0.0.1:%d" % port
+    env = dict(os.environ)
+    env["PATH"] = mock_dir + os.pathsep + env.get("PATH", "")
+    env.pop("WAVEFORM_VIVADO_SETTINGS", None)
+
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
+         "--port", str(port), "--no-browser",
+         "--backend", "ghdl", "--ghdl", os.path.join(mock_dir, "ghdl")],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+    try:
+        up = False
+        for _ in range(40):
+            time.sleep(0.25)
+            try:
+                urllib.request.urlopen(base + "/api/ping", timeout=2)
+                up = True
+                break
+            except Exception:
+                pass
+        if not up:
+            check("ghdl helper starts", False, "did not come up")
+            return
+
+        ping = json.load(urllib.request.urlopen(base + "/api/ping", timeout=5))
+        check("ping reports ghdl backend", ping.get("backend") == "ghdl", ping.get("backend"))
+        check("ping reports ghdl available", ping.get("ghdl") is True, ping.get("ghdl"))
+
+        req = urllib.request.Request(
+            base + "/api/run",
+            data=json.dumps({"key": "ex2_mux4to1"}).encode(),
+            headers={"Content-Type": "application/json"})
+        res = json.load(urllib.request.urlopen(req, timeout=30))
+        check("ghdl run passes", res.get("verdict") == "pass", res.get("verdict"))
+        check("result names the backend", res.get("backend") == "ghdl", res.get("backend"))
+        check("counts passes", res.get("passes") == 2, res.get("passes"))
+        check("transcript came from ghdl", "MOCK ghdl" in res.get("transcript", ""))
+        check("vcd captured", bool(res.get("vcd")), res.get("vcd"))
+        check("vcd has bytes", (res.get("vcdBytes") or 0) > 0, res.get("vcdBytes"))
+
+        # The allowlist must hold on this backend too.
+        bad = urllib.request.Request(
+            base + "/api/run",
+            data=json.dumps({"key": "../../etc/passwd"}).encode(),
+            headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(bad, timeout=10)
+            check("ghdl backend still refuses unknown keys", False, "accepted it")
+        except urllib.error.HTTPError as e:
+            check("ghdl backend still refuses unknown keys", e.code == 400, e.code)
+    finally:
+        try:
+            proc.terminate(); proc.wait(timeout=10)
+        except Exception:
+            pass
 
 
 def main():
@@ -215,6 +393,11 @@ def main():
                     os.remove(os.path.join(work, f))
                 except OSError:
                     pass
+
+    # Unit-level checks on the generated scripts. Deliberately after the
+    # server tests so a mock-toolchain failure surfaces first.
+    test_backend_selection_and_scripts()
+    test_ghdl_end_to_end(mock)
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

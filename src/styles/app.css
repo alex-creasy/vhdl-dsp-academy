@@ -166,6 +166,13 @@
 .sim-fail .sim-status,
 .sim-error .sim-status { color: var(--signal-warn); }
 .sim-transcript { max-height: 340px; overflow: auto; }
+.sim-vcd {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--grid-line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--signal-clk);
+}
 
 /* ---------- checklist ---------- */
 

@@ -145,8 +145,55 @@ npm registry access, so `vite` and `tsc` never ran there:
 
 ---
 
-## 6. Next
+## 6. Simulator backends
 
-Stage 1 finishes by migrating modules 2–20. Then Stage 2: FastAPI helper
-rewrite plus GHDL as a second simulator backend, which is what makes the app
-shareable with people who don't have Vivado. See `ARCHITECTURE_REVIEW.md`.
+The helper now supports two simulators and picks one automatically.
+
+| | Role | Install |
+|---|---|---|
+| **Vivado xsim** | The authority. What the course targets and what you'll meet professionally. Preferred when present. | ~100 GB, AMD account |
+| **GHDL** | The alternative. Good VHDL-2008 support, enough for every exercise here. | ~50 MB, free |
+
+GHDL exists so this is shareable. Requiring a 100 GB vendor install is fine
+for you and a hard stop for anyone you send it to.
+
+```
+winget install ghdl.ghdl     # Windows
+brew install ghdl            # macOS
+apt install ghdl             # Linux
+```
+
+Selection order: `--backend` flag → `"backend"` in `waveform_config.json` →
+Vivado if found → GHDL if found. The helper prints which it chose at startup,
+`/api/ping` reports it, and each result says which one ran.
+
+### VCD capture
+
+Both backends now write a VCD of every signal into `.sim_work/`, reported in
+the run result as `vcd` and `vcdBytes`. Nothing consumes it yet — it's the
+input to the in-app waveform viewer (Stage 3), which is what will finally
+retire the 40-second Vivado GUI launch for routine work.
+
+GHDL gets this from `--vcd=`. xsim needs `open_vcd` / `log_vcd /*` before the
+run and `close_vcd` after, via the same `-t` Tcl mechanism the GUI mode uses —
+and for the same reason: signals not being logged before time advances produce
+a file with headers and no transitions.
+
+If the extra Tcl upsets your xsim, turn it off without losing anything else:
+
+```
+python tools/waveform_server.py --no-vcd
+```
+or `{"vcd": false}` in `waveform_config.json`.
+
+---
+
+## 7. Next
+
+Stage 3: the in-app waveform viewer fed by those VCDs, and a CodeMirror editor
+so you can edit VHDL without leaving the app. See `ARCHITECTURE_REVIEW.md`.
+
+*(The FastAPI rewrite listed there was dropped deliberately — see §4.1 of that
+document. For one endpoint that accepts one allowlisted key, it would have
+added a pip dependency to a helper that currently runs on a bare Python
+install, in exchange for validation and async neither of which this needs.)*

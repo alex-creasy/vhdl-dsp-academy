@@ -53,13 +53,15 @@ export default function RunPanel({ exercise, label, helper }: Props) {
     });
   };
 
-  const canRun = helper.available && helper.vivado;
+  const canRun = helper.available && helper.backend !== null;
+  const isGhdl = helper.backend === "ghdl";
 
   return (
     <div class="run-panel">
       <div class="run-head">
         <span class="run-label">{label}</span>
         <span class="run-top">
+          {canRun && <>via <code>{helper.backend}</code> · </>}
           top: <code>{ex.top}</code>
         </span>
       </div>
@@ -81,7 +83,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
               disabled={busy !== ""}
               onClick={() => doRun(true)}
             >
-              {busy === "gui" ? "OPENING…" : "▶ RUN + WAVEFORM"}
+              {busy === "gui" ? "OPENING…" : isGhdl ? "▶ RUN + VCD" : "▶ RUN + WAVEFORM"}
             </button>
           </>
         ) : (
@@ -103,18 +105,20 @@ export default function RunPanel({ exercise, label, helper }: Props) {
           <code>start_waveform.bat</code> to get real RUN buttons.
         </div>
       )}
-      {helper.available && !helper.vivado && (
+      {helper.available && !canRun && (
         <div class="run-hint">
-          Helper is running but couldn't find Vivado. Set its path in{" "}
-          <code>waveform_config.json</code>.
+          The helper is running but found no simulator. Point it at Vivado via{" "}
+          <code>waveform_config.json</code>, or install GHDL — it's free and about
+          50 MB (<code>winget install ghdl.ghdl</code>).
         </div>
       )}
 
       {busy === "gui" && (
         <div class="sim-out running">
           <div class="sim-status">
-            Compiling, then opening Vivado's waveform viewer. It stays open until you
-            close it.
+            {isGhdl
+              ? "Compiling and running, writing a VCD of every signal."
+              : "Compiling, then opening Vivado's waveform viewer. It stays open until you close it."}
           </div>
         </div>
       )}
@@ -132,6 +136,12 @@ export default function RunPanel({ exercise, label, helper }: Props) {
                   ? `TOOLCHAIN ERROR (exit ${result.returncode})`
                   : "Finished, but no PASS/FAIL markers found"}
           </div>
+          {result.vcd && (
+            <div class="sim-vcd">
+              Waveform captured: <code>{result.vcd}</code>
+              {result.vcdBytes ? ` (${Math.round(result.vcdBytes / 1024)} kB)` : ""}
+            </div>
+          )}
           <pre class="sim-transcript">{result.transcript}</pre>
         </div>
       )}

@@ -117,36 +117,143 @@ def vivado_available_on_path():
 
 
 # ----------------------------------------------------------------------------
+# Locating GHDL
+# ----------------------------------------------------------------------------
+
+def find_ghdl(explicit=None):
+    """Path to a ghdl executable, or None.
+
+    GHDL is the second simulator backend. It exists for one reason: Vivado
+    is a 100 GB install behind a vendor account, which is fine for the
+    person who already has it and a hard stop for anyone they want to
+    share this course with. GHDL is ~50 MB, free, cross-platform, and its
+    VHDL-2008 support is good enough for everything in these modules.
+
+    Vivado stays the authority where it's installed -- it's the tool the
+    course actually targets, and its simulator is what the user will meet
+    professionally. GHDL is the door in for everyone else.
+    """
+    if explicit:
+        return explicit if os.path.exists(explicit) else None
+
+    env = os.environ.get("WAVEFORM_GHDL")
+    if env and os.path.exists(env):
+        return env
+
+    if os.path.exists(CONFIG_PATH):
+        try:
+            cfg = json.load(open(CONFIG_PATH, encoding="utf-8"))
+            p = cfg.get("ghdl")
+            if p and os.path.exists(p):
+                return p
+        except Exception:
+            pass
+
+    return shutil.which("ghdl")
+
+
+def config_value(key, default=None):
+    if not os.path.exists(CONFIG_PATH):
+        return default
+    try:
+        return json.load(open(CONFIG_PATH, encoding="utf-8")).get(key, default)
+    except Exception:
+        return default
+
+
+def choose_backend(settings, ghdl, preferred=None):
+    """Which simulator to use. Returns "vivado", "ghdl" or None.
+
+    Precedence: an explicit choice (CLI flag or waveform_config.json)
+    wins; otherwise Vivado if it's available, then GHDL.
+    """
+    vivado_ok = bool(settings) or vivado_available_on_path()
+    pref = preferred or config_value("backend")
+    if pref == "vivado":
+        return "vivado" if vivado_ok else None
+    if pref == "ghdl":
+        return "ghdl" if ghdl else None
+    if vivado_ok:
+        return "vivado"
+    if ghdl:
+        return "ghdl"
+    return None
+
+
+# ----------------------------------------------------------------------------
 # Running a simulation
 # ----------------------------------------------------------------------------
 
-def build_sim_script(entry, settings, gui=False, wave_tcl=None):
-    """Build the shell script that compiles + elaborates + runs one exercise.
+def tcl_path(p):
+    """Forward slashes, always.
 
-    wave_tcl, when given (GUI mode only), is a path to a small Tcl script
-    that adds every signal to the wave window BEFORE running. Without this,
-    xsim's own default GUI startup runs the simulation to completion first
-    and only adds signals afterwards -- since xsim only logs data for
-    signals that were already in a wave config while time was advancing,
-    that leaves the wave window populated but blank. Sourcing our own
-    add-then-run script up front fixes that on the very first run.
+    xsim interpolates a -t path into a Tcl `source {...}` command, and Tcl
+    eats backslashes as escape sequences on the way through. A Windows path
+    like
+        C:\\Users\\User\\OneDrive\\Documents\\vhdl-dsp-academy\\.sim_work\\x.tcl
+    arrives at the simulator as
+        C:UsersUserOneDriveDocumentshdl-dsp-academy.sim_work<TAB>.tcl
+    -- \\t became a tab, \\v ate the "v" of vhdl, \\U opened a unicode
+    escape. Tcl accepts forward slashes on Windows perfectly well, so
+    sidestep the escaping problem rather than trying to quote around it.
+    """
+    return p.replace("\\", "/")
+
+
+def build_ghdl_script(entry, ghdl, gui=False, vcd=None):
+    """analyse -> elaborate -> run, VHDL-2008, artifacts kept in the work dir.
+
+    GHDL has no GUI of its own; `gui` here means "the caller wanted
+    waveforms", which for GHDL just means writing a VCD. GTKWave can open
+    it afterwards, and Stage 3's in-app viewer will read it directly.
+    """
+    files = " ".join('"%s"' % os.path.join(ROOT, f) for f in entry["files"])
+    top = entry["top"]
+    g = '"%s"' % ghdl
+    std = "--std=08 --workdir=."
+    run_args = ""
+    if vcd:
+        run_args = ' --vcd="%s"' % vcd
+
+    if IS_WINDOWS:
+        return "\r\n".join([
+            "@echo off",
+            "%s -a %s %s" % (g, std, files),
+            "if errorlevel 1 exit /b 1",
+            "%s -e %s %s" % (g, std, top),
+            "if errorlevel 1 exit /b 1",
+            "%s -r %s %s%s" % (g, std, top, run_args),
+        ]) + "\r\n", ".bat"
+
+    return "\n".join([
+        "#!/bin/sh",
+        "%s -a %s %s" % (g, std, files),
+        "%s -e %s %s" % (g, std, top),
+        "%s -r %s %s%s" % (g, std, top, run_args),
+    ]) + "\n", ".sh"
+
+
+def build_sim_script(entry, settings, gui=False, wave_tcl=None):
+    """Build the shell script that compiles + elaborates + runs one exercise
+    under Vivado's xsim.
+
+    wave_tcl is a path to a small Tcl script. In GUI mode it adds every
+    signal to the wave window BEFORE running -- without that, xsim's own
+    default startup runs the simulation to completion first and only adds
+    signals afterwards, and since xsim only logs data for signals already
+    in a wave config while time was advancing, the wave window comes up
+    populated but blank. In headless mode the same mechanism is used to
+    open a VCD, log to it, run, and close it.
     """
     files = " ".join('"%s"' % os.path.join(ROOT, f) for f in entry["files"])
     top = entry["top"]
     snap = entry["snapshot"]
-    run_flag = "-gui" if gui else "-runall"
+    # With a Tcl script the script itself drives the run (it ends in
+    # `run all`), so -runall would be redundant and -gui is still needed
+    # to get a window.
+    run_flag = "-gui" if gui else ("" if wave_tcl else "-runall")
 
-    # Forward slashes, always. xsim takes the -t path and interpolates it
-    # into a Tcl `source {...}` command, and Tcl eats backslashes as escape
-    # sequences even inside braces-by-the-time-it-gets-there. A Windows path
-    # like
-    #     C:\Users\User\OneDrive\Documents\vhdl-dsp-academy\.sim_work\tmp.tcl
-    # arrives at the simulator as
-    #     C:UsersUserOneDriveDocumentshdl-dsp-academy.sim_work<TAB>mp.tcl
-    # -- \t became a tab, \v ate the "v" of vhdl, \U started a unicode
-    # escape. Tcl accepts forward slashes on Windows perfectly well, so
-    # sidestep the whole escaping problem rather than trying to quote it.
-    tcl_flag = ' -t "%s"' % wave_tcl.replace("\\", "/") if wave_tcl else ""
+    tcl_flag = ' -t "%s"' % tcl_path(wave_tcl) if wave_tcl else ""
 
     if IS_WINDOWS:
         lines = ["@echo off"]
@@ -197,26 +304,49 @@ def summarise(transcript, returncode):
     return {"verdict": "unknown", "passes": passes, "fails": fails}
 
 
-def run_exercise(entry, settings, gui=False):
+def run_exercise(entry, settings, gui=False, backend="vivado", ghdl=None, vcd=True):
     os.makedirs(WORK_DIR, exist_ok=True)
 
-    # GUI mode: pre-populate the wave window before the sim runs (see the
-    # docstring on build_sim_script for why this matters).
-    wave_tcl_path = None
-    if gui:
-        wfd, wave_tcl_path = tempfile.mkstemp(suffix=".tcl", dir=WORK_DIR)
-        with os.fdopen(wfd, "w") as wfh:
-            wfh.write(
-                "# Auto-generated by waveform_server.py.\n"
-                "# Add every signal to the wave window first, THEN run --\n"
-                "# xsim only logs waveform data for signals that were already\n"
-                "# in a wave config while sim time was advancing. Adding them\n"
-                "# after the run leaves the wave window populated but blank.\n"
-                "add_wave -recursive /\n"
-                "run all\n"
-            )
+    vcd_path = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd") if vcd else None
+    if vcd_path and os.path.exists(vcd_path):
+        # Stale file from a previous run would otherwise be returned as if
+        # it belonged to this one.
+        try:
+            os.remove(vcd_path)
+        except OSError:
+            pass
 
-    script, ext = build_sim_script(entry, settings, gui=gui, wave_tcl=wave_tcl_path)
+    wave_tcl_path = None
+
+    if backend == "ghdl":
+        script, ext = build_ghdl_script(entry, ghdl, gui=gui, vcd=vcd_path)
+    else:
+        # xsim is driven by a Tcl script in both modes.
+        if gui or vcd_path:
+            wfd, wave_tcl_path = tempfile.mkstemp(suffix=".tcl", dir=WORK_DIR)
+            with os.fdopen(wfd, "w") as wfh:
+                wfh.write("# Auto-generated by waveform_server.py.\n")
+                if gui:
+                    wfh.write(
+                        "# Add every signal to the wave window first, THEN run --\n"
+                        "# xsim only logs waveform data for signals that were already\n"
+                        "# in a wave config while sim time was advancing. Adding them\n"
+                        "# after the run leaves the wave window populated but blank.\n"
+                        "add_wave -recursive /\n"
+                    )
+                if vcd_path:
+                    # Same ordering rule: open and log BEFORE time advances,
+                    # or the VCD comes out with headers and no transitions.
+                    wfh.write('open_vcd "%s"\n' % tcl_path(vcd_path))
+                    wfh.write("log_vcd /*\n")
+                wfh.write("run all\n")
+                if vcd_path:
+                    wfh.write("close_vcd\n")
+                if not gui:
+                    # Headless: hand control back so the process exits.
+                    wfh.write("quit\n")
+
+        script, ext = build_sim_script(entry, settings, gui=gui, wave_tcl=wave_tcl_path)
 
     fd, path = tempfile.mkstemp(suffix=ext, dir=WORK_DIR)
     with os.fdopen(fd, "w", newline="") as fh:
@@ -264,7 +394,15 @@ def run_exercise(entry, settings, gui=False):
         seconds=round(time.time() - started, 1),
         top=entry["top"],
         files=entry["files"],
+        backend=backend,
     )
+
+    # The VCD is what Stage 3's in-app waveform viewer will render. Report
+    # its size rather than its contents: these can reach megabytes, and the
+    # viewer will fetch it separately when it wants it.
+    if vcd_path and os.path.exists(vcd_path):
+        result["vcd"] = os.path.relpath(vcd_path, ROOT).replace("\\", "/")
+        result["vcdBytes"] = os.path.getsize(vcd_path)
     return result
 
 
@@ -276,6 +414,9 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "WaveformHelper/1.0"
     exercises = {}
     settings = None
+    ghdl = None
+    backend = None
+    vcd = True
 
     def log_message(self, fmt, *args):
         # Keep the console readable — only surface API activity, stay quiet
@@ -316,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({
                 "ok": True,
                 "vivado": bool(self.settings) or vivado_available_on_path(),
+                "ghdl": bool(self.ghdl),
+                "backend": self.backend,
                 "settings": self.settings,
                 "exercises": len(self.exercises),
             })
@@ -334,6 +477,8 @@ class Handler(BaseHTTPRequestHandler):
             ".json": "application/json; charset=utf-8",
             ".vhd": "text/plain; charset=utf-8",
             ".md": "text/plain; charset=utf-8",
+            # VCDs live in .sim_work/ and are fetched by the waveform viewer.
+            ".vcd": "text/plain; charset=utf-8",
         }.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
         try:
             data = open(full, "rb").read()
@@ -368,24 +513,34 @@ class Handler(BaseHTTPRequestHandler):
                 {"error": "Unknown exercise key. The helper only runs exercises "
                           "listed in exercises.json."}, 400)
 
-        if not self.settings and not vivado_available_on_path():
+        if not self.backend:
             return self._send_json({
                 "verdict": "error",
                 "transcript":
-                    "Vivado wasn't found on this machine.\n\n"
-                    "Fix it in any one of these ways:\n"
-                    "  * create waveform_config.json next to index.html containing:\n"
-                    '      {"vivado_settings": "C:\\\\Xilinx\\\\Vivado\\\\2025.1\\\\settings64.bat"}\n'
-                    "  * set the WAVEFORM_VIVADO_SETTINGS environment variable\n"
-                    "  * start the helper from a shell that already has Vivado on PATH\n",
+                    "No VHDL simulator was found on this machine.\n\n"
+                    "Install either one:\n\n"
+                    "  Vivado (what this course targets; large, needs an AMD account)\n"
+                    "    * create waveform_config.json next to index.html containing:\n"
+                    '        {"vivado_settings": "C:\\\\Xilinx\\\\Vivado\\\\2025.1\\\\settings64.bat"}\n'
+                    "    * or set WAVEFORM_VIVADO_SETTINGS\n"
+                    "    * or start the helper from a shell that already has Vivado on PATH\n\n"
+                    "  GHDL (free, ~50 MB, fine for every exercise here)\n"
+                    "    * Windows : winget install ghdl.ghdl\n"
+                    "    * macOS   : brew install ghdl\n"
+                    "    * Linux   : apt install ghdl\n"
+                    "    then restart this helper.\n",
                 "passes": 0, "fails": 0, "returncode": -1, "seconds": 0,
             })
 
         entry = self.exercises[key]
-        sys.stderr.write("  running %s (top=%s)%s\n" % (key, entry["top"], " [GUI]" if gui else ""))
-        result = run_exercise(entry, self.settings, gui=gui)
+        sys.stderr.write("  running %s (top=%s) [%s]%s\n"
+                         % (key, entry["top"], self.backend, " [GUI]" if gui else ""))
+        result = run_exercise(entry, self.settings, gui=gui,
+                              backend=self.backend, ghdl=self.ghdl, vcd=self.vcd)
         result["key"] = key
-        sys.stderr.write("    -> %s in %.1fs\n" % (result["verdict"], result["seconds"]))
+        sys.stderr.write("    -> %s in %.1fs%s\n" % (
+            result["verdict"], result["seconds"],
+            "  (vcd %.0f kB)" % (result["vcdBytes"] / 1024.0) if result.get("vcdBytes") else ""))
         return self._send_json(result)
 
 
@@ -394,6 +549,11 @@ def main():
     ap.add_argument("--port", type=int, default=8756)
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--vivado-settings", default=None)
+    ap.add_argument("--ghdl", default=None, help="path to a ghdl executable")
+    ap.add_argument("--backend", choices=["vivado", "ghdl"], default=None,
+                    help="force a simulator instead of auto-detecting")
+    ap.add_argument("--no-vcd", action="store_true",
+                    help="skip VCD capture (use if the extra Tcl upsets your xsim)")
     args = ap.parse_args()
 
     if not os.path.exists(EXERCISES_PATH):
@@ -401,6 +561,9 @@ def main():
         return 1
     Handler.exercises = json.load(open(EXERCISES_PATH, encoding="utf-8"))
     Handler.settings = find_vivado_settings(args.vivado_settings)
+    Handler.ghdl = find_ghdl(args.ghdl)
+    Handler.backend = choose_backend(Handler.settings, Handler.ghdl, args.backend)
+    Handler.vcd = not args.no_vcd and config_value("vcd", True) is not False
 
     url = "http://127.0.0.1:%d/" % args.port
     print("=" * 66)
@@ -414,8 +577,13 @@ def main():
     elif vivado_available_on_path():
         print(" Vivado    : found on PATH")
     else:
-        print(" Vivado    : NOT FOUND — the app will still work, but RUN buttons")
-        print("             will explain how to point it at your install.")
+        print(" Vivado    : not found")
+    print(" GHDL      : %s" % (Handler.ghdl or "not found"))
+    if Handler.backend:
+        print(" Simulator : %s%s" % (Handler.backend, "  (+VCD capture)" if Handler.vcd else ""))
+    else:
+        print(" Simulator : NONE FOUND — the app still works, but RUN buttons")
+        print("             will explain how to install one.")
     print("-" * 66)
     print(" Leave this window open while you use the app. Ctrl+C to stop.")
     print("=" * 66)

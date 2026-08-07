@@ -10,6 +10,10 @@
 
 export type Verdict = "pass" | "fail" | "error" | "unknown";
 
+/** Which simulator actually ran. Vivado is the authority; GHDL is the
+ *  free, small alternative so this works without a vendor install. */
+export type Backend = "vivado" | "ghdl";
+
 export interface RunResult {
   verdict: Verdict;
   passes: number;
@@ -19,26 +23,40 @@ export interface RunResult {
   seconds: number;
   top: string;
   files: string[];
+  backend?: Backend;
+  /** Repo-relative path to the VCD, when one was captured. */
+  vcd?: string;
+  vcdBytes?: number;
 }
 
 export interface HelperStatus {
   available: boolean;
-  /** Whether the helper found a Vivado settings64 script. */
+  /** A Vivado install was found. */
   vivado: boolean;
+  /** A ghdl executable was found. */
+  ghdl: boolean;
+  /** The simulator that will actually be used, or null if neither. */
+  backend: Backend | null;
   exercises: number;
 }
 
-const OFFLINE: HelperStatus = { available: false, vivado: false, exercises: 0 };
+const OFFLINE: HelperStatus = {
+  available: false, vivado: false, ghdl: false, backend: null, exercises: 0,
+};
 
-/** Is the helper running, and does it have a usable Vivado? */
+/** Is the helper running, and does it have a usable simulator? */
 export async function probe(signal?: AbortSignal): Promise<HelperStatus> {
   try {
     const r = await fetch("/api/ping", { signal });
     if (!r.ok) return OFFLINE;
-    const j = (await r.json()) as Partial<HelperStatus> & { vivado?: unknown };
+    const j = (await r.json()) as Record<string, unknown>;
+    const backend = j.backend === "vivado" || j.backend === "ghdl" ? j.backend : null;
     return {
       available: true,
       vivado: Boolean(j.vivado),
+      ghdl: Boolean(j.ghdl),
+      // Older helpers predate the backend field but do report `vivado`.
+      backend: backend ?? (j.vivado ? "vivado" : null),
       exercises: typeof j.exercises === "number" ? j.exercises : 0,
     };
   } catch {
