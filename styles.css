@@ -32,6 +32,22 @@ body {
     linear-gradient(var(--grid-line-soft) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line-soft) 1px, transparent 1px);
   background-size: 28px 28px;
+
+  /* Ligatures off, everywhere.
+     JetBrains Mono is a programming font with contextual ligatures on by
+     default, so it fuses "<=" into a single "≤" glyph. In most languages
+     that's a nice touch. In VHDL it is actively wrong: "<=" is SIGNAL
+     ASSIGNMENT, and rendering it as "less than or equal" teaches the
+     reader something false in the one place they're least able to catch
+     it — while reading example code they're trying to learn from.
+     ">=" and "=>" (port map association) have the same problem.
+
+     `none` covers standard, discretionary, historical AND contextual
+     ligatures, which is what the code ligatures actually use. It also
+     switches off fi/fl in the body font; at these sizes that's invisible
+     and well worth the trade. */
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "calt" 0;
 }
 
 ::selection { background: var(--signal-high-dim); color: var(--text-primary); }
