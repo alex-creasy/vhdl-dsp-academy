@@ -403,17 +403,28 @@ def test_ghdl_end_to_end(mock_dir):
         check("ping reports ghdl backend", ping.get("backend") == "ghdl", ping.get("backend"))
         check("ping reports ghdl available", ping.get("ghdl") is True, ping.get("ghdl"))
 
+        # gui=True means "I want waveforms". GHDL has no GUI of its own,
+        # so for that backend it simply means write a VCD -- and since
+        # capture became opt-in, it's also the only way to get one.
         req = urllib.request.Request(
             base + "/api/run",
-            data=json.dumps({"key": "ex2_mux4to1"}).encode(),
+            data=json.dumps({"key": "ex2_mux4to1", "gui": True}).encode(),
             headers={"Content-Type": "application/json"})
         res = json.load(urllib.request.urlopen(req, timeout=30))
         check("ghdl run passes", res.get("verdict") == "pass", res.get("verdict"))
         check("result names the backend", res.get("backend") == "ghdl", res.get("backend"))
         check("counts passes", res.get("passes") == 2, res.get("passes"))
         check("transcript came from ghdl", "MOCK ghdl" in res.get("transcript", ""))
-        check("vcd captured", bool(res.get("vcd")), res.get("vcd"))
+        check("vcd captured when asked for", bool(res.get("vcd")), res.get("vcd"))
         check("vcd has bytes", (res.get("vcdBytes") or 0) > 0, res.get("vcdBytes"))
+
+        # ...and NOT captured on a plain run.
+        plain = urllib.request.Request(
+            base + "/api/run",
+            data=json.dumps({"key": "ex2_mux4to1"}).encode(),
+            headers={"Content-Type": "application/json"})
+        pres = json.load(urllib.request.urlopen(plain, timeout=30))
+        check("plain ghdl run writes no vcd", not pres.get("vcd"), pres.get("vcd"))
 
         # The allowlist must hold on this backend too.
         bad = urllib.request.Request(
