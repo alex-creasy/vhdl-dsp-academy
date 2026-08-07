@@ -14,7 +14,7 @@ begin
     process (sel, d0, d1, d2, d3)
     begin
         case sel is
-            when "00"   => y <= d1;
+            when "00"   => y <= d0;
             when "01"   => y <= d1;
             when "10"   => y <= d2;
             when others => y <= d3;
