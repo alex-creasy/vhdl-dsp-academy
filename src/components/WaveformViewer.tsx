@@ -17,6 +17,7 @@ import {
   parseVcd, valueAt, formatTime, formatValue, displayEnd, hasNoTransitions,
   type VcdSignal,
 } from "~/lib/vcd";
+import SignalPlot from "./SignalPlot";
 
 interface Props {
   text: string;
@@ -38,11 +39,17 @@ export default function WaveformViewer({ text, initialCount = 12 }: Props) {
     return new Set(extra);
   });
   const [cursor, setCursor] = useState<number | null>(null);
+  // Buses the reader has asked to see as numbers rather than hex. Opt-in
+  // per signal: most buses are control/state where hex is the right view,
+  // and only the DSP data paths want a plot.
+  const [plotted, setPlotted] = useState<Set<string>>(new Set());
 
   const shown = vcd.signals.filter((s) => !hidden.has(s.id));
   // Not vcd.endTime: that is the last CHANGE, so the final value of every
   // signal would be a zero-width sliver. See displayEnd().
   const end = useMemo(() => displayEnd(vcd), [vcd]);
+  // Only multi-bit signals carry a number worth plotting.
+  const buses = useMemo(() => vcd.signals.filter((s) => s.width > 1), [vcd]);
   const width = 900;
   const plotW = width - LABEL_W - PAD * 2;
   const height = shown.length * ROW_H + 34;
@@ -135,6 +142,41 @@ export default function WaveformViewer({ text, initialCount = 12 }: Props) {
           )}
         </svg>
       </div>
+
+      {buses.length > 0 && (
+        <div class="wave-plotbar">
+          <span class="wave-plotbar-label">Plot as numbers:</span>
+          {buses.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              class={`wave-plotpick${plotted.has(b.id) ? " on" : ""}`}
+              onClick={() =>
+                setPlotted((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(b.id)) next.delete(b.id);
+                  else next.add(b.id);
+                  return next;
+                })
+              }
+            >
+              {b.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {vcd.signals
+        .filter((s) => plotted.has(s.id))
+        .map((s) => (
+          <figure class="sigplot-block" key={s.id}>
+            <figcaption>
+              {s.name}
+              {s.range ?? ""} · {s.width}-bit
+            </figcaption>
+            <SignalPlot sig={s} timescale={vcd.timescale} end={end} />
+          </figure>
+        ))}
 
       {vcd.signals.length > shown.length || hidden.size > 0 ? (
         <details class="wave-picker">
