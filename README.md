@@ -69,18 +69,24 @@ vhdl-dsp-academy/
   common/
     run_sim.tcl              <- template batch simulation driver
     testbench_template.vhd   <- pattern to copy for new self-checking testbenches
-  index.html, styles.css, app.js, visuals.js   <- the app itself
+  src/                       <- the app (Vite + TypeScript + Preact)
+    content/mNN.ts           <- each module's content, as typed data
+    components/              <- the UI
+    lib/                     <- vcd, fixed-point, reference models, comparison, plotting
+    schema.ts                <- what a module is allowed to contain
+  styles.css, visuals.js     <- design language and interactive diagrams, kept from v1
   start_waveform.bat         <- double-click: starts the helper + opens the app
   check_python.bat           <- diagnostic, if the helper can't find Python
   run_test.bat               <- double-click: menu to run any exercise directly
   exercises.json             <- shared registry of what each exercise compiles
+  progress.json              <- your progress, mirrored from the browser (gitignored)
   tools/
+    dev.mjs                  <- starts the web app and the helper together
     waveform_server.py       <- the local helper behind the in-app RUN buttons
-    sync_exercises.py        <- regenerates exercises.json from app.js
-    lint_content.js          <- sanity-checks app.js/visuals.js after any content edit (see below)
-    test_visuals_render.js   <- headless smoke test: every visual still draws
-    test_visuals_math.js     <- checks the maths inside the visuals is correct
-    test_server.py           <- end-to-end tests for the helper (mocked toolchain)
+    sync_exercises.py        <- regenerates exercises.json
+    validate_content.ts      <- checks every reference a module makes actually resolves
+    verify_analysis.ts       <- analysis blocks vs real simulator output (see 3.5)
+    test_*.ts / test_*.js    <- the suites behind `npm run check`
     new_vivado_project.tcl   <- scaffolds a Vivado project per module/example (see Option C)
   README.md (this file)
 ```
@@ -199,39 +205,58 @@ pass/fail transcript without opening a project, but Option A is the smoother day
 
 ---
 
-## 3.5. After editing app.js by hand (or asking Claude to)
+## 3.5. After changing anything — the checks
 
-`app.js` is a single ~4700-line file with a lot of template-literal HTML inside it — easy to introduce a stray
-unclosed `</div>` or broken backtick without noticing until the page renders oddly. Run the lint script after any
-edit:
-
-```
-node tools/lint_content.js
-```
-
-It checks that `app.js` and `visuals.js` still parse as valid JavaScript, that every `<div>` has a matching
-`</div>` across the whole file, that every `viz()` placeholder has a matching renderer, and prints a per-module
-content summary (foundation/stretch callout counts, quiz question counts) so you can eyeball whether a module
-still matches the established shape.
-
-If you touch `visuals.js`, also run the two visual test harnesses:
+`app.js` is gone; content now lives as typed data in `src/content/mNN.ts`, validated by a schema. One command
+runs everything:
 
 ```
-node tools/test_visuals_render.js    # every renderer still draws valid markup
-node tools/test_visuals_math.js      # the numbers the visuals teach are correct
+npm run check
 ```
 
-If you add or change an exercise in `RUN_COMMANDS`, regenerate the shared
-registry (lint will tell you if you forget):
+That is eleven suites in sequence, and each exists because of a specific bug that shipped:
+
+| Suite | Guards |
+|---|---|
+| `typecheck` | the schema itself |
+| `validate` | every file, exercise, visual and checklist a module references actually exists |
+| `test:model` | completion is derived from each module's OWN checklist (19 of 20 modules were once permanently incomplete) |
+| `test:vcd` | VCD parsing, including minimal-form vectors and x/z |
+| `test:dsp` | fixed-point decode, and the reference models' maths |
+| `test:plot` | plot scaling and the verdict — the flat-plot and empty-comparison bugs |
+| `test:analyse` | measured-vs-ideal comparison, sampling instants, reset and valid gating |
+| `test:progress` | which copy of your progress wins on restore |
+| `test:glossary` | glossary integrity |
+| `test:visuals` | every renderer draws, and the numbers it teaches are right |
+| `test:render` | every component mounts without throwing |
+
+Two more that aren't in `check`, because they depend on your machine rather than the code:
+
+```
+npm run test:server          # helper end-to-end, with a mocked toolchain
+npm run verify:analysis      # analysis blocks vs REAL simulator output
+```
+
+`verify:analysis` is the one to run after simulating. Each analysis block claims something specific about your
+design — that this filter matches its model exactly, that this one sits an LSB low because a shift truncates.
+Those claims are otherwise only checked against fixtures written by hand to mimic each testbench, and a fixture
+is a second source of truth that can drift from the testbench it imitates. This runs the app's exact
+configuration against the VCD the app actually reads:
+
+```
+  m07  ex2_fir_generic               .sim_work/fir_generic_sim.vcd
+     fir h=[1,2,1]          11 samples · EXACT
+  m08  ex1_iir_leaky                 not simulated yet
+```
+
+It fails outright if a block compares zero samples, because zero samples reports a maximum error of zero — which
+by number alone is indistinguishable from a perfect match.
+
+If you add or change an exercise, regenerate the shared registry:
 
 ```
 python tools/sync_exercises.py
-python tools/test_server.py          # end-to-end helper tests, mocked toolchain
 ```
-
-The second one matters more than it sounds: a diagram that renders beautifully but teaches the wrong value is
-worse than no diagram at all, so each check independently re-derives what a renderer computes (two's complement
-decode, FIR impulse response, CIC boxcar equivalence, the CORDIC gain constant, QPSK Gray adjacency, and so on).
 
 ### Interactive visuals
 
@@ -251,10 +276,9 @@ app's sidebar shows the full planned syllabus with the rest marked as not-yet-bu
 > "Build out module 05 (fixed-point representation) — same structure as module 1: theory, two examples, a
 > ~30 min coursework with a self-checking testbench, and a 5-question quiz."
 
-Claude will write the new `.vhd` files and the corresponding additions to `app.js` for you to drop into this
-folder, keeping the same structure as Module 1. (If you're ever on a plan with Claude Code access, it can do this
-directly inside the folder in one pass — but it's not required; everything here works fine built through chat and
-copied in by hand.)
+Claude will write the new `.vhd` files and a `src/content/mNN.ts` alongside them, keeping the same structure as
+Module 1. Content is typed data validated by a schema, so a module that references a file that doesn't exist, or
+declares no checklist items, fails `npm run check` rather than rendering oddly at runtime.
 
 ---
 
