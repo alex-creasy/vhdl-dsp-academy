@@ -1,0 +1,371 @@
+{
+  "ex2_mux4to1": {
+    "module": "01",
+    "label": "ex2 mux4to1",
+    "files": [
+      "modules/01-combinational-logic/examples/ex2_mux4to1.vhd",
+      "modules/01-combinational-logic/examples/ex2_mux4to1_tb.vhd"
+    ],
+    "top": "mux4to1_tb",
+    "snapshot": "mux4to1_sim"
+  },
+  "coursework_m01": {
+    "module": "01",
+    "label": "Module 1 coursework",
+    "files": [
+      "modules/01-combinational-logic/coursework/coursework_skeleton.vhd",
+      "modules/01-combinational-logic/coursework/coursework_tb.vhd"
+    ],
+    "top": "ripple_adder4_tb",
+    "snapshot": "ripple_sim"
+  },
+  "ex2_counter4bit": {
+    "module": "02",
+    "label": "ex2 counter4bit",
+    "files": [
+      "modules/02-sequential-logic/examples/ex2_counter4bit.vhd",
+      "modules/02-sequential-logic/examples/ex2_counter4bit_tb.vhd"
+    ],
+    "top": "counter4bit_tb",
+    "snapshot": "counter4bit_sim"
+  },
+  "coursework_m02": {
+    "module": "02",
+    "label": "Module 2 coursework",
+    "files": [
+      "modules/02-sequential-logic/coursework/coursework_skeleton.vhd",
+      "modules/02-sequential-logic/coursework/coursework_tb.vhd"
+    ],
+    "top": "universal_shift_reg4_tb",
+    "snapshot": "shiftreg_sim"
+  },
+  "ex2_mealy_101": {
+    "module": "03",
+    "label": "ex2 mealy 101",
+    "files": [
+      "modules/03-finite-state-machines/examples/ex2_mealy_101_detector.vhd",
+      "modules/03-finite-state-machines/examples/ex2_mealy_101_detector_tb.vhd"
+    ],
+    "top": "mealy_101_detector_tb",
+    "snapshot": "mealy_sim"
+  },
+  "coursework_m03": {
+    "module": "03",
+    "label": "Module 3 coursework",
+    "files": [
+      "modules/03-finite-state-machines/coursework/coursework_skeleton.vhd",
+      "modules/03-finite-state-machines/coursework/coursework_tb.vhd"
+    ],
+    "top": "moore_101_detector_tb",
+    "snapshot": "moore_sim"
+  },
+  "ex1_comparator_exhaustive": {
+    "module": "04",
+    "label": "ex1 comparator exhaustive",
+    "files": [
+      "modules/04-testbenches-verification/examples/comparator2.vhd",
+      "modules/04-testbenches-verification/examples/ex1_comparator2_exhaustive_tb.vhd"
+    ],
+    "top": "comparator2_exhaustive_tb",
+    "snapshot": "comp_exhaustive_sim"
+  },
+  "ex2_comparator_function": {
+    "module": "04",
+    "label": "ex2 comparator function",
+    "files": [
+      "modules/04-testbenches-verification/examples/comparator2.vhd",
+      "modules/04-testbenches-verification/examples/ex2_comparator2_function_tb.vhd"
+    ],
+    "top": "comparator2_function_tb",
+    "snapshot": "comp_function_sim"
+  },
+  "coursework_m04": {
+    "module": "04",
+    "label": "Module 4 coursework",
+    "files": [
+      "modules/04-testbenches-verification/coursework/priority_encoder4.vhd",
+      "modules/04-testbenches-verification/coursework/coursework_tb_skeleton.vhd"
+    ],
+    "top": "priority_encoder4_tb",
+    "snapshot": "priority_enc_sim"
+  },
+  "ex2_fixed_mult_round": {
+    "module": "05",
+    "label": "ex2 fixed mult round",
+    "files": [
+      "modules/05-fixed-point/examples/ex2_fixed_mult_round.vhd",
+      "modules/05-fixed-point/examples/ex2_fixed_mult_round_tb.vhd"
+    ],
+    "top": "fixed_mult_round_tb",
+    "snapshot": "mult_round_sim"
+  },
+  "coursework_m05": {
+    "module": "05",
+    "label": "Module 5 coursework",
+    "files": [
+      "modules/05-fixed-point/coursework/coursework_skeleton.vhd",
+      "modules/05-fixed-point/coursework/coursework_tb.vhd"
+    ],
+    "top": "fixed_add_saturate_tb",
+    "snapshot": "sat_add_sim"
+  },
+  "ex2_mac_pipelined": {
+    "module": "06",
+    "label": "ex2 mac pipelined",
+    "files": [
+      "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd",
+      "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined_tb.vhd"
+    ],
+    "top": "mac_unit_pipelined_tb",
+    "snapshot": "mac_pipe_sim"
+  },
+  "coursework_m06": {
+    "module": "06",
+    "label": "Module 6 coursework",
+    "files": [
+      "modules/06-mac-pipelining/coursework/coursework_skeleton.vhd",
+      "modules/06-mac-pipelining/coursework/coursework_tb.vhd"
+    ],
+    "top": "mac_pipelined_valid_tb",
+    "snapshot": "mac_valid_sim"
+  },
+  "ex2_fir_generic": {
+    "module": "07",
+    "label": "ex2 fir generic",
+    "files": [
+      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/07-fir-filters/examples/ex2_fir_generic_tb.vhd"
+    ],
+    "top": "fir_generic_tb",
+    "snapshot": "fir_generic_sim"
+  },
+  "ex2_iq_pulse_shape": {
+    "module": "07",
+    "label": "ex2 iq pulse shape",
+    "files": [
+      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/14-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd"
+    ],
+    "top": "iq_pulse_shape_tb",
+    "snapshot": "iq_shape_sim"
+  },
+  "coursework_m07": {
+    "module": "07",
+    "label": "Module 7 coursework",
+    "files": [
+      "modules/07-fir-filters/coursework/coursework_skeleton.vhd",
+      "modules/07-fir-filters/coursework/coursework_tb.vhd"
+    ],
+    "top": "fir5_triangular_tb",
+    "snapshot": "fir5_sim"
+  },
+  "ex1_iir_leaky": {
+    "module": "08",
+    "label": "ex1 iir leaky",
+    "files": [
+      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
+      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator_tb.vhd"
+    ],
+    "top": "iir_leaky_integrator_tb",
+    "snapshot": "leaky_sim"
+  },
+  "ex2_iir_unstable": {
+    "module": "08",
+    "label": "ex2 iir unstable",
+    "files": [
+      "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator.vhd",
+      "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator_tb.vhd"
+    ],
+    "top": "iir_unstable_accumulator_tb",
+    "snapshot": "unstable_sim"
+  },
+  "coursework_m08": {
+    "module": "08",
+    "label": "Module 8 coursework",
+    "files": [
+      "modules/08-iir-filters/coursework/coursework_skeleton.vhd",
+      "modules/08-iir-filters/coursework/coursework_tb.vhd"
+    ],
+    "top": "iir_accum_saturate_tb",
+    "snapshot": "iir_sat_sim"
+  },
+  "coursework_m09": {
+    "module": "09",
+    "label": "Module 9 coursework",
+    "files": [
+      "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
+      "modules/09-cic-filters/coursework/coursework_tb.vhd"
+    ],
+    "top": "cic_decimator_tb",
+    "snapshot": "cic_sim"
+  },
+  "ex1_cordic_stage": {
+    "module": "10",
+    "label": "ex1 cordic stage",
+    "files": [
+      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/10-cordic-fft/examples/ex1_cordic_stage_tb.vhd"
+    ],
+    "top": "cordic_stage_tb",
+    "snapshot": "cordic1_sim"
+  },
+  "ex2_cordic_2stage": {
+    "module": "10",
+    "label": "ex2 cordic 2stage",
+    "files": [
+      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/10-cordic-fft/examples/ex2_cordic_2stage.vhd",
+      "modules/10-cordic-fft/examples/ex2_cordic_2stage_tb.vhd"
+    ],
+    "top": "cordic_2stage_tb",
+    "snapshot": "cordic2_sim"
+  },
+  "coursework_m10": {
+    "module": "10",
+    "label": "Module 10 coursework",
+    "files": [
+      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/10-cordic-fft/coursework/coursework_skeleton.vhd",
+      "modules/10-cordic-fft/coursework/coursework_tb.vhd"
+    ],
+    "top": "cordic_3stage_tb",
+    "snapshot": "cordic3_sim"
+  },
+  "ex1_sync_2ff": {
+    "module": "11",
+    "label": "ex1 sync 2ff",
+    "files": [
+      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
+      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff_tb.vhd"
+    ],
+    "top": "sync_2ff_tb",
+    "snapshot": "sync2ff_sim"
+  },
+  "ex2_pulse_sync": {
+    "module": "11",
+    "label": "ex2 pulse sync",
+    "files": [
+      "modules/11-clock-domain-crossing/examples/ex2_pulse_sync.vhd",
+      "modules/11-clock-domain-crossing/examples/ex2_pulse_sync_tb.vhd"
+    ],
+    "top": "pulse_sync_tb",
+    "snapshot": "pulsesync_sim"
+  },
+  "coursework_m11": {
+    "module": "11",
+    "label": "Module 11 coursework",
+    "files": [
+      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
+      "modules/11-clock-domain-crossing/coursework/coursework_skeleton.vhd",
+      "modules/11-clock-domain-crossing/coursework/coursework_tb.vhd"
+    ],
+    "top": "req_ack_handshake_tb",
+    "snapshot": "reqack_sim"
+  },
+  "ex1_axis_source": {
+    "module": "12",
+    "label": "ex1 axis source",
+    "files": [
+      "modules/12-axi4-stream/examples/ex1_axis_counter_source.vhd",
+      "modules/12-axi4-stream/examples/ex1_axis_counter_source_tb.vhd"
+    ],
+    "top": "axis_counter_source_tb",
+    "snapshot": "axis_source_sim"
+  },
+  "coursework_m12": {
+    "module": "12",
+    "label": "Module 12 coursework",
+    "files": [
+      "modules/12-axi4-stream/examples/ex1_axis_counter_source.vhd",
+      "modules/12-axi4-stream/examples/ex2_axis_sink_accumulate.vhd",
+      "modules/12-axi4-stream/coursework/coursework_skeleton.vhd",
+      "modules/12-axi4-stream/coursework/coursework_tb.vhd"
+    ],
+    "top": "axis_pipeline_coursework_tb",
+    "snapshot": "axis_pipeline_sim"
+  },
+  "ex1_dds_sine": {
+    "module": "13",
+    "label": "ex1 dds sine",
+    "files": [
+      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
+      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen_tb.vhd"
+    ],
+    "top": "dds_sine_gen_tb",
+    "snapshot": "dds_sim"
+  },
+  "ex2_lfsr4": {
+    "module": "13",
+    "label": "ex2 lfsr4",
+    "files": [
+      "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd",
+      "modules/13-stimulus-generation/examples/ex2_lfsr4_tb.vhd"
+    ],
+    "top": "lfsr4_tb",
+    "snapshot": "lfsr_sim"
+  },
+  "coursework_m13": {
+    "module": "13",
+    "label": "Module 13 coursework",
+    "files": [
+      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
+      "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd",
+      "modules/13-stimulus-generation/coursework/coursework_skeleton.vhd",
+      "modules/13-stimulus-generation/coursework/coursework_tb.vhd"
+    ],
+    "top": "noisy_sine_gen_tb",
+    "snapshot": "noisy_sine_sim"
+  },
+  "ex1_qpsk_mapper": {
+    "module": "14",
+    "label": "ex1 qpsk mapper",
+    "files": [
+      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
+      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper_tb.vhd"
+    ],
+    "top": "qpsk_symbol_mapper_tb",
+    "snapshot": "qpsk_mapper_sim"
+  },
+  "coursework_m14": {
+    "module": "14",
+    "label": "Module 14 coursework",
+    "files": [
+      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
+      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/14-qpsk-modulation/coursework/coursework_skeleton.vhd",
+      "modules/14-qpsk-modulation/coursework/coursework_tb.vhd"
+    ],
+    "top": "qpsk_baseband_tb",
+    "snapshot": "qpsk_baseband_sim"
+  },
+  "ex1_shared_mult": {
+    "module": "15",
+    "label": "ex1 shared mult",
+    "files": [
+      "modules/15-resource-shared-filter/examples/ex1_shared_multiplier.vhd",
+      "modules/15-resource-shared-filter/examples/ex1_shared_multiplier_tb.vhd"
+    ],
+    "top": "shared_multiplier_tb",
+    "snapshot": "shared_mult_sim"
+  },
+  "ex2_step_sequencer": {
+    "module": "15",
+    "label": "ex2 step sequencer",
+    "files": [
+      "modules/15-resource-shared-filter/examples/ex2_step_sequencer.vhd",
+      "modules/15-resource-shared-filter/examples/ex2_step_sequencer_tb.vhd"
+    ],
+    "top": "step_sequencer_tb",
+    "snapshot": "sequencer_sim"
+  },
+  "coursework_m15": {
+    "module": "15",
+    "label": "Module 15 coursework",
+    "files": [
+      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/15-resource-shared-filter/coursework/coursework_tb.vhd"
+    ],
+    "top": "fsm_shared_mac_filter_tb",
+    "snapshot": "shared_filter_sim"
+  }
+}

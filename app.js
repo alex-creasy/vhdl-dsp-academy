@@ -422,14 +422,135 @@ function copyRunCommands(key, gui, btnEl) {
   });
 }
 
+/* ---------- LOCAL HELPER (tools/waveform_server.py) ----------
+   A page opened via file:// can't launch Vivado — browsers block that
+   outright. When the app is instead served by the local helper, it CAN:
+   the helper exposes /api/run, so every exercise gets a real RUN button
+   with the xsim transcript streamed back into the page.
+
+   Everything below degrades quietly: with no helper, the copy-to-clipboard
+   buttons behave exactly as they always did. */
+
+let helperState = { checked: false, available: false, vivado: false };
+
+function helperProbe() {
+  // file:// has no origin to fetch from — don't even try.
+  if (location.protocol === "file:") {
+    helperState = { checked: true, available: false, vivado: false };
+    return Promise.resolve(helperState);
+  }
+  return fetch("/api/ping", { cache: "no-store" })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => {
+      helperState = { checked: true, available: true, vivado: !!j.vivado };
+      return helperState;
+    })
+    .catch(() => {
+      helperState = { checked: true, available: false, vivado: false };
+      return helperState;
+    });
+}
+
+function runSimulation(key, gui, btnEl) {
+  const box = document.getElementById("simout_" + key);
+  if (!box) return;
+  const original = btnEl ? btnEl.textContent : "";
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = gui ? "OPENING…" : "RUNNING…"; }
+  box.hidden = false;
+  box.className = "sim-out running";
+  box.innerHTML = `<div class="sim-status">Compiling and simulating…${gui ? " The waveform viewer will open in a separate window." : ""}</div>`;
+
+  fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: key, gui: !!gui }),
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = original; }
+      if (res.error) {
+        box.className = "sim-out error";
+        box.innerHTML = `<div class="sim-status">${res.error}</div>`;
+        return;
+      }
+      const verdictText = {
+        pass: "PASSED", fail: "FAILED", error: "COULD NOT RUN", unknown: "FINISHED",
+      }[res.verdict] || "FINISHED";
+      box.className = "sim-out " + res.verdict;
+      const counts = (res.passes || res.fails)
+        ? ` &middot; ${res.passes} pass${res.passes === 1 ? "" : "es"}${res.fails ? `, ${res.fails} fail${res.fails === 1 ? "" : "s"}` : ""}`
+        : "";
+      box.innerHTML =
+        `<div class="sim-status">
+           <span class="sim-verdict">${verdictText}</span>
+           <span class="sim-meta">${res.top ? res.top + " &middot; " : ""}${res.seconds}s${counts}</span>
+           <button class="code-block-copy sim-hide" onclick="document.getElementById('simout_${key}').hidden=true">HIDE</button>
+         </div>
+         <pre class="sim-transcript">${highlightTranscript(res.transcript || "")}</pre>`;
+    })
+    .catch(e => {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = original; }
+      box.className = "sim-out error";
+      box.innerHTML = `<div class="sim-status">Couldn't reach the local helper. Is the window running start_waveform.bat still open?</div>`;
+    });
+}
+
+function highlightTranscript(text) {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped.split("\n").map(line => {
+    if (/ALL TESTS PASSED/.test(line)) return `<span class="t-allpass">${line}</span>`;
+    if (/\bPASS\b/.test(line)) return `<span class="t-pass">${line}</span>`;
+    if (/\bFAIL|\bERROR|\bFatal|\bError\b/.test(line)) return `<span class="t-fail">${line}</span>`;
+    if (/^\s*(Compiling|Built|Vivado|INFO)/.test(line)) return `<span class="t-info">${line}</span>`;
+    return line;
+  }).join("\n");
+}
+
 function runCommandsWidget(key, label) {
-  return `<div class="file-ref" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-    <span>${label}: paste into a Vivado-environment cmd.exe window (after running settings64.bat)</span>
-    <span style="display:flex; gap:8px;">
-      <button class="code-block-copy" onclick="copyRunCommands('${key}', false, this)">COPY RUN COMMANDS</button>
-      <button class="code-block-copy" onclick="copyRunCommands('${key}', true, this)">COPY (GUI/WAVEFORM)</button>
-    </span>
+  return `<div class="run-widget" data-run-key="${key}">
+    <div class="file-ref" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:0;">
+      <span class="run-widget-label">${label}</span>
+      <span class="run-widget-btns" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="code-block-copy" onclick="copyRunCommands('${key}', false, this)">COPY RUN COMMANDS</button>
+        <button class="code-block-copy" onclick="copyRunCommands('${key}', true, this)">COPY (GUI/WAVEFORM)</button>
+      </span>
+    </div>
+    <div class="sim-out" id="simout_${key}" hidden></div>
   </div>`;
+}
+
+/* Upgrade every run widget in `root` with real RUN buttons, once we know
+   the helper is up. Called after each panel render. */
+function applyHelperUI(root) {
+  const scope = root || document;
+  scope.querySelectorAll(".run-widget").forEach(w => {
+    const key = w.dataset.runKey;
+    const btns = w.querySelector(".run-widget-btns");
+    const label = w.querySelector(".run-widget-label");
+    if (!btns || w.dataset.helperApplied === "1") return;
+
+    if (helperState.available) {
+      w.dataset.helperApplied = "1";
+      const runBtn = document.createElement("button");
+      runBtn.className = "btn-run";
+      runBtn.textContent = "▶ RUN SIMULATION";
+      runBtn.onclick = () => runSimulation(key, false, runBtn);
+      const guiBtn = document.createElement("button");
+      guiBtn.className = "btn-run secondary";
+      guiBtn.textContent = "▶ RUN + WAVEFORM";
+      guiBtn.onclick = () => runSimulation(key, true, guiBtn);
+      btns.prepend(guiBtn);
+      btns.prepend(runBtn);
+      if (label) {
+        label.innerHTML = helperState.vivado
+          ? `Run this directly — the helper will compile and simulate it for you.`
+          : `Helper is running, but it couldn't find Vivado. Press RUN for setup instructions.`;
+      }
+    } else if (label && location.protocol === "file:") {
+      label.innerHTML = `${label.textContent} &mdash; <span class="run-hint">for one-click running, close this and double-click <code>start_waveform.bat</code> instead.</span>`;
+      w.dataset.helperApplied = "1";
+    }
+  });
 }
 
 // ---------- MODULE 1 CONTENT ----------
@@ -4743,6 +4864,7 @@ function switchTab(tab) {
   // hidden element has no layout, which breaks any sizing done at init time.
   const panel = document.getElementById("panel-" + tab);
   if (panel && typeof initVisuals === "function") initVisuals(panel);
+  if (panel) applyHelperUI(panel);
   if (tab === "theory" || tab === "examples") markTouched(tab);
 }
 
@@ -4949,3 +5071,16 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
 
 // ---------- INIT ----------
 render();
+
+// Probe for the local helper, then upgrade the run widgets in place if it's
+// there. Done after the first render so the app is usable immediately either
+// way — the RUN buttons just appear a moment later if the helper answers.
+helperProbe().then(state => {
+  if (state.available) {
+    document.body.classList.add("helper-live");
+    const panel = document.getElementById("panel-" + currentTab);
+    if (panel) applyHelperUI(panel);
+  } else {
+    applyHelperUI(document.getElementById("panel-" + currentTab));
+  }
+});

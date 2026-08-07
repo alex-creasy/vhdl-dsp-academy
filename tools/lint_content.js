@@ -121,8 +121,36 @@ if (fs.existsSync(visualsPath)) {
   warn("visuals.js not found — skipping visual checks");
 }
 
+// ---- 5. exercises.json still matches app.js's RUN_COMMANDS ----
+console.log("\n[5] exercises.json in sync with RUN_COMMANDS");
+const exPath = path.join(path.dirname(target), "exercises.json");
+if (!fs.existsSync(exPath)) {
+  warn("exercises.json not found — run: python tools/sync_exercises.py");
+} else {
+  try {
+    const ex = JSON.parse(fs.readFileSync(exPath, "utf8"));
+    const inApp = [...text.matchAll(/^\s{2}([a-z0-9_]+):\s*\{$/gm)].map(m => m[1]);
+    const runBlock = text.slice(text.indexOf("const RUN_COMMANDS = {"));
+    const appKeys = new Set(
+      [...runBlock.slice(0, runBlock.indexOf("\n};")).matchAll(/^\s{2}([A-Za-z0-9_]+):\s*\{/gm)].map(m => m[1])
+    );
+    const jsonKeys = new Set(Object.keys(ex));
+    const onlyApp = [...appKeys].filter(k => !jsonKeys.has(k));
+    const onlyJson = [...jsonKeys].filter(k => !appKeys.has(k));
+    if (onlyApp.length || onlyJson.length) {
+      fail(`exercises.json is stale (app-only: ${onlyApp.join(",") || "none"}; json-only: ${onlyJson.join(",") || "none"}). Run: python tools/sync_exercises.py`);
+    } else {
+      pass(`${jsonKeys.size} exercises match between app.js and exercises.json`);
+    }
+  } catch (e) {
+    fail("could not compare exercises.json: " + e.message);
+  }
+}
+
 console.log("\n" + (ok ? "PASS — no blocking issues found." : "FAIL — see above."));
 if (ok) {
-  console.log("Also worth running:  node tools/test_visuals_render.js  &&  node tools/test_visuals_math.js");
+  console.log("Also worth running:");
+  console.log("  node tools/test_visuals_render.js   node tools/test_visuals_math.js");
+  console.log("  python tools/test_server.py         python tools/sync_exercises.py --check");
 }
 process.exit(ok ? 0 : 1);

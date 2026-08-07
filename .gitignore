@@ -4,5 +4,12 @@
 .Xil/
 *.str
 vivado_project/
+vivado_projects/
 *.wdb
 *.pb
+
+# Simulator scratch dir used by the local helper and run_test.bat
+.sim_work/
+
+# Local machine-specific Vivado path — yours won't match anyone else's
+waveform_config.json

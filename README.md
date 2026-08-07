@@ -13,8 +13,22 @@ choose to move something to hardware).
 
 ## 1. Running the app
 
-Double-click `index.html` — it opens in your default browser and runs
-entirely locally. There is no server, no build step, and no network
+**Recommended: double-click `start_waveform.bat`.** This starts a small local
+helper and opens the app in your browser. With the helper running, every
+exercise gets a real **▶ RUN SIMULATION** button — press it and the compile,
+elaborate and simulate steps happen for you, with the PASS/FAIL transcript
+appearing inline in the page. Leave the console window it opens alone while
+you work; closing it just turns the RUN buttons back into copy buttons.
+
+**Or: double-click `index.html`.** The app works completely standalone this
+way too — theory, examples, quizzes, progress and all the interactive
+visuals. The only thing you lose is the RUN buttons, because a page opened
+via `file://` isn't allowed to launch programs (browsers block that
+deliberately, and no amount of cleverness gets around it — that's exactly the
+gap the helper exists to close). You still get the copy-to-clipboard command
+buttons.
+
+Either way it runs entirely locally, with no build step and no network
 dependency other than loading two Google Fonts on first load (everything
 still works fine offline; it just falls back to system fonts).
 
@@ -49,10 +63,16 @@ vhdl-dsp-academy/
     run_sim.tcl              <- template batch simulation driver
     testbench_template.vhd   <- pattern to copy for new self-checking testbenches
   index.html, styles.css, app.js, visuals.js   <- the app itself
+  start_waveform.bat         <- double-click: starts the helper + opens the app
+  run_test.bat               <- double-click: menu to run any exercise directly
+  exercises.json             <- shared registry of what each exercise compiles
   tools/
+    waveform_server.py       <- the local helper behind the in-app RUN buttons
+    sync_exercises.py        <- regenerates exercises.json from app.js
     lint_content.js          <- sanity-checks app.js/visuals.js after any content edit (see below)
     test_visuals_render.js   <- headless smoke test: every visual still draws
     test_visuals_math.js     <- checks the maths inside the visuals is correct
+    test_server.py           <- end-to-end tests for the helper (mocked toolchain)
     new_vivado_project.tcl   <- scaffolds a Vivado project per module/example (see Option C)
   README.md (this file)
 ```
@@ -64,9 +84,41 @@ The app links to the exact path for every file it discusses.
 
 ---
 
-## 3. Two ways to simulate your VHDL
+## 3. Ways to simulate your VHDL
 
-Both use Vivado's own simulator (`xsim`) — nothing else to install.
+All of these use Vivado's own simulator (`xsim`) — nothing else to install.
+
+### Option 0 — The RUN button in the app (easiest, needs the helper)
+
+If you started via `start_waveform.bat`, every Examples/Coursework section has
+**▶ RUN SIMULATION** and **▶ RUN + WAVEFORM** buttons. Press one, wait a moment,
+and the transcript appears right there in the page with PASS lines in green and
+failures in red. Edit your `.vhd` file, press RUN again — that's the whole loop.
+
+**If it says Vivado wasn't found:** the helper scans the usual install
+locations, but if yours is somewhere unusual, create a `waveform_config.json`
+next to `index.html`:
+
+```json
+{ "vivado_settings": "C:\\Xilinx\\Vivado\\2025.1\\settings64.bat" }
+```
+
+(That file is gitignored, since the path is specific to your machine.)
+
+**A note on what the helper can and can't do.** It only ever runs exercises
+listed in `exercises.json`, and it only accepts an exercise *name* from the
+page — never a file path or a command. That matters: the helper is a process
+on your machine that can execute programs, and it's reachable by any tab in
+your browser, so it deliberately can't be talked into running anything other
+than your own testbenches. It also binds to `127.0.0.1` only, so nothing
+outside your machine can reach it. If you extend it, keep that property.
+
+### Option 0b — `run_test.bat` (no helper, still one double-click)
+
+Double-click `run_test.bat` for a numbered menu of all 36 exercises; pick one
+and it compiles, elaborates and runs it in a console window. Or pass a key
+directly: `run_test.bat coursework_m07`. Useful if you'd rather not have a
+helper running, or if Python isn't available.
 
 ### Option A — Inside Vivado's GUI, Project Mode (recommended — this is your main workflow)
 
@@ -159,6 +211,14 @@ If you touch `visuals.js`, also run the two visual test harnesses:
 ```
 node tools/test_visuals_render.js    # every renderer still draws valid markup
 node tools/test_visuals_math.js      # the numbers the visuals teach are correct
+```
+
+If you add or change an exercise in `RUN_COMMANDS`, regenerate the shared
+registry (lint will tell you if you forget):
+
+```
+python tools/sync_exercises.py
+python tools/test_server.py          # end-to-end helper tests, mocked toolchain
 ```
 
 The second one matters more than it sounds: a diagram that renders beautifully but teaches the wrong value is
