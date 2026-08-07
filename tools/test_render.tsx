@@ -136,16 +136,36 @@ mounts("Checklist (items)",
     onToggle={() => {}}
   />, /First thing/);
 
-mounts("Solution",
-  <Solution html="<p>Answer</p>" files={["modules/01/x.vhd"]} />, /Answer/);
+// Collapsed by default, and the body is rendered LAZILY so a stray
+// Ctrl+F or select-all can't spoil it. So the assertion is that the
+// answer is absent until asked for -- expecting to find it here was my
+// error, and asserting the opposite guards the anti-spoiler behaviour.
+mounts("Solution (collapsed)",
+  <Solution html="<p>Answer</p>" files={["modules/01/x.vhd"]} />,
+  /SHOW SOLUTION/);
+mounts("Solution (answer not in the DOM until revealed)",
+  <Solution html="<p>Answer</p>" files={[]} />,
+  /^(?!.*Answer).*$/s);
 
 mounts("CodeBlock (inline source)",
   <CodeBlock name="demo.vhd" source="entity e is end;" lang="vhdl" canEdit={false} />);
 
-mounts("SignalPlot (empty series)",
-  <SignalPlot values={[]} title="Nothing" />);
-mounts("SignalPlot (constant series)",
-  <SignalPlot values={[3, 3, 3]} title="Flat" />);
+// SignalPlot takes a parsed VCD signal, not a bare array of numbers.
+const sig = (changes: [number, string][], width = 8) => ({
+  id: "!", name: "y_out", path: "tb/y_out", width, changes,
+});
+mounts("SignalPlot (no transitions)",
+  <SignalPlot sig={sig([[0, "00000000"]])} timescale={{ magnitude: 1, unit: "ps" }} end={0} />);
+// The flat-plot bug lived here: a constant series has zero span, and
+// dividing by it produced NaN coordinates and an invisible trace.
+mounts("SignalPlot (constant value)",
+  <SignalPlot
+    sig={sig([[0, "00000011"], [5000, "00000011"]])}
+    timescale={{ magnitude: 1, unit: "ps" }} end={10000} />);
+mounts("SignalPlot (with x/z samples)",
+  <SignalPlot
+    sig={sig([[0, "xxxxxxxx"], [5000, "00000110"], [9000, "zzzzzzzz"]])}
+    timescale={{ magnitude: 1, unit: "ps" }} end={10000} />);
 
 // Before any VCD exists: must explain itself, not render a blank frame.
 mounts("AnalysisPanel (no waveform yet)",
