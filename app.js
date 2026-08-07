@@ -6359,7 +6359,25 @@ function placeholderHTML() {
 }
 
 function wireChecklist() {
-  document.querySelectorAll(".check-box").forEach(box => {
+  const boxes = Array.from(document.querySelectorAll(".check-box"));
+  // Derive the completion set from what THIS module actually declares.
+  // This used to be a hardcoded list of Module 1's four items, which meant
+  // modules 2-20 -- whose checklists use entirely different item names --
+  // could never satisfy it, so `coursework` stayed false forever and
+  // moduleState() could never return "high" for 19 of the 20 modules.
+  const items = boxes.map(b => b.dataset.item).filter(Boolean);
+  const allTicked = p => items.length > 0 && items.every(k => p["cw_" + k]);
+
+  // Self-heal: anyone who ticked every box while the bug was live has the
+  // individual ticks saved but coursework:false. Recompute on load so their
+  // existing progress lights up without needing to re-click anything.
+  const saved = progress[currentModuleId];
+  if (saved && allTicked(saved) && !saved.coursework) {
+    saved.coursework = true;
+    saveProgress(progress);
+  }
+
+  boxes.forEach(box => {
     const key = "cw_" + box.dataset.item;
     const p = progress[currentModuleId] || {};
     if (p[key]) box.classList.add("done");
@@ -6367,8 +6385,7 @@ function wireChecklist() {
       box.classList.toggle("done");
       const p2 = progress[currentModuleId] || {};
       p2[key] = box.classList.contains("done");
-      const allDone = ["half_adder","full_adder","ripple","testbench"].every(k => p2["cw_"+k]);
-      p2.coursework = allDone;
+      p2.coursework = allTicked(p2);
       progress[currentModuleId] = p2;
       saveProgress(progress);
       renderSidebar();

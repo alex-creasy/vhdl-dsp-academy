@@ -147,6 +147,46 @@ if (!fs.existsSync(exPath)) {
   }
 }
 
+// ---- 6. coursework completion must be derived, not hardcoded ----
+// Regression guard. wireChecklist() once hardcoded Module 1's four item
+// names and applied them to every module, so modules 2-20 -- which declare
+// entirely different item names -- could never satisfy the "all ticked"
+// condition. coursework stayed false forever and moduleState() could never
+// return "high" for 19 of 20 modules. The fix derives the item list from
+// the DOM; this check makes sure it stays derived.
+console.log("\n[6] coursework completion derived from each module's own checklist");
+{
+  const fnStart = text.indexOf("function wireChecklist()");
+  if (fnStart === -1) {
+    warn("wireChecklist() not found — skipping");
+  } else {
+    const fn = text.slice(fnStart, text.indexOf("\n}", fnStart));
+    // A literal array of quoted item names inside wireChecklist means the
+    // completion set is being hardcoded again rather than read from the page.
+    const hardcoded = fn.match(/\[\s*"[a-z_0-9]+"\s*(,\s*"[a-z_0-9]+"\s*)+\]/);
+    if (hardcoded) {
+      fail(`wireChecklist() hardcodes a checklist item list ${hardcoded[0]} — this only ever ` +
+           `matches one module. Derive it from the rendered .check-box elements instead.`);
+    } else if (!/dataset\.item/.test(fn)) {
+      fail("wireChecklist() no longer reads dataset.item — completion set may not be derived from the page.");
+    } else {
+      // Cross-check: every module must actually declare some checklist items.
+      const modBlocks = [...text.matchAll(/^const (M\d\d) = \{/gm)];
+      const missing = [];
+      modBlocks.forEach((m, i) => {
+        const from = m.index;
+        const to = i + 1 < modBlocks.length ? modBlocks[i + 1].index : text.indexOf("const GLOSSARY = [");
+        if (!/data-item="[a-z_0-9]+"/.test(text.slice(from, to))) missing.push(m[1]);
+      });
+      if (missing.length) {
+        warn(`no checklist items declared in: ${missing.join(", ")} — those modules can't be completed`);
+      } else {
+        pass(`derived from the page; all ${modBlocks.length} modules declare checklist items`);
+      }
+    }
+  }
+}
+
 console.log("\n" + (ok ? "PASS — no blocking issues found." : "FAIL — see above."));
 if (ok) {
   console.log("Also worth running:");
