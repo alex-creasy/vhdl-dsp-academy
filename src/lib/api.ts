@@ -67,16 +67,34 @@ export async function probe(signal?: AbortSignal): Promise<HelperStatus> {
 
 export class RunFailed extends Error {}
 
+export interface RunOptions {
+  /** Capture a VCD for the in-app waveform viewer. */
+  waveform?: boolean;
+  /** Additionally launch Vivado's own GUI. Implies `waveform`. */
+  gui?: boolean;
+}
+
 /**
- * Run one exercise. `gui: true` opens Vivado's waveform viewer, which
- * stays open until the user closes it — so this call can take minutes
- * and deliberately has no client-side timeout.
+ * Run one exercise.
+ *
+ * Three intentions, deliberately separate: a plain run wants only a
+ * verdict and writes nothing extra; `waveform` captures a VCD for the
+ * in-app viewer; `gui` also opens Vivado. Collapsing the last two would
+ * mean the only route to a waveform is launching the IDE, which is what
+ * the in-app viewer exists to avoid.
+ *
+ * `gui: true` blocks until the user closes Vivado, so this call can take
+ * minutes and deliberately has no client-side timeout.
  */
-export async function run(exercise: string, gui = false): Promise<RunResult> {
+export async function run(exercise: string, opts: RunOptions = {}): Promise<RunResult> {
   const r = await fetch("/api/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: exercise, gui }),
+    body: JSON.stringify({
+      key: exercise,
+      gui: Boolean(opts.gui),
+      waveform: Boolean(opts.waveform ?? opts.gui),
+    }),
   });
   if (!r.ok) {
     const body = await r.text().catch(() => "");

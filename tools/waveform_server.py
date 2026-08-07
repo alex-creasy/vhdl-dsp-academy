@@ -347,24 +347,27 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024):
             pass
 
 
-def run_exercise(entry, settings, gui=False, backend="vivado", ghdl=None, vcd=True):
+def run_exercise(entry, settings, gui=False, waveform=False,
+                 backend="vivado", ghdl=None, vcd=True):
     os.makedirs(WORK_DIR, exist_ok=True)
     prune_work_dir()
 
-    # Capture waveforms only when they were asked for.
+    # Three distinct intentions, deliberately not two:
     #
-    # This used to be on for every run, which was a mistake with real
-    # consequences: Module 7's FIR testbench runs long enough that logging
-    # every signal produced a 202 MB VCD on a plain pass/fail run. That
-    # filled .sim_work, and because .sim_work sits inside a synced
-    # OneDrive folder, the sync then held the directory long enough that
-    # the NEXT elaboration failed with
-    #     Could not open file xsim.dir/<snap>/xsim.type for writing
-    # -- a locking failure with no obvious connection to its cause.
+    #   plain          just a verdict. Fast, and writes nothing extra.
+    #   waveform=True  capture a VCD for the in-app viewer.
+    #   gui=True       additionally launch Vivado's own GUI.
     #
-    # RUN SIMULATION wants a verdict and should be fast and small.
-    # RUN + WAVEFORM is the button that means "I want to look at signals".
-    want_vcd = vcd and gui
+    # These were briefly collapsed into one flag, which meant the only way
+    # to get a waveform was to launch the 40-second IDE -- precisely what
+    # the in-app viewer exists to avoid.
+    #
+    # Capture is off by default because it isn't free: Module 7's FIR
+    # testbench logging every signal produced a 202 MB VCD, which filled
+    # .sim_work and -- since that folder sits inside a synced OneDrive
+    # directory -- left the sync holding handles long enough that the next
+    # elaboration couldn't open its own output.
+    want_vcd = vcd and (waveform or gui)
 
     vcd_path = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd") if want_vcd else None
 
@@ -683,6 +686,7 @@ class Handler(BaseHTTPRequestHandler):
 
         key = payload.get("key")
         gui = bool(payload.get("gui"))
+        waveform = bool(payload.get("waveform"))
 
         # THE allowlist check. Only a known key is ever accepted — never a
         # command, path or entity name supplied by the page.
@@ -715,9 +719,10 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         entry = self.exercises[key]
-        sys.stderr.write("  running %s (top=%s) [%s]%s\n"
-                         % (key, entry["top"], self.backend, " [GUI]" if gui else ""))
-        result = run_exercise(entry, self.settings, gui=gui,
+        sys.stderr.write("  running %s (top=%s) [%s]%s%s\n"
+                         % (key, entry["top"], self.backend,
+                            " [GUI]" if gui else "", " [wave]" if waveform else ""))
+        result = run_exercise(entry, self.settings, gui=gui, waveform=waveform,
                               backend=self.backend, ghdl=self.ghdl, vcd=self.vcd)
         result["key"] = key
         sys.stderr.write("    -> %s in %.1fs%s\n" % (

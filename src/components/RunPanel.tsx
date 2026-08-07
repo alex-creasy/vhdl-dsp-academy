@@ -1,5 +1,17 @@
 /* ============================================================
-   RunPanel.tsx — the RUN SIMULATION / RUN + WAVEFORM controls.
+   RunPanel.tsx — the run controls.
+
+   Three buttons, because there are three distinct intentions and
+   collapsing any two of them makes one of the others expensive:
+
+     RUN SIMULATION   verdict only. Fastest, writes nothing extra.
+     RUN + WAVEFORM   capture signals, show them here in the app.
+     OPEN IN VIVADO   launch the vendor GUI — slower, but the full tool.
+
+   These were briefly two buttons, with waveform capture tied to the GUI.
+   That made the only route to a waveform a 40-second IDE launch, which
+   is precisely what the in-app viewer was built to avoid. GHDL has no
+   GUI of its own, so the third button is hidden on that backend.
 
    Degrades in three steps, same as v1:
      helper running + Vivado found  -> real run buttons
@@ -19,7 +31,7 @@ interface Props {
 }
 
 export default function RunPanel({ exercise, label, helper }: Props) {
-  const [busy, setBusy] = useState<"" | "run" | "gui">("");
+  const [busy, setBusy] = useState<"" | "run" | "wave" | "gui">("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string>("");
   const [copied, setCopied] = useState("");
@@ -41,7 +53,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
       setWavesError(
         `That waveform is ${Math.round(bytes / 1024 / 1024)} MB — too large to open ` +
           `in the browser. It's on disk at ${path} if you want it in GTKWave, or ` +
-          `use RUN + WAVEFORM to open it in Vivado. Shortening the testbench, or ` +
+          `use OPEN IN VIVADO for the full tool. Shortening the testbench, or ` +
           `logging fewer signals, keeps it small enough to view here.`,
       );
       return;
@@ -69,8 +81,8 @@ export default function RunPanel({ exercise, label, helper }: Props) {
     );
   }
 
-  const doRun = async (gui: boolean) => {
-    setBusy(gui ? "gui" : "run");
+  const doRun = async (mode: "run" | "wave" | "gui") => {
+    setBusy(mode);
     setError("");
     setResult(null);
     try {
@@ -78,7 +90,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
       // result, or the old trace sits under a fresh transcript.
       setWaves(null);
       setWavesError("");
-      setResult(await run(exercise, gui));
+      setResult(await run(exercise, { waveform: mode !== "run", gui: mode === "gui" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -113,18 +125,31 @@ export default function RunPanel({ exercise, label, helper }: Props) {
               class="btn-run"
               type="button"
               disabled={busy !== ""}
-              onClick={() => doRun(false)}
+              onClick={() => doRun("run")}
+              title="Verdict only — fastest, writes nothing extra"
             >
               {busy === "run" ? "RUNNING…" : "▶ RUN SIMULATION"}
             </button>
             <button
-              class="btn-run secondary"
+              class="btn-run"
               type="button"
               disabled={busy !== ""}
-              onClick={() => doRun(true)}
+              onClick={() => doRun("wave")}
+              title="Capture signals and show the waveform here in the app"
             >
-              {busy === "gui" ? "OPENING…" : isGhdl ? "▶ RUN + VCD" : "▶ RUN + WAVEFORM"}
+              {busy === "wave" ? "RUNNING…" : "▶ RUN + WAVEFORM"}
             </button>
+            {!isGhdl && (
+              <button
+                class="btn-run secondary"
+                type="button"
+                disabled={busy !== ""}
+                onClick={() => doRun("gui")}
+                title="Launch Vivado's own waveform viewer — slower, but the full tool"
+              >
+                {busy === "gui" ? "OPENING…" : "OPEN IN VIVADO"}
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -157,12 +182,16 @@ export default function RunPanel({ exercise, label, helper }: Props) {
         </div>
       )}
 
+      {busy === "wave" && (
+        <div class="sim-out running">
+          <div class="sim-status">Compiling and running, capturing every signal.</div>
+        </div>
+      )}
       {busy === "gui" && (
         <div class="sim-out running">
           <div class="sim-status">
-            {isGhdl
-              ? "Compiling and running, writing a VCD of every signal."
-              : "Compiling, then opening Vivado's waveform viewer. It stays open until you close it."}
+            Compiling, then opening Vivado's waveform viewer. It stays open until
+            you close it.
           </div>
         </div>
       )}

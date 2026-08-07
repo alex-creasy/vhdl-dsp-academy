@@ -338,13 +338,17 @@ def test_backend_selection_and_scripts():
     import glob as _glob, tempfile as _tf, shutil as _sh
     entry7 = json.load(open(os.path.join(ROOT, "exercises.json"),
                             encoding="utf-8"))["ex2_fir_generic"]
-    for label, gui, want_vcd in (("plain run", False, False), ("waveform run", True, True)):
+    for label, kwargs, want_vcd in (
+        ("plain run", {}, False),
+        ("waveform run", {"waveform": True}, True),
+        ("vivado gui run", {"gui": True}, True),
+    ):
         saved_dir, ws.WORK_DIR = ws.WORK_DIR, _tf.mkdtemp()
         saved_win, ws.IS_WINDOWS = ws.IS_WINDOWS, False
         real_remove = os.remove
         os.remove = lambda p, *a, **k: None
         try:
-            ws.run_exercise(entry7, None, gui=gui, backend="vivado", vcd=True)
+            ws.run_exercise(entry7, None, backend="vivado", vcd=True, **kwargs)
         except Exception:
             pass
         os.remove = real_remove
@@ -356,6 +360,9 @@ def test_backend_selection_and_scripts():
             check("%s: logs before running" % label,
                   body.index("log_vcd") < body.index("run all"), body)
             check("%s: closes the VCD" % label, "close_vcd" in body)
+        # Only the GUI request should add signals to Vivado's wave window.
+        check("%s: add_wave only for the GUI" % label,
+              ("add_wave" in body) == bool(kwargs.get("gui")), body[:60])
         _sh.rmtree(ws.WORK_DIR, ignore_errors=True)
         ws.WORK_DIR, ws.IS_WINDOWS = saved_dir, saved_win
 
@@ -403,12 +410,11 @@ def test_ghdl_end_to_end(mock_dir):
         check("ping reports ghdl backend", ping.get("backend") == "ghdl", ping.get("backend"))
         check("ping reports ghdl available", ping.get("ghdl") is True, ping.get("ghdl"))
 
-        # gui=True means "I want waveforms". GHDL has no GUI of its own,
-        # so for that backend it simply means write a VCD -- and since
-        # capture became opt-in, it's also the only way to get one.
+        # waveform=True is the in-app-viewer request. GHDL has no GUI of
+        # its own, so this is the only waveform mode that backend offers.
         req = urllib.request.Request(
             base + "/api/run",
-            data=json.dumps({"key": "ex2_mux4to1", "gui": True}).encode(),
+            data=json.dumps({"key": "ex2_mux4to1", "waveform": True}).encode(),
             headers={"Content-Type": "application/json"})
         res = json.load(urllib.request.urlopen(req, timeout=30))
         check("ghdl run passes", res.get("verdict") == "pass", res.get("verdict"))
