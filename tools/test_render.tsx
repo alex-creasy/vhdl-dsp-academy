@@ -35,17 +35,34 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 });
 
 // Preact reads these at import time, so they must exist first.
-const g = globalThis as unknown as Record<string, unknown>;
-g.window = dom.window;
-g.document = dom.window.document;
-g.navigator = dom.window.navigator;
-g.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
-g.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
-g.addEventListener = dom.window.addEventListener.bind(dom.window);
-g.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+//
+// defineProperty rather than assignment: Node 24 defines
+// globalThis.navigator as a getter-only accessor, so `g.navigator = ...`
+// throws outright. defineProperty replaces the descriptor and works for
+// plain globals too, so one mechanism covers both.
+const define = (name: string, value: unknown) => {
+  Object.defineProperty(globalThis, name, {
+    value, writable: true, configurable: true, enumerable: true,
+  });
+};
+
+const w = dom.window;
+define("window", w);
+define("document", w.document);
+define("navigator", w.navigator);
+define("HTMLElement", w.HTMLElement);
+define("Element", w.Element);
+define("Node", w.Node);
+define("Event", w.Event);
+define("CustomEvent", w.CustomEvent);
+define("MutationObserver", w.MutationObserver);
+define("requestAnimationFrame", w.requestAnimationFrame.bind(w));
+define("cancelAnimationFrame", w.cancelAnimationFrame.bind(w));
+define("addEventListener", w.addEventListener.bind(w));
+define("removeEventListener", w.removeEventListener.bind(w));
 // Components that self-fetch must find *something*; a rejected promise
 // exercises their error path, which is the branch worth smoke-testing.
-g.fetch = async () => { throw new Error("no helper in tests"); };
+define("fetch", async () => { throw new Error("no helper in tests"); });
 
 const { render } = await import("preact");
 
@@ -58,8 +75,8 @@ const CodeBlock = (await import("../src/components/CodeBlock.tsx")).default;
 
 let fails = 0;
 function mounts(name: string, node: ComponentChildren, expect?: RegExp) {
-  const host = dom.window.document.createElement("div");
-  dom.window.document.body.appendChild(host);
+  const host = w.document.createElement("div");
+  w.document.body.appendChild(host);
   let html = "";
   try {
     render(node as never, host);
