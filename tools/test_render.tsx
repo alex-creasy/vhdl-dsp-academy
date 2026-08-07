@@ -1,3 +1,5 @@
+/** @jsx h */
+/** @jsxFrag Fragment */
 /* ============================================================
    test_render.tsx — does every component actually render?
 
@@ -64,7 +66,15 @@ define("removeEventListener", w.removeEventListener.bind(w));
 // exercises their error path, which is the branch worth smoke-testing.
 define("fetch", async () => { throw new Error("no helper in tests"); });
 
-const { render } = await import("preact");
+// h and Fragment come from the same dynamic import so preact still
+// loads AFTER the DOM globals above. The @jsx pragmas at the top of this
+// file point esbuild at them: tsx does not pick up the tsconfig's
+// jsx/jsxImportSource settings, so without the pragmas it emits classic
+// React.createElement calls and every mount dies on "React is not
+// defined". Vite reads the tsconfig properly, so app code needs none of
+// this -- it is a quirk of running .tsx through tsx directly.
+const { render, h, Fragment } = await import("preact");
+void h; void Fragment;  // referenced only by the compiled JSX
 
 const Blocks = (await import("../src/components/Blocks.tsx")).default;
 const AnalysisPanel = (await import("../src/components/AnalysisPanel.tsx")).default;
