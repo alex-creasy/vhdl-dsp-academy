@@ -7,7 +7,7 @@
    overwrite it.
    ============================================================ */
 
-import type { ModuleInput } from "../schema";
+import type { ModuleInput } from "../schema.ts";
 
 const M07: ModuleInput = {
   id: "m07",

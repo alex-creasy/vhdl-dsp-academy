@@ -14,7 +14,7 @@
    Prose stays as HTML because prose is genuinely just prose.
    ============================================================ */
 
-import type { ModuleInput } from "../schema";
+import type { ModuleInput } from "../schema.ts";
 
 const M01: ModuleInput = {
   id: "m01",

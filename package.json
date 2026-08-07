@@ -23,7 +23,8 @@
     "test:analyse": "node --experimental-strip-types tools/test_analyse.ts",
     "test:plot": "node --experimental-strip-types tools/test_plot.ts",
     "test:render": "tsx tools/test_render.tsx",
-    "test:progress": "node --experimental-strip-types tools/test_progress.ts"
+    "test:progress": "node --experimental-strip-types tools/test_progress.ts",
+    "verify:analysis": "node --experimental-strip-types tools/verify_analysis.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",

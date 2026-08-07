@@ -288,7 +288,7 @@ export {
   referencedFiles,
   referencedVisuals,
   allItemsChecked,
-} from "./model";
+} from "./model.ts";
 
 /**
  * Parse + validate one module, re-applying the cross-field code-block

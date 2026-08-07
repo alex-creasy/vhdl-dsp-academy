@@ -11,29 +11,29 @@
    Re-running the converter would overwrite them.
    ============================================================ */
 
-import type { Module, ModuleGroup } from "../schema";
-import { validateModule } from "../schema";
+import type { Module, ModuleGroup } from "../schema.ts";
+import { validateModule } from "../schema.ts";
 
-import m01 from "./m01";
-import m02 from "./m02";
-import m03 from "./m03";
-import m04 from "./m04";
-import m05 from "./m05";
-import m06 from "./m06";
-import m07 from "./m07";
-import m08 from "./m08";
-import m09 from "./m09";
-import m10 from "./m10";
-import m11 from "./m11";
-import m12 from "./m12";
-import m13 from "./m13";
-import m14 from "./m14";
-import m15 from "./m15";
-import m16 from "./m16";
-import m17 from "./m17";
-import m18 from "./m18";
-import m19 from "./m19";
-import m20 from "./m20";
+import m01 from "./m01.ts";
+import m02 from "./m02.ts";
+import m03 from "./m03.ts";
+import m04 from "./m04.ts";
+import m05 from "./m05.ts";
+import m06 from "./m06.ts";
+import m07 from "./m07.ts";
+import m08 from "./m08.ts";
+import m09 from "./m09.ts";
+import m10 from "./m10.ts";
+import m11 from "./m11.ts";
+import m12 from "./m12.ts";
+import m13 from "./m13.ts";
+import m14 from "./m14.ts";
+import m15 from "./m15.ts";
+import m16 from "./m16.ts";
+import m17 from "./m17.ts";
+import m18 from "./m18.ts";
+import m19 from "./m19.ts";
+import m20 from "./m20.ts";
 
 /* ---------- migrated ---------- */
 

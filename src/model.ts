@@ -13,7 +13,7 @@
    directly, without a bundler or a validation library in the way.
    ============================================================ */
 
-import type { Block, Module } from "./schema";
+import type { Block, Module } from "./schema.ts";
 
 /** Every block in a module, across all three content tabs. */
 export function allBlocks(mod: Module): Block[] {
