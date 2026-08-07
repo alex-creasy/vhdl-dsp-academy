@@ -13,7 +13,9 @@
 
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
-import { parseVcd, valueAt, formatTime, formatValue, type VcdSignal } from "~/lib/vcd";
+import {
+  parseVcd, valueAt, formatTime, formatValue, displayEnd, type VcdSignal,
+} from "~/lib/vcd";
 
 interface Props {
   text: string;
@@ -37,7 +39,9 @@ export default function WaveformViewer({ text, initialCount = 12 }: Props) {
   const [cursor, setCursor] = useState<number | null>(null);
 
   const shown = vcd.signals.filter((s) => !hidden.has(s.id));
-  const end = vcd.endTime || 1;
+  // Not vcd.endTime: that is the last CHANGE, so the final value of every
+  // signal would be a zero-width sliver. See displayEnd().
+  const end = useMemo(() => displayEnd(vcd), [vcd]);
   const width = 900;
   const plotW = width - LABEL_W - PAD * 2;
   const height = shown.length * ROW_H + 34;
@@ -61,7 +65,7 @@ export default function WaveformViewer({ text, initialCount = 12 }: Props) {
     <div class="wave-viewer">
       <div class="wave-toolbar">
         <span class="wave-meta">
-          {vcd.signals.length} signals · {formatTime(end, vcd.timescale)} ·{" "}
+          {vcd.signals.length} signals · {formatTime(vcd.endTime, vcd.timescale)} ·{" "}
           {vcd.timescale.magnitude}
           {vcd.timescale.unit} resolution
         </span>

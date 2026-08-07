@@ -221,11 +221,42 @@ export function isScalar(sig: VcdSignal): boolean {
   return sig.width === 1;
 }
 
-/** Format a vector value for display: binary -> hex, keeping x/z visible. */
+/**
+ * Format a value for display: binary -> hex, keeping x/z visible.
+ *
+ * Dispatch on the DECLARED WIDTH, not on the length of the value. VCD
+ * writes vector values in minimal form with leading zeros stripped, so a
+ * 2-bit bus emits `b0`, `b1`, `b10`, `b11`. Branching on length made the
+ * short ones look like scalars, so one bus rendered as "0", "1", "0x2",
+ * "0x3" -- three notations for one signal.
+ */
 export function formatValue(v: string, width: number): string {
-  if (v.length === 1) return v;
+  if (width === 1) return v;
   if (/[xzu-]/i.test(v)) return v; // don't pretend an unknown has a hex value
-  const padded = v.padStart(width, v[0] === "1" ? "0" : v[0] ?? "0");
+  // VCD's own extension rule: pad with '0' when the leading bit is 0 or 1,
+  // otherwise repeat the leading x/z across the missing bits.
+  const lead = v[0] === "1" || v[0] === "0" ? "0" : v[0] ?? "0";
+  const padded = v.padStart(width, lead);
   const n = BigInt("0b" + (padded || "0"));
   return "0x" + n.toString(16).toUpperCase();
+}
+
+/**
+ * How far to draw past the final value change.
+ *
+ * A VCD's last timestamp is the last time anything *changed*, not the end
+ * of the simulation, so the final value of every signal would otherwise
+ * be a zero-width sliver at the right edge -- the reason a 4-case
+ * testbench appeared to show only 3. Extend by the preceding interval,
+ * which for regularly-clocked stimulus is exactly one more step.
+ */
+export function displayEnd(vcd: Vcd): number {
+  const times = new Set<number>();
+  for (const s of vcd.signals) for (const c of s.changes) times.add(c[0]);
+  const sorted = [...times].sort((a, b) => a - b);
+  const last = sorted[sorted.length - 1] ?? 0;
+  const prev = sorted[sorted.length - 2] ?? 0;
+  if (last <= 0) return 1;
+  const tail = last > prev ? last - prev : last * 0.05;
+  return last + tail;
 }
