@@ -107,20 +107,41 @@ schema without handling it in `components/Blocks.tsx` is a compile error.
 
 ## 5. Verification status
 
-Verified here:
+Confirmed working on the real machine (Node 24.19, Vivado 2025.2, Windows 11):
 
-- `tools/test_model.ts` — 18 assertions on the completion logic, all pass
-  (`node --experimental-strip-types tools/test_model.ts`, no install needed).
-- Module 1's content: every referenced file, exercise key and visual resolves.
-- All `.ts` files parse.
-- The legacy app's suites still pass (`lint_content.js`, both visual suites,
-  `test_server.py`, `sync_exercises.py --check`).
+- Dev server serves the v2 app; both apps run side by side.
+- Code listings render from the on-disk `.vhd` files.
+- Helper detected through the Vite proxy — real RUN buttons appear.
+- **RUN SIMULATION** and **RUN + WAVEFORM** both work end to end, with the
+  Vivado wave window populated on the first run.
 
-**Not verified here** — the sandbox this was built in has no npm registry
-access, so `tsc` and `vite build` could not be run. The `.tsx` components were
-reviewed by hand rather than compiled. Expect `npm run check` to possibly
-surface a type error or two on first run; they should be small and local.
-Send me the output and I'll fix them.
+Automated suites, all green:
+
+- `tools/test_model.ts` — 18 assertions on the completion logic.
+- `tools/lint_content.js` — 7 checks, including two regression guards added
+  after real bugs (hardcoded checklist items; glob patterns in block comments).
+- `test_visuals_render.js` (27/27), `test_visuals_math.js`, `test_server.py`,
+  `sync_exercises.py --check`.
+
+### Bugs this shook out
+
+Three real ones, none of which the build sandbox could have caught — it had no
+npm registry access, so `vite` and `tsc` never ran there:
+
+1. **`src/lib/vhdl.ts` wouldn't parse.** A header comment described the glob
+   the file uses; the `*/` inside that pattern closed the block comment early
+   and turned prose into code. The dev server refused to start.
+   → Guarded by `lint_content.js` check 7.
+
+2. **`<=` rendered as `≤`.** JetBrains Mono ligatures were fusing it. In VHDL
+   `<=` is signal assignment, so this was teaching something false inside the
+   example code. **Pre-existing in v1 too** — not introduced by the migration.
+   Fixed in the shared `styles.css`, so both apps are corrected.
+
+3. **Windows path mangling in the xsim `-t` argument.** xsim interpolates the
+   path into a Tcl `source {...}`, and Tcl ate the backslashes as escapes:
+   `\t` became a tab, `\v` swallowed the "v" of `vhdl`. Fixed by passing
+   forward slashes.
 
 ---
 
