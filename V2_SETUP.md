@@ -157,11 +157,20 @@ The helper now supports two simulators and picks one automatically.
 GHDL exists so this is shareable. Requiring a 100 GB vendor install is fine
 for you and a hard stop for anyone you send it to.
 
+**Windows** — there is no winget package. Download the standalone **mcode**
+build from [github.com/ghdl/ghdl/releases](https://github.com/ghdl/ghdl/releases)
+(~25 MB, `ghdl-mcode-*-mingw64.zip` or `-ucrt64.zip`), unzip it somewhere like
+`C:\ghdl`, then either add `C:\ghdl\bin` to PATH or point the helper straight
+at it — no PATH editing needed:
+
+```json
+{
+  "vivado_settings": "C:\\AMDDesignTools\\2025.2\\Vivado\\settings64.bat",
+  "ghdl": "C:\\ghdl\\bin\\ghdl.exe"
+}
 ```
-winget install ghdl.ghdl     # Windows
-brew install ghdl            # macOS
-apt install ghdl             # Linux
-```
+
+**macOS / Linux** — `brew install ghdl` / `apt install ghdl`.
 
 Selection order: `--backend` flag → `"backend"` in `waveform_config.json` →
 Vivado if found → GHDL if found. The helper prints which it chose at startup,
