@@ -14,18 +14,18 @@ choose to move something to hardware).
 ## 1. Running the app
 
 **Recommended: double-click `start_waveform.bat`.** This starts a small local
-helper and opens the app in your browser.
-
-> **If it complains about Python / the Microsoft Store:** Windows ships a
-> placeholder `python.exe` that does nothing but advertise the Store, and it
-> sits on your PATH by default. `start_waveform.bat` detects and skips it, and
-> falls back to **the Python that Vivado already bundles** — so you usually
-> don't need to install anything. If it still can't find one, run
-> `check_python.bat` for a report on what's actually on your machine. With the helper running, every
+helper and opens the app in your browser. With the helper running, every
 exercise gets a real **▶ RUN SIMULATION** button — press it and the compile,
 elaborate and simulate steps happen for you, with the PASS/FAIL transcript
 appearing inline in the page. Leave the console window it opens alone while
 you work; closing it just turns the RUN buttons back into copy buttons.
+
+> **If it complains about Python or the Microsoft Store:** Windows ships a
+> placeholder `python.exe` that does nothing except advertise the Store, and it
+> sits on your PATH by default. `start_waveform.bat` detects and skips it, then
+> falls back to **the Python that Vivado already bundles** — so you usually
+> don't need to install anything at all. If it still can't find one, run
+> `check_python.bat` for a report of what's actually on your machine.
 
 **Or: double-click `index.html`.** The app works completely standalone this
 way too — theory, examples, quizzes, progress and all the interactive
