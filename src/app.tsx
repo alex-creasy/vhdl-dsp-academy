@@ -51,11 +51,40 @@ export default function App() {
     location.hash = `#/${id}/${tab}`;
   };
 
-  /* --- helper probe --- */
+  /* --- helper probe ---
+     Probed once on mount, then kept up to date. This matters because the
+     two processes start independently: if the dev server is launched
+     first, the page loads and probes before start_waveform.bat exists,
+     and a single probe would leave the app insisting the helper isn't
+     running until you happened to reload. Poll while it's absent, stop
+     once it answers, and re-check on focus so it also notices a helper
+     that has since been closed. */
   useEffect(() => {
     const ac = new AbortController();
-    probe(ac.signal).then(setHelper);
-    return () => ac.abort();
+    let timer: number | undefined;
+    let stopped = false;
+
+    const check = async () => {
+      if (stopped) return;
+      const s = await probe(ac.signal);
+      if (stopped) return;
+      setHelper(s);
+      if (!s.available) timer = setTimeout(check, 3000) as unknown as number;
+    };
+
+    const onFocus = () => {
+      clearTimeout(timer);
+      check();
+    };
+
+    check();
+    addEventListener("focus", onFocus);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      removeEventListener("focus", onFocus);
+      ac.abort();
+    };
   }, []);
 
   /* --- progress --- */

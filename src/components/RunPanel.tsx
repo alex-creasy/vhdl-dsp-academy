@@ -101,8 +101,9 @@ export default function RunPanel({ exercise, label, helper }: Props) {
       {!helper.available && (
         <div class="run-hint">
           The helper isn't running, so the buttons above copy the exact
-          xvhdl/xelab/xsim sequence instead. Start it with{" "}
-          <code>start_waveform.bat</code> to get real RUN buttons.
+          xvhdl/xelab/xsim sequence instead. Start{" "}
+          <code>start_waveform.bat</code> and these will turn into real RUN
+          buttons within a few seconds — no reload needed.
         </div>
       )}
       {helper.available && !canRun && (
