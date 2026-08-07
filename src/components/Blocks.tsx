@@ -1,0 +1,115 @@
+/* ============================================================
+   Blocks.tsx — renders a Block[] into a panel.
+
+   One switch, exhaustively checked. Adding a block kind to the schema
+   without handling it here is a compile error (see the `never` in the
+   default branch), which is the main practical benefit of having made
+   content typed in the first place.
+   ============================================================ */
+
+import type { Block } from "~/schema";
+import type { HelperStatus } from "~/lib/api";
+import CodeBlock from "./CodeBlock";
+import RunPanel from "./RunPanel";
+import Viz from "./Viz";
+import Checklist from "./Checklist";
+import Solution from "./Solution";
+
+interface Props {
+  blocks: Block[];
+  helper: HelperStatus;
+  checks: Record<string, boolean>;
+  onToggleCheck: (id: string) => void;
+}
+
+export default function Blocks({ blocks, helper, checks, onToggleCheck }: Props) {
+  return (
+    <>
+      {blocks.map((b, i) => (
+        <BlockView
+          key={i}
+          block={b}
+          helper={helper}
+          checks={checks}
+          onToggleCheck={onToggleCheck}
+        />
+      ))}
+    </>
+  );
+}
+
+function BlockView({
+  block: b,
+  helper,
+  checks,
+  onToggleCheck,
+}: { block: Block } & Omit<Props, "blocks">) {
+  switch (b.kind) {
+    case "prose":
+      return <div class="prose" dangerouslySetInnerHTML={{ __html: b.html }} />;
+
+    case "heading":
+      return b.level === 3 ? <h3>{b.text}</h3> : <h2>{b.text}</h2>;
+
+    case "callout":
+      return (
+        <div class={`callout callout-${b.tone}`}>
+          {b.label && <span class="callout-label">{b.label}</span>}
+          <div dangerouslySetInnerHTML={{ __html: b.html }} />
+        </div>
+      );
+
+    case "code":
+      return (
+        <CodeBlock
+          file={b.file}
+          name={b.name}
+          source={b.source}
+          lang={b.lang}
+          caption={b.caption}
+        />
+      );
+
+    case "viz":
+      return <Viz viz={b.viz} config={b.config} title={b.title} caption={b.caption} />;
+
+    case "figure":
+      return (
+        <figure class="figure-block">
+          <div class="figure-svg" dangerouslySetInnerHTML={{ __html: b.svg }} />
+          {b.caption && <figcaption class="figure-caption">{b.caption}</figcaption>}
+        </figure>
+      );
+
+    case "fileRef":
+      return (
+        <div class="file-ref">
+          {b.label && <div class="file-ref-label">{b.label}</div>}
+          <ul>
+            {b.files.map((f) => (
+              <li key={f.path}>
+                <code>{f.path}</code>
+                {f.note && <span class="file-ref-note"> — {f.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+
+    case "run":
+      return <RunPanel exercise={b.exercise} label={b.label} helper={helper} />;
+
+    case "checklist":
+      return <Checklist items={b.items} checks={checks} onToggle={onToggleCheck} />;
+
+    case "solution":
+      return <Solution html={b.html} files={b.files} />;
+
+    default: {
+      // Exhaustiveness guard: if a new block kind is added to the schema
+      // and not handled above, this line stops compiling.
+      const never: never = b;
+      return <div class="viz-error">Unhandled block: {JSON.stringify(never)}</div>;
+    }
+  }
+}

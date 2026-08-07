@@ -24,11 +24,15 @@
 // Exit code: 0 if everything passes, 1 if something looks wrong.
 // ============================================================
 
-const fs = require("fs");
-const path = require("path");
-const { execSync } = require("child_process");
+// ESM: package.json sets "type": "module" for the v2 Vite app, so this
+// script uses import syntax. __dirname doesn't exist here — derive it.
+import fs from "node:fs";
+import path from "node:path";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const target = process.argv[2] || path.join(__dirname, "..", "app.js");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const target = process.argv[2] || path.join(HERE, "..", "app.js");
 
 if (!fs.existsSync(target)) {
   console.error(`ERROR: could not find ${target}`);

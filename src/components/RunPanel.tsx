@@ -1,0 +1,140 @@
+/* ============================================================
+   RunPanel.tsx — the RUN SIMULATION / RUN + WAVEFORM controls.
+
+   Degrades in three steps, same as v1:
+     helper running + Vivado found  -> real run buttons
+     helper running, no Vivado      -> buttons disabled, reason shown
+     no helper (opened as a file)   -> copy-the-commands fallback
+   ============================================================ */
+
+import { useState } from "preact/hooks";
+import { getExercise } from "~/lib/exercises";
+import { run, commandsFor, type RunResult, type HelperStatus } from "~/lib/api";
+
+interface Props {
+  exercise: string;
+  label: string;
+  helper: HelperStatus;
+}
+
+export default function RunPanel({ exercise, label, helper }: Props) {
+  const [busy, setBusy] = useState<"" | "run" | "gui">("");
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [error, setError] = useState<string>("");
+  const [copied, setCopied] = useState("");
+
+  const ex = getExercise(exercise);
+  if (!ex) {
+    return (
+      <div class="run-panel run-panel-error">
+        Unknown exercise "{exercise}". It isn't in exercises.json — run{" "}
+        <code>python tools/sync_exercises.py</code>.
+      </div>
+    );
+  }
+
+  const doRun = async (gui: boolean) => {
+    setBusy(gui ? "gui" : "run");
+    setError("");
+    setResult(null);
+    try {
+      setResult(await run(exercise, gui));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const copy = (gui: boolean) => {
+    navigator.clipboard.writeText(commandsFor(ex.files, ex.top, ex.snapshot, gui)).then(() => {
+      setCopied(gui ? "gui" : "run");
+      setTimeout(() => setCopied(""), 1400);
+    });
+  };
+
+  const canRun = helper.available && helper.vivado;
+
+  return (
+    <div class="run-panel">
+      <div class="run-head">
+        <span class="run-label">{label}</span>
+        <span class="run-top">
+          top: <code>{ex.top}</code>
+        </span>
+      </div>
+
+      <div class="run-buttons">
+        {canRun ? (
+          <>
+            <button
+              class="btn-run"
+              type="button"
+              disabled={busy !== ""}
+              onClick={() => doRun(false)}
+            >
+              {busy === "run" ? "RUNNING…" : "▶ RUN SIMULATION"}
+            </button>
+            <button
+              class="btn-run secondary"
+              type="button"
+              disabled={busy !== ""}
+              onClick={() => doRun(true)}
+            >
+              {busy === "gui" ? "OPENING…" : "▶ RUN + WAVEFORM"}
+            </button>
+          </>
+        ) : (
+          <>
+            <button class="btn-run secondary" type="button" onClick={() => copy(false)}>
+              {copied === "run" ? "COPIED" : "COPY RUN COMMANDS"}
+            </button>
+            <button class="btn-run secondary" type="button" onClick={() => copy(true)}>
+              {copied === "gui" ? "COPIED" : "COPY + WAVEFORM"}
+            </button>
+          </>
+        )}
+      </div>
+
+      {!helper.available && (
+        <div class="run-hint">
+          The helper isn't running, so the buttons above copy the exact
+          xvhdl/xelab/xsim sequence instead. Start it with{" "}
+          <code>start_waveform.bat</code> to get real RUN buttons.
+        </div>
+      )}
+      {helper.available && !helper.vivado && (
+        <div class="run-hint">
+          Helper is running but couldn't find Vivado. Set its path in{" "}
+          <code>waveform_config.json</code>.
+        </div>
+      )}
+
+      {busy === "gui" && (
+        <div class="sim-out running">
+          <div class="sim-status">
+            Compiling, then opening Vivado's waveform viewer. It stays open until you
+            close it.
+          </div>
+        </div>
+      )}
+
+      {error && <div class="sim-out sim-error">{error}</div>}
+
+      {result && (
+        <div class={`sim-out sim-${result.verdict}`}>
+          <div class="sim-status">
+            {result.verdict === "pass"
+              ? `PASS — ${result.passes} check${result.passes === 1 ? "" : "s"} in ${result.seconds}s`
+              : result.verdict === "fail"
+                ? `FAIL — ${result.fails} failure${result.fails === 1 ? "" : "s"}, ${result.passes} passed`
+                : result.verdict === "error"
+                  ? `TOOLCHAIN ERROR (exit ${result.returncode})`
+                  : "Finished, but no PASS/FAIL markers found"}
+          </div>
+          <pre class="sim-transcript">{result.transcript}</pre>
+        </div>
+      )}
+    </div>
+  );
+}

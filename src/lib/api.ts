@@ -1,0 +1,85 @@
+/* ============================================================
+   api.ts — typed client for the local helper (tools/waveform_server.py).
+
+   The security model lives on the server and is deliberately narrow:
+   /api/run accepts an exercise KEY ONLY, checked against exercises.json.
+   It never accepts a command, a path, or a top-level entity name from
+   the page. Keep it that way — widening it turns the helper into a
+   remote-code-execution hole for any tab in the browser.
+   ============================================================ */
+
+export type Verdict = "pass" | "fail" | "error" | "unknown";
+
+export interface RunResult {
+  verdict: Verdict;
+  passes: number;
+  fails: number;
+  transcript: string;
+  returncode: number;
+  seconds: number;
+  top: string;
+  files: string[];
+}
+
+export interface HelperStatus {
+  available: boolean;
+  /** Whether the helper found a Vivado settings64 script. */
+  vivado: boolean;
+  exercises: number;
+}
+
+const OFFLINE: HelperStatus = { available: false, vivado: false, exercises: 0 };
+
+/** Is the helper running, and does it have a usable Vivado? */
+export async function probe(signal?: AbortSignal): Promise<HelperStatus> {
+  try {
+    const r = await fetch("/api/ping", { signal });
+    if (!r.ok) return OFFLINE;
+    const j = (await r.json()) as Partial<HelperStatus> & { vivado?: unknown };
+    return {
+      available: true,
+      vivado: Boolean(j.vivado),
+      exercises: typeof j.exercises === "number" ? j.exercises : 0,
+    };
+  } catch {
+    // Expected whenever the app is opened without the helper running.
+    return OFFLINE;
+  }
+}
+
+export class RunFailed extends Error {}
+
+/**
+ * Run one exercise. `gui: true` opens Vivado's waveform viewer, which
+ * stays open until the user closes it — so this call can take minutes
+ * and deliberately has no client-side timeout.
+ */
+export async function run(exercise: string, gui = false): Promise<RunResult> {
+  const r = await fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: exercise, gui }),
+  });
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    throw new RunFailed(
+      `Helper returned ${r.status}. ${body.slice(0, 400)}` ||
+        `Helper returned ${r.status}.`,
+    );
+  }
+  return (await r.json()) as RunResult;
+}
+
+/** The xvhdl/xelab/xsim sequence, for copying into a Vivado shell by hand. */
+export function commandsFor(
+  files: string[],
+  top: string,
+  snapshot: string,
+  gui = false,
+): string {
+  return [
+    ...files.map((f) => `xvhdl --2008 ${f}`),
+    `xelab --debug typical ${top} -s ${snapshot}`,
+    `xsim ${snapshot} ${gui ? "-gui" : "-runall"}`,
+  ].join("\r\n");
+}

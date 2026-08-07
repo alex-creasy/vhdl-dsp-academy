@@ -10,6 +10,10 @@
 // Usage:  node tools/test_visuals_render.js
 // ============================================================
 
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
 // Minimal DOM shim — enough to exercise every renderer's code path headlessly.
 class El {
   constructor(tag){ this.tagName=tag; this.children=[]; this._html=""; this.dataset={}; this.classList={
@@ -35,7 +39,8 @@ global.document = {
 global.requestAnimationFrame = () => 0;
 global.cancelAnimationFrame = () => {};
 
-const src = require('fs').readFileSync(require('path').join(__dirname,'..','visuals.js'),'utf8');
+// ESM (package.json has "type": "module") — no require, no __dirname.
+const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'visuals.js'), 'utf8');
 const VIZ_RENDERERS = eval(src + "; VIZ_RENDERERS");
 
 const kinds = Object.keys(VIZ_RENDERERS);

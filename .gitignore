@@ -17,3 +17,9 @@ waveform_config.json
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Node / Vite (v2 app)
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
