@@ -33,6 +33,7 @@ const B = 28;
 export default function SignalPlot({ sig, timescale, end }: Props) {
   const [fracBits, setFracBits] = useState(Math.max(0, sig.width - 1));
   const [signed, setSigned] = useState(true);
+  const [fullScale, setFullScale] = useState(false);
 
   const q: QFormat = Q(sig.width, fracBits, signed);
 
@@ -43,15 +44,26 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
   const known = pts.filter((p) => p.v !== null) as { t: number; v: number }[];
   const unknown = pts.length - known.length;
 
-  // Scale to the format's full range rather than the data's own range:
-  // seeing that a signal only uses a third of its word is information,
-  // and auto-scaling would hide it. Fall back to the data if the format
-  // range is degenerate.
+  // Scale to the DATA by default, not the format.
+  //
+  // Scaling to the format's full range was the first attempt, on the
+  // reasoning that seeing a signal use only part of its word is
+  // information. It is -- but Module 7's y_out spans 0..6 in a 14-bit
+  // word, so the "informative" version was a dead flat line. The
+  // headroom is reported in the readout instead, which gives both facts
+  // and a legible plot. FULL SCALE puts the format's range back when
+  // that's what you're actually looking for (checking for clipping, say).
   const hiFmt = maxValue(q);
   const loFmt = minValue(q);
-  const useFmt = hiFmt > loFmt;
-  const hi = useFmt ? hiFmt : Math.max(...known.map((p) => p.v), 1);
-  const lo = useFmt ? loFmt : Math.min(...known.map((p) => p.v), 0);
+  const dataHi = known.length ? Math.max(...known.map((p) => p.v)) : 1;
+  const dataLo = known.length ? Math.min(...known.map((p) => p.v)) : 0;
+  // Pad a flat trace so it doesn't sit exactly on the frame.
+  const span = dataHi - dataLo || Math.max(Math.abs(dataHi), 1);
+  const hi = fullScale ? hiFmt : dataHi + span * 0.1;
+  const lo = fullScale ? loFmt : Math.min(dataLo - span * 0.1, dataLo);
+
+  // What fraction of the representable range the signal actually used.
+  const usedPct = hiFmt > loFmt ? ((dataHi - dataLo) / (hiFmt - loFmt)) * 100 : 100;
 
   const x = (t: number) => L + (t / (end || 1)) * (W - L - R);
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
@@ -88,9 +100,19 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
           />
           signed
         </label>
+        <label class="sigplot-check">
+          <input
+            type="checkbox"
+            checked={fullScale}
+            onChange={() => setFullScale(!fullScale)}
+          />
+          full scale
+        </label>
         <span class="sigplot-meta">
-          range {lo.toFixed(3)} … {hi.toFixed(3)} · step {resolution(q).toExponential(2)}
-          {unknown > 0 && ` · ${unknown} unknown sample${unknown === 1 ? "" : "s"} skipped`}
+          data {dataLo.toFixed(3)} … {dataHi.toFixed(3)} · uses{" "}
+          {usedPct < 0.01 ? "<0.01" : usedPct.toFixed(usedPct < 1 ? 2 : 0)}% of the{" "}
+          {sig.width}-bit range · step {resolution(q).toExponential(2)}
+          {unknown > 0 && ` · ${unknown} unknown skipped`}
         </span>
       </div>
 
