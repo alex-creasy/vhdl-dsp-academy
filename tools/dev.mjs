@@ -47,7 +47,10 @@ function findPython() {
     : [["python3", []], ["python", []]];
 
   for (const [cmd, args] of candidates) {
-    const r = spawnSync(cmd, [...args, "--version"], { encoding: "utf8", shell: IS_WIN });
+    // No shell. py.exe / python.exe are real executables and libuv resolves
+    // them from PATH (including PATHEXT) on its own. Using a shell here
+    // would also trip Node's DEP0190 warning about unescaped arguments.
+    const r = spawnSync(cmd, [...args, "--version"], { encoding: "utf8" });
     if (r.status === 0) return { cmd, args };
   }
   return null;
@@ -59,10 +62,29 @@ const children = [];
 let shuttingDown = false;
 
 function start(name, cmd, args, colour) {
+  // Deliberately no `shell` option.
+  //
+  // With shell:true on Windows, Node concatenates the command and its
+  // arguments into one unescaped string for cmd.exe. process.execPath is
+  //     C:\Program Files\nodejs\node.exe
+  // so cmd.exe read that as the command "C:\Program" with "Files\..." as
+  // an argument, and the web half died instantly with
+  //     'C:\Program' is not recognized as an internal or external command
+  // (Node's DEP0190 deprecation warning is about exactly this hazard.)
+  //
+  // No shell is needed anyway: node.exe is an absolute path, and libuv
+  // resolves py/python from PATH itself. A shell would only be required
+  // for a .bat or .cmd target, which neither of these is.
   const child = spawn(cmd, args, {
     cwd: ROOT,
-    shell: IS_WIN && !cmd.endsWith(".js"),
     stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  child.on("error", (err) => {
+    process.stdout.write(
+      `\x1b[31m[${name}]\x1b[0m failed to start: ${err.message}\n`,
+    );
+    shutdown(1);
   });
   const tag = `\x1b[${colour}m[${name}]\x1b[0m `;
   const pipe = (stream, out) => {
