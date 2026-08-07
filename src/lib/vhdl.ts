@@ -10,8 +10,12 @@
    way, and "the listing on screen isn't what just compiled" is a
    correctness failure in a teaching tool.
 
-   Vite inlines every modules/**/*.vhd at build time, so there is exactly
-   one source of truth (the file) and no runtime fetch.
+   Vite inlines every .vhd file under modules/ at build time, so there is
+   exactly one source of truth (the file) and no runtime fetch.
+
+   (Note for future edits: don't write the glob pattern itself inside a
+   block comment. The "star star slash" sequence closes the comment early,
+   which is exactly how this file failed to parse the first time.)
    ============================================================ */
 
 const RAW = import.meta.glob("/modules/**/*.vhd", {

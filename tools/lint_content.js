@@ -191,6 +191,53 @@ console.log("\n[6] coursework completion derived from each module's own checklis
   }
 }
 
+// ---- 7. no glob pattern written inside a block comment ----
+// Regression guard for a genuinely stupid failure: src/lib/vhdl.ts had a
+// header comment describing the glob it uses. The "**/" in that pattern
+// contains "*/", which closed the /* */ block comment early and turned the
+// rest of the sentence into code. The whole dev server refused to start,
+// and the error pointed at the comment rather than anything real.
+//
+// Rule: a line containing "**/" outside of a string literal and outside a
+// // line comment is almost certainly a glob written into a block comment.
+console.log("\n[7] no glob patterns inside block comments (src/)");
+{
+  const srcDir = path.join(path.dirname(target), "src");
+  if (!fs.existsSync(srcDir)) {
+    console.log("  ok:   no src/ directory (v1 layout) — skipping");
+  } else {
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+        const full = path.join(dir, d.name);
+        if (d.isDirectory()) return walk(full);
+        return /\.(ts|tsx)$/.test(d.name) ? [full] : [];
+      });
+
+    const offenders = [];
+    for (const file of walk(srcDir)) {
+      fs.readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("//")) return;            // line comment: safe
+        const withoutStrings = line
+          .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+          .replace(/'(?:[^'\\]|\\.)*'/g, "''")
+          .replace(/`(?:[^`\\]|\\.)*`/g, "``");
+        if (withoutStrings.includes("**/")) {
+          offenders.push(`${path.relative(path.dirname(target), file)}:${i + 1}`);
+        }
+      });
+    }
+    if (offenders.length) {
+      fail(
+        `glob pattern inside a block comment (the "*/" in "**/" ends the comment early): ` +
+          offenders.join(", "),
+      );
+    } else {
+      pass("no glob patterns written into block comments");
+    }
+  }
+}
+
 console.log("\n" + (ok ? "PASS — no blocking issues found." : "FAIL — see above."));
 if (ok) {
   console.log("Also worth running:");
