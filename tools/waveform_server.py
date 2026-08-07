@@ -132,11 +132,16 @@ def build_sim_script(entry, settings, gui=False):
         if settings:
             lines.append('call "%s"' % settings)
         lines += [
-            'xvhdl --2008 %s' % files,
+            # xvhdl/xelab/xsim are themselves .bat wrappers on Windows.
+            # Without "call", invoking one from inside this script hands
+            # control to it permanently -- once it exits, this script just
+            # ends right there, never reaching the next line. "call" is
+            # what returns control so the following steps actually run.
+            'call xvhdl --2008 %s' % files,
             "if errorlevel 1 exit /b 1",
-            'xelab --debug typical %s -s %s' % (top, snap),
+            'call xelab --debug typical %s -s %s' % (top, snap),
             "if errorlevel 1 exit /b 1",
-            'xsim %s %s' % (snap, run_flag),
+            'call xsim %s %s' % (snap, run_flag),
         ]
         return "\r\n".join(lines) + "\r\n", ".bat"
 

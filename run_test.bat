@@ -149,381 +149,381 @@ echo   Running %KEY% ...
 echo   -----------------------------------------------------------
 
 if "%KEY%"=="ex2_mux4to1" (
-  xvhdl --2008 "..\modules\01-combinational-logic\examples\ex2_mux4to1.vhd"
+  call xvhdl --2008 "..\modules\01-combinational-logic\examples\ex2_mux4to1.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\01-combinational-logic\examples\ex2_mux4to1_tb.vhd"
+  call xvhdl --2008 "..\modules\01-combinational-logic\examples\ex2_mux4to1_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical mux4to1_tb -s mux4to1_sim
+  call xelab --debug typical mux4to1_tb -s mux4to1_sim
   if errorlevel 1 goto failed
-  xsim mux4to1_sim -runall
+  call xsim mux4to1_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m01" (
-  xvhdl --2008 "..\modules\01-combinational-logic\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\01-combinational-logic\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\01-combinational-logic\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\01-combinational-logic\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical ripple_adder4_tb -s ripple_sim
+  call xelab --debug typical ripple_adder4_tb -s ripple_sim
   if errorlevel 1 goto failed
-  xsim ripple_sim -runall
+  call xsim ripple_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_counter4bit" (
-  xvhdl --2008 "..\modules\02-sequential-logic\examples\ex2_counter4bit.vhd"
+  call xvhdl --2008 "..\modules\02-sequential-logic\examples\ex2_counter4bit.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\02-sequential-logic\examples\ex2_counter4bit_tb.vhd"
+  call xvhdl --2008 "..\modules\02-sequential-logic\examples\ex2_counter4bit_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical counter4bit_tb -s counter4bit_sim
+  call xelab --debug typical counter4bit_tb -s counter4bit_sim
   if errorlevel 1 goto failed
-  xsim counter4bit_sim -runall
+  call xsim counter4bit_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m02" (
-  xvhdl --2008 "..\modules\02-sequential-logic\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\02-sequential-logic\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\02-sequential-logic\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\02-sequential-logic\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical universal_shift_reg4_tb -s shiftreg_sim
+  call xelab --debug typical universal_shift_reg4_tb -s shiftreg_sim
   if errorlevel 1 goto failed
-  xsim shiftreg_sim -runall
+  call xsim shiftreg_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_mealy_101" (
-  xvhdl --2008 "..\modules\03-finite-state-machines\examples\ex2_mealy_101_detector.vhd"
+  call xvhdl --2008 "..\modules\03-finite-state-machines\examples\ex2_mealy_101_detector.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\03-finite-state-machines\examples\ex2_mealy_101_detector_tb.vhd"
+  call xvhdl --2008 "..\modules\03-finite-state-machines\examples\ex2_mealy_101_detector_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical mealy_101_detector_tb -s mealy_sim
+  call xelab --debug typical mealy_101_detector_tb -s mealy_sim
   if errorlevel 1 goto failed
-  xsim mealy_sim -runall
+  call xsim mealy_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m03" (
-  xvhdl --2008 "..\modules\03-finite-state-machines\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\03-finite-state-machines\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\03-finite-state-machines\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\03-finite-state-machines\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical moore_101_detector_tb -s moore_sim
+  call xelab --debug typical moore_101_detector_tb -s moore_sim
   if errorlevel 1 goto failed
-  xsim moore_sim -runall
+  call xsim moore_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_comparator_exhaustive" (
-  xvhdl --2008 "..\modules\04-testbenches-verification\examples\comparator2.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\examples\comparator2.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\04-testbenches-verification\examples\ex1_comparator2_exhaustive_tb.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\examples\ex1_comparator2_exhaustive_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical comparator2_exhaustive_tb -s comp_exhaustive_sim
+  call xelab --debug typical comparator2_exhaustive_tb -s comp_exhaustive_sim
   if errorlevel 1 goto failed
-  xsim comp_exhaustive_sim -runall
+  call xsim comp_exhaustive_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_comparator_function" (
-  xvhdl --2008 "..\modules\04-testbenches-verification\examples\comparator2.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\examples\comparator2.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\04-testbenches-verification\examples\ex2_comparator2_function_tb.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\examples\ex2_comparator2_function_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical comparator2_function_tb -s comp_function_sim
+  call xelab --debug typical comparator2_function_tb -s comp_function_sim
   if errorlevel 1 goto failed
-  xsim comp_function_sim -runall
+  call xsim comp_function_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m04" (
-  xvhdl --2008 "..\modules\04-testbenches-verification\coursework\priority_encoder4.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\coursework\priority_encoder4.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\04-testbenches-verification\coursework\coursework_tb_skeleton.vhd"
+  call xvhdl --2008 "..\modules\04-testbenches-verification\coursework\coursework_tb_skeleton.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical priority_encoder4_tb -s priority_enc_sim
+  call xelab --debug typical priority_encoder4_tb -s priority_enc_sim
   if errorlevel 1 goto failed
-  xsim priority_enc_sim -runall
+  call xsim priority_enc_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_fixed_mult_round" (
-  xvhdl --2008 "..\modules\05-fixed-point\examples\ex2_fixed_mult_round.vhd"
+  call xvhdl --2008 "..\modules\05-fixed-point\examples\ex2_fixed_mult_round.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\05-fixed-point\examples\ex2_fixed_mult_round_tb.vhd"
+  call xvhdl --2008 "..\modules\05-fixed-point\examples\ex2_fixed_mult_round_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical fixed_mult_round_tb -s mult_round_sim
+  call xelab --debug typical fixed_mult_round_tb -s mult_round_sim
   if errorlevel 1 goto failed
-  xsim mult_round_sim -runall
+  call xsim mult_round_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m05" (
-  xvhdl --2008 "..\modules\05-fixed-point\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\05-fixed-point\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\05-fixed-point\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\05-fixed-point\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical fixed_add_saturate_tb -s sat_add_sim
+  call xelab --debug typical fixed_add_saturate_tb -s sat_add_sim
   if errorlevel 1 goto failed
-  xsim sat_add_sim -runall
+  call xsim sat_add_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_mac_pipelined" (
-  xvhdl --2008 "..\modules\06-mac-pipelining\examples\ex2_mac_unit_pipelined.vhd"
+  call xvhdl --2008 "..\modules\06-mac-pipelining\examples\ex2_mac_unit_pipelined.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\06-mac-pipelining\examples\ex2_mac_unit_pipelined_tb.vhd"
+  call xvhdl --2008 "..\modules\06-mac-pipelining\examples\ex2_mac_unit_pipelined_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical mac_unit_pipelined_tb -s mac_pipe_sim
+  call xelab --debug typical mac_unit_pipelined_tb -s mac_pipe_sim
   if errorlevel 1 goto failed
-  xsim mac_pipe_sim -runall
+  call xsim mac_pipe_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m06" (
-  xvhdl --2008 "..\modules\06-mac-pipelining\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\06-mac-pipelining\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\06-mac-pipelining\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\06-mac-pipelining\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical mac_pipelined_valid_tb -s mac_valid_sim
+  call xelab --debug typical mac_pipelined_valid_tb -s mac_valid_sim
   if errorlevel 1 goto failed
-  xsim mac_valid_sim -runall
+  call xsim mac_valid_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_fir_generic" (
-  xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic_tb.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical fir_generic_tb -s fir_generic_sim
+  call xelab --debug typical fir_generic_tb -s fir_generic_sim
   if errorlevel 1 goto failed
-  xsim fir_generic_sim -runall
+  call xsim fir_generic_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_iq_pulse_shape" (
-  xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex2_iq_pulse_shape_tb.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex2_iq_pulse_shape_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical iq_pulse_shape_tb -s iq_shape_sim
+  call xelab --debug typical iq_pulse_shape_tb -s iq_shape_sim
   if errorlevel 1 goto failed
-  xsim iq_shape_sim -runall
+  call xsim iq_shape_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m07" (
-  xvhdl --2008 "..\modules\07-fir-filters\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\07-fir-filters\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical fir5_triangular_tb -s fir5_sim
+  call xelab --debug typical fir5_triangular_tb -s fir5_sim
   if errorlevel 1 goto failed
-  xsim fir5_sim -runall
+  call xsim fir5_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_iir_leaky" (
-  xvhdl --2008 "..\modules\08-iir-filters\examples\ex1_iir_leaky_integrator.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\examples\ex1_iir_leaky_integrator.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\08-iir-filters\examples\ex1_iir_leaky_integrator_tb.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\examples\ex1_iir_leaky_integrator_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical iir_leaky_integrator_tb -s leaky_sim
+  call xelab --debug typical iir_leaky_integrator_tb -s leaky_sim
   if errorlevel 1 goto failed
-  xsim leaky_sim -runall
+  call xsim leaky_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_iir_unstable" (
-  xvhdl --2008 "..\modules\08-iir-filters\examples\ex2_iir_unstable_accumulator.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\examples\ex2_iir_unstable_accumulator.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\08-iir-filters\examples\ex2_iir_unstable_accumulator_tb.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\examples\ex2_iir_unstable_accumulator_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical iir_unstable_accumulator_tb -s unstable_sim
+  call xelab --debug typical iir_unstable_accumulator_tb -s unstable_sim
   if errorlevel 1 goto failed
-  xsim unstable_sim -runall
+  call xsim unstable_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m08" (
-  xvhdl --2008 "..\modules\08-iir-filters\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\08-iir-filters\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\08-iir-filters\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical iir_accum_saturate_tb -s iir_sat_sim
+  call xelab --debug typical iir_accum_saturate_tb -s iir_sat_sim
   if errorlevel 1 goto failed
-  xsim iir_sat_sim -runall
+  call xsim iir_sat_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m09" (
-  xvhdl --2008 "..\modules\09-cic-filters\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\09-cic-filters\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\09-cic-filters\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\09-cic-filters\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical cic_decimator_tb -s cic_sim
+  call xelab --debug typical cic_decimator_tb -s cic_sim
   if errorlevel 1 goto failed
-  xsim cic_sim -runall
+  call xsim cic_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_cordic_stage" (
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage_tb.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical cordic_stage_tb -s cordic1_sim
+  call xelab --debug typical cordic_stage_tb -s cordic1_sim
   if errorlevel 1 goto failed
-  xsim cordic1_sim -runall
+  call xsim cordic1_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_cordic_2stage" (
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex2_cordic_2stage.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex2_cordic_2stage.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex2_cordic_2stage_tb.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex2_cordic_2stage_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical cordic_2stage_tb -s cordic2_sim
+  call xelab --debug typical cordic_2stage_tb -s cordic2_sim
   if errorlevel 1 goto failed
-  xsim cordic2_sim -runall
+  call xsim cordic2_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m10" (
-  xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\examples\ex1_cordic_stage.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\10-cordic-fft\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\10-cordic-fft\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\10-cordic-fft\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical cordic_3stage_tb -s cordic3_sim
+  call xelab --debug typical cordic_3stage_tb -s cordic3_sim
   if errorlevel 1 goto failed
-  xsim cordic3_sim -runall
+  call xsim cordic3_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_sync_2ff" (
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff_tb.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical sync_2ff_tb -s sync2ff_sim
+  call xelab --debug typical sync_2ff_tb -s sync2ff_sim
   if errorlevel 1 goto failed
-  xsim sync2ff_sim -runall
+  call xsim sync2ff_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_pulse_sync" (
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex2_pulse_sync.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex2_pulse_sync.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex2_pulse_sync_tb.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex2_pulse_sync_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical pulse_sync_tb -s pulsesync_sim
+  call xelab --debug typical pulse_sync_tb -s pulsesync_sim
   if errorlevel 1 goto failed
-  xsim pulsesync_sim -runall
+  call xsim pulsesync_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m11" (
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\examples\ex1_sync_2ff.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\11-clock-domain-crossing\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\11-clock-domain-crossing\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical req_ack_handshake_tb -s reqack_sim
+  call xelab --debug typical req_ack_handshake_tb -s reqack_sim
   if errorlevel 1 goto failed
-  xsim reqack_sim -runall
+  call xsim reqack_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_axis_source" (
-  xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source_tb.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical axis_counter_source_tb -s axis_source_sim
+  call xelab --debug typical axis_counter_source_tb -s axis_source_sim
   if errorlevel 1 goto failed
-  xsim axis_source_sim -runall
+  call xsim axis_source_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m12" (
-  xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\examples\ex1_axis_counter_source.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\12-axi4-stream\examples\ex2_axis_sink_accumulate.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\examples\ex2_axis_sink_accumulate.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\12-axi4-stream\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\12-axi4-stream\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\12-axi4-stream\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical axis_pipeline_coursework_tb -s axis_pipeline_sim
+  call xelab --debug typical axis_pipeline_coursework_tb -s axis_pipeline_sim
   if errorlevel 1 goto failed
-  xsim axis_pipeline_sim -runall
+  call xsim axis_pipeline_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_dds_sine" (
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen_tb.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical dds_sine_gen_tb -s dds_sim
+  call xelab --debug typical dds_sine_gen_tb -s dds_sim
   if errorlevel 1 goto failed
-  xsim dds_sim -runall
+  call xsim dds_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_lfsr4" (
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4_tb.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical lfsr4_tb -s lfsr_sim
+  call xelab --debug typical lfsr4_tb -s lfsr_sim
   if errorlevel 1 goto failed
-  xsim lfsr_sim -runall
+  call xsim lfsr_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m13" (
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex1_dds_sine_gen.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\examples\ex2_lfsr4.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\13-stimulus-generation\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\13-stimulus-generation\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\13-stimulus-generation\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical noisy_sine_gen_tb -s noisy_sine_sim
+  call xelab --debug typical noisy_sine_gen_tb -s noisy_sine_sim
   if errorlevel 1 goto failed
-  xsim noisy_sine_sim -runall
+  call xsim noisy_sine_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_qpsk_mapper" (
-  xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper_tb.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical qpsk_symbol_mapper_tb -s qpsk_mapper_sim
+  call xelab --debug typical qpsk_symbol_mapper_tb -s qpsk_mapper_sim
   if errorlevel 1 goto failed
-  xsim qpsk_mapper_sim -runall
+  call xsim qpsk_mapper_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m14" (
-  xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\examples\ex1_qpsk_symbol_mapper.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
+  call xvhdl --2008 "..\modules\07-fir-filters\examples\ex2_fir_generic.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\14-qpsk-modulation\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\14-qpsk-modulation\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\14-qpsk-modulation\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical qpsk_baseband_tb -s qpsk_baseband_sim
+  call xelab --debug typical qpsk_baseband_tb -s qpsk_baseband_sim
   if errorlevel 1 goto failed
-  xsim qpsk_baseband_sim -runall
+  call xsim qpsk_baseband_sim -runall
   goto done
 )
 if "%KEY%"=="ex1_shared_mult" (
-  xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex1_shared_multiplier.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex1_shared_multiplier.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex1_shared_multiplier_tb.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex1_shared_multiplier_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical shared_multiplier_tb -s shared_mult_sim
+  call xelab --debug typical shared_multiplier_tb -s shared_mult_sim
   if errorlevel 1 goto failed
-  xsim shared_mult_sim -runall
+  call xsim shared_mult_sim -runall
   goto done
 )
 if "%KEY%"=="ex2_step_sequencer" (
-  xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex2_step_sequencer.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex2_step_sequencer.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex2_step_sequencer_tb.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\examples\ex2_step_sequencer_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical step_sequencer_tb -s sequencer_sim
+  call xelab --debug typical step_sequencer_tb -s sequencer_sim
   if errorlevel 1 goto failed
-  xsim sequencer_sim -runall
+  call xsim sequencer_sim -runall
   goto done
 )
 if "%KEY%"=="coursework_m15" (
-  xvhdl --2008 "..\modules\15-resource-shared-filter\coursework\coursework_skeleton.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\coursework\coursework_skeleton.vhd"
   if errorlevel 1 goto failed
-  xvhdl --2008 "..\modules\15-resource-shared-filter\coursework\coursework_tb.vhd"
+  call xvhdl --2008 "..\modules\15-resource-shared-filter\coursework\coursework_tb.vhd"
   if errorlevel 1 goto failed
-  xelab --debug typical fsm_shared_mac_filter_tb -s shared_filter_sim
+  call xelab --debug typical fsm_shared_mac_filter_tb -s shared_filter_sim
   if errorlevel 1 goto failed
-  xsim shared_filter_sim -runall
+  call xsim shared_filter_sim -runall
   goto done
 )
 
