@@ -1,0 +1,318 @@
+/* ============================================================
+   Module 08 — IIR Filters & Stability
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M08: Module = {
+  id: "m08",
+  index: 8,
+  group: "DSP CORE",
+  title: "IIR Filters & Stability",
+  tagline: "The first filter with real feedback — and the first module where getting the math wrong doesn't just give a bad answer, it can genuinely blow up.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "8.1 — What makes a filter \"IIR\"" },
+    { kind: "prose", html: `<p>An Infinite Impulse Response filter's output depends on past <em>outputs</em> as well as past inputs:</p>` },
+    {
+      kind: "code",
+      name: "iir_equation.txt",
+      lang: "vhdl",
+      source: `y[n] = b0*x[n] + b1*x[n-1] + ... - a1*y[n-1] - a2*y[n-2] - ...`,
+    },
+    { kind: "prose", html: `<p>That <code>y[n-1]</code> term — feedback — is the entire difference from Module 7's FIR filters, and it
+    changes everything. A single impulse into an IIR filter can, in principle, ring on forever (hence "infinite"),
+    because each output partly depends on the previous one, which depended on the one before that, indefinitely.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: READING x[n] / y[n-1] NOTATION",
+      html: `If the bracket notation feels unfamiliar after a while away from it: <code>x[n]</code> just means "the input
+      sample at the current clock cycle," and <code>x[n-1]</code> means "the input sample from one clock cycle ago"
+      — <code>n</code> is simply a sample counter, not a physical time value. This is exactly the same idea as
+      Module 2's shift register (each stage holds an progressively older sample) and Module 7's tapped delay line —
+      the only new piece here is that the equation now also reaches backward into its own <em>output</em> history
+      (<code>y[n-1]</code>, <code>y[n-2]</code>, ...), which requires a register on the output path feeding back
+      into the same computation that produced it, rather than a separate delay line for inputs only.`,
+    },
+    { kind: "heading", level: 2, text: "8.2 — Why bother with IIR at all" },
+    { kind: "prose", html: `<p>The payoff: IIR filters can achieve a given frequency response using dramatically fewer coefficients (and
+    therefore fewer multipliers) than an equivalent FIR filter would need. The cost: stability is no longer
+    automatic. Module 7 never had to think about this — FIR filters are unconditionally stable by construction, no
+    feedback path to go wrong. IIR filters can genuinely diverge if you're not careful, which is exactly this
+    module's central concern.</p>` },
+    { kind: "heading", level: 2, text: "8.3 — A multiplier-free stable IIR: the leaky integrator" },
+    { kind: "prose", html: `<p>This module's Example 1 uses a genuinely common, hardware-cheap structure — no multiplier needed at all:</p>` },
+    {
+      kind: "code",
+      name: "leaky_integrator_eq.txt",
+      lang: "vhdl",
+      source: `y[n] = y[n-1] + (x[n] - y[n-1]) >> SHIFT`,
+    },
+    { kind: "prose", html: `<p>Each cycle, <code>y</code> moves a <code>SHIFT</code>-determined fraction of the remaining distance toward
+    <code>x</code> — classic exponential smoothing. Because the feedback "gain" here is strictly less than 1 (a
+    right-shift by any positive amount always shrinks the difference), this filter is guaranteed to converge,
+    never diverge, for any input.</p>` },
+    {
+      kind: "viz",
+      viz: "iirStability",
+      config: {},
+      title: "INTERACTIVE — THE POLE, AND WHAT IT DOES TO THE RESPONSE",
+      caption: "Move SHIFT and watch both plots at once: the step response settles at a different speed, and the pole slides along the real axis. Larger SHIFT pushes the pole toward z=1 — smoother and slower. Reach z=1 exactly and you have Example 2's unstable accumulator, which never settles at all.",
+    },
+    { kind: "heading", level: 2, text: "8.4 — What instability actually looks like" },
+    { kind: "prose", html: `<p>Example 2 shows the other side, deliberately: <code>y[n] = y[n-1] + x[n]</code>, with an implicit feedback
+    gain of exactly 1 — nothing pulling it back toward a stable value. For any nonzero constant input, this grows
+    without bound. In a fixed-width register, "without bound" doesn't mean an error or a warning — it means the
+    exact same silent wraparound danger from Module 2's counter, now happening because of a poorly-designed filter
+    rather than an intentionally free-running count.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "A REAL, PRACTICAL DANGER",
+      html: `This isn't just a toy concern. Quantizing an IIR filter's coefficients for fixed-point hardware can push a
+      filter that was comfortably stable in ideal (infinite-precision) math into instability, or introduce small
+      persistent oscillations called <strong>limit cycles</strong> even with zero input — a genuine, well-documented
+      fixed-point IIR gotcha, in the same family as this course's earlier flagged corner cases (Module 5's -1x-1
+      multiply, Module 2's counter wraparound).`,
+    },
+    { kind: "heading", level: 2, text: "8.5 — Direct Form I vs Direct Form II" },
+    { kind: "prose", html: `<p>Two standard ways to structure a general IIR filter. <strong>Direct Form I</strong> keeps entirely separate
+    delay lines for the feedforward (x) and feedback (y) paths:</p>` },
+    {
+      kind: "code",
+      name: "direct_form_1_concept.vhd",
+      lang: "vhdl",
+      source: `-- Direct Form I (conceptual) — separate delay lines for x and y
+-- feedforward: x[n], x[n-1], x[n-2], ... each needs its own register
+-- feedback:    y[n-1], y[n-2], ...      each ALSO needs its own register`,
+    },
+    { kind: "prose", html: `<p><strong>Direct Form II</strong> observes that, mathematically, you can rearrange the computation so both
+    paths share a <em>single</em> delay line — for a 2nd-order filter, that's the difference between needing 4
+    delay registers (DF-I) and needing just 2 (DF-II). This is a genuine resource-saving restructuring, not just an
+    academic alternative — worth knowing the name and the idea exists, even though this module's worked examples
+    stick to simpler 1st-order structures where the distinction doesn't yet bite.</p>` },
+    { kind: "heading", level: 2, text: "8.6 — Rounding inside the feedback loop" },
+    { kind: "prose", html: `<p>Recall Module 7's FIR filters only ever needed to round <em>once</em>, at the very final output. IIR is
+    different: <code>y[n-1]</code> is a genuinely <strong>stored</strong> register value that feeds back into the
+    next calculation — it must already be at its final, fixed width before that happens. You can't defer rounding
+    to "the end" the way FIR could, because for IIR, there effectively isn't a single end; every cycle's output
+    becomes part of the next cycle's input.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — STABILITY IN TERMS OF POLES",
+      html: `<p style="margin-bottom:10px;">The rigorous version of "is this filter stable" comes from the z-transform:
+      write the filter's transfer function <code>H(z)</code> as a ratio of polynomials in <code>z</code>, and its
+      <strong>poles</strong> (the roots of the denominator) determine stability. A causal IIR filter is stable if
+      and only if every pole lies strictly <strong>inside the unit circle</strong> in the complex z-plane (magnitude
+      &lt; 1). This module's leaky integrator has exactly one pole, at <code>z = 1 - 2^(-SHIFT)</code> — always
+      inside the unit circle for any positive SHIFT, which is the formal reason Example 1 is guaranteed stable.</p>
+      <p style="margin-bottom:0;">Example 2's unstable accumulator, by contrast, has its pole sitting exactly
+      <em>on</em> the unit circle (<code>z = 1</code>) — the marginal, "any nonzero constant input grows forever"
+      case this module demonstrates directly. Fixed-point coefficient quantization (8.4's warning callout) is
+      dangerous precisely because rounding a coefficient can nudge a pole from just inside the unit circle to just
+      outside it, without the design ever "looking" unstable in the original, infinite-precision math.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Stable: the leaky integrator" },
+    { kind: "prose", html: `<p>A genuinely common, multiplier-free 1st-order IIR lowpass filter. The first entity in this course with real
+    feedback — <code>y[n-1]</code> directly used to compute <code>y[n]</code>.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_iir_leaky_integrator.vhd (core)",
+      lang: "vhdl",
+      source: `diff    <= resize(x_s, DATA_WIDTH+1) - y_reg;
+shifted <= shift_right(diff, SHIFT);
+
+process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            y_reg <= (others => '0');
+        else
+            y_reg <= y_reg + shifted;
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "run", exercise: "ex1_iir_leaky", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Unstable: the pure accumulator" },
+    { kind: "prose", html: `<p>The deliberate cautionary counterpart: feedback gain of exactly 1, nothing pulling it back. Deliberately
+    small (5-bit) width so you can watch it wrap around within a handful of cycles.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_iir_unstable_accumulator.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            y_reg <= (others => '0');
+        else
+            y_reg <= y_reg + x_s;  -- no resize, no headroom — WILL wrap
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "run", exercise: "ex2_iir_unstable", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "RUN BOTH, BACK TO BACK",
+      html: `Worth doing deliberately: run Example 1 and Example 2 one after another and watch how differently they behave
+      for a similar constant input — one settles, one grows until it wraps. That contrast is section 8.2's whole
+      point, made visible rather than just asserted.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Try several different values of <code>SHIFT</code> on Example 1 (say 2, 4, and 8) against the same step input,
+      and compare how quickly <code>y</code> approaches the input value in each case. A larger SHIFT means a smaller
+      feedback fraction each cycle — a pole closer to <code>z = 1</code> (see the theory tab) — which should settle
+      noticeably slower. This is the leaky integrator's version of a "time constant," directly tunable by a single
+      generic.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Saturating Accumulator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Takes Example 2's unstable accumulator and adds saturation,
+    reusing Module 5's saturating-adder technique — now applied inside a feedback loop rather than to two
+    independent inputs.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "IMPORTANT NUANCE — READ BEFORE STARTING",
+      html: `Saturating this accumulator does <strong>not</strong> make it stable in the true DSP sense. It only prevents
+      the dangerous silent-wraparound glitch from Example 2 — the value gets safely stuck at the rail instead of
+      flipping to a huge value of the opposite sign. A filter that needs genuine stability should still be designed
+      with feedback gain below 1 (like Example 1). Saturation is a safety net, not a design strategy — this
+      exercise is about the technique, not a recommendation to build unstable filters on purpose.`,
+    },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Same saturation logic as Module 5's coursework — max/min clamping around a wide sum used only to detect
+    overflow — but now writing back into the feedback register <code>y_reg</code> instead of a plain combinational
+    output. The wide sum (<code>sum_wide</code>, combining the current <code>y_reg</code> and <code>x_in</code>) is
+    given; implement the clamping.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/08-iir-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/08-iir-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m08", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "normal", label: "in-range accumulation passes through correctly" },
+        { id: "possat", label: "positive overflow correctly saturates to the max value" },
+        { id: "staysat", label: "stays saturated on repeated overflowing input" },
+        { id: "recover", label: "correctly leaves saturation once back in range, and negative saturation also works" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/08-iir-filters/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Combine this coursework with Example 1: add a genuine feedback-gain-below-1 term (a right-shifted difference,
+      exactly like the leaky integrator) alongside your saturation logic, so the design is BOTH genuinely stable
+      (by construction, per the theory tab's pole discussion) AND protected against any transient fixed-point
+      overflow on the way there. Confirm both properties hold — settles to a steady value for a constant input, and
+      never wraps even with an aggressively large input step.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What is the defining structural difference between an IIR filter and a FIR filter?",
+      options: [
+        "IIR filters use multipliers; FIR filters never do",
+        "An IIR filter's output depends on past OUTPUTS (feedback), not just past inputs — a FIR filter only ever looks at past inputs",
+        "IIR filters can only be 1st-order; FIR filters can be any order",
+        "There's no real structural difference, just different names for the same thing",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
+      options: [
+        "Because it uses a multiplier instead of a shift",
+        "Because its feedback 'gain' (the effect of y[n-1] on y[n]) is strictly less than 1 — a right-shift always shrinks the difference between x and y",
+        "Because DATA_WIDTH is set to 8 bits specifically",
+        "Convergence isn't actually guaranteed — it depends on the specific input values",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
+      options: [
+        "They compute genuinely different mathematical results",
+        "DF-II restructures the computation so the feedforward and feedback paths can share a single delay line, needing fewer registers than DF-I's separate delay lines for the same filter order",
+        "DF-I is only for FIR filters; DF-II is only for IIR filters",
+        "There's no difference — the names are interchangeable",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 7's FIR filters could?",
+      options: [
+        "IIR filters don't actually need any rounding at all",
+        "y[n-1] is a genuinely stored register value that feeds back into the NEXT calculation, so it must already be at its final width before that happens — there isn't a single 'end' the way there is for a one-shot FIR sum",
+        "Rounding is illegal inside any process with feedback, as a VHDL language rule",
+        "This only matters for Direct Form II, never Direct Form I",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
+      options: [
+        "It does make it fully stable — saturation and stability are the same thing",
+        "Saturation only prevents the dangerous wraparound glitch by clamping at the rails; it doesn't address the underlying issue that feedback gain of 1 has nothing pulling the value back toward a settled value",
+        "Saturating logic is not synthesizable, so it wouldn't work on real hardware anyway",
+        "Saturation actually makes instability worse, not better",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
+      options: [
+        "Every pole of its transfer function lies strictly inside the unit circle (magnitude < 1)",
+        "It has no zeros at all",
+        "All its coefficients are positive",
+        "It uses Direct Form II rather than Direct Form I",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M08;

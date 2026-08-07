@@ -1,0 +1,299 @@
+/* ============================================================
+   Module 09 — CIC Filters (Decimation/Interpolation)
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M09: Module = {
+  id: "m09",
+  index: 9,
+  group: "DSP CORE",
+  title: "CIC Filters (Decimation/Interpolation)",
+  tagline: "Rate-change filtering with zero multipliers — and a direct callback to Module 8's 'unstable' accumulator, now used deliberately.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "9.1 — What CIC filters are for" },
+    { kind: "prose", html: `<p><strong>Cascaded Integrator-Comb</strong> filters exist for one specific, very common job: changing a
+    signal's sample rate by a large factor — decimation (reducing the rate, e.g. after an oversampling ADC) or
+    interpolation (increasing it, e.g. before a DAC) — as cheaply as possible in hardware. The defining feature:
+    <strong>no multipliers at all</strong>. Just adders, subtractors, and delay registers. For large rate changes
+    (64x, 256x, or more), an equivalent multiplier-based FIR would need an impractically large number of taps — CIC
+    achieves the same job with dramatically less hardware.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: DECIMATION AND INTERPOLATION, PLAINLY",
+      html: `<strong>Decimation</strong> just means throwing away samples to lower the sample rate — e.g. keeping only
+      every 4th sample turns a 400kHz stream into 100kHz. <strong>Interpolation</strong> is the reverse: manufacturing
+      extra samples in between existing ones to raise the sample rate. Both show up constantly in real systems: an
+      ADC is often deliberately run much faster than needed (oversampling) because it's easier to filter well at a
+      high rate and then decimate down, and a DAC often needs samples supplied faster than your processing rate, so
+      you interpolate up to it first. This module focuses on decimation; interpolation uses the same
+      integrator/comb building blocks, just in the opposite order around the rate change.`,
+    },
+    { kind: "heading", level: 2, text: "9.2 — The structure: integrators, a rate change, then combs" },
+    { kind: "prose", html: `<p>A CIC filter is <code>N</code> <strong>integrator</strong> stages (running at the high/input rate), followed
+    by the rate change itself, followed by <code>N</code> matching <strong>comb</strong> (differentiator) stages
+    (running at the low/output rate, for decimation). Each integrator is exactly
+    <code>y[n] = y[n-1] + x[n]</code> — literally Module 8's "unstable" accumulator, reused deliberately here. Each
+    comb stage is <code>y[n] = x[n] - x[n-M]</code>, a simple subtraction against a delayed copy.</p>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "THE MODULE 8 CALLBACK, MADE PRECISE",
+      html: `An individual integrator stage genuinely is unbounded on its own, exactly like Module 8's cautionary example —
+      but a CIC filter always pairs every integrator with a matching comb stage after the rate change, which brings
+      the growth back down. The overall cascade is a proper, bounded, stable filter, even though its individual
+      pieces look exactly like the "don't do this alone" example from last module. Context matters: the same
+      building block is dangerous in isolation and perfectly fine as part of a complete, balanced structure.`,
+    },
+    { kind: "heading", level: 2, text: "9.3 — Decimation: keeping only every R'th sample" },
+    { kind: "prose", html: `<p>Decimating by a factor <code>R</code> means discarding all but every <code>R</code>'th sample — in hardware,
+    a simple counter (Module 2's familiar pattern) that produces a single-cycle pulse every <code>R</code> cycles,
+    used to gate whether the comb stage actually updates this cycle. This is also where this module reuses Module
+    6's <code>valid</code> convention again: the comb stage's output is only meaningful on the cycles that pulse
+    fires, so a <code>valid_out</code> signal — high exactly on those cycles — tells downstream logic when to
+    actually pay attention.</p>` },
+    {
+      kind: "viz",
+      viz: "cicDecimate",
+      config: {},
+      title: "ANIMATED — DECIMATE BY 4, WITH THE BOXCAR CHECK",
+      caption: "Input arrives every cycle; valid_out only pulses once every R=4. Watch the integrator climb without bound (Module 8's 'unstable' accumulator, deliberately) while the comb stage subtracts it back down — and notice each output is just the plain sum of the last 4 inputs.",
+    },
+    { kind: "heading", level: 2, text: "9.4 — A useful shortcut for verification: the boxcar equivalence" },
+    { kind: "prose", html: `<p>A single-stage (N=1) CIC decimator is mathematically identical to a simple <code>R</code>-point "boxcar"
+    sum — each output equals the plain sum of the <code>R</code> input samples since the last output. This isn't
+    just a curiosity: it gives you (and this module's testbenches) an independent way to check a CIC decimator's
+    correctness without tracing every integrator/comb register by hand — just sum groups of <code>R</code> inputs
+    and compare.</p>` },
+    { kind: "heading", level: 2, text: "9.5 — Bit growth in a CIC filter" },
+    { kind: "prose", html: `<p>Because integrators accumulate without individually bounding themselves, CIC register widths need real
+    headroom — the standard reference (Hogenauer's classic analysis) gives an exact formula,
+    <code>N * log2(R * M)</code> extra bits beyond the input width. This module's examples use generously wide
+    accumulators rather than computing that tight bound precisely — the same "safety over tightness where exact
+    verification is hard" choice made in Module 7's FIR width formula.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — PASSBAND DROOP AND COMPENSATION",
+      html: `A CIC filter's frequency response isn't flat across its passband — it has a characteristic <code>sinc^N</code>
+      shape that droops noticeably as you approach the edge of the band you actually care about, worse for higher
+      <code>N</code> (more stages) and higher decimation ratios. Real designs typically follow a CIC decimator with
+      a small compensation FIR filter — a short filter (reusing Module 7's structure directly) whose response is
+      shaped to be the inverse of the droop, flattening the combined passband back out. Worth knowing this exists as
+      a standard pairing (CIC for the heavy rate change, a short FIR for cleanup) even though this module's
+      coursework stops at the bare CIC stage itself.`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Cascaded integrator stages" },
+    { kind: "prose", html: `<p>Two integrators chained — each one exactly Module 8's unstable accumulator, deliberately reused. On their
+    own these grow without bound; that's expected and fine, since a real CIC always pairs them with comb stages.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/09-cic-filters/examples/ex1_cic_integrator_cascade.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_cic_integrator_cascade.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            integrator1 <= (others => '0');
+            integrator2 <= (others => '0');
+        else
+            integrator1 <= integrator1 + resize(x_s, ACC_WIDTH);
+            integrator2 <= integrator2 + integrator1;  -- stage 2 integrates stage 1's output
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — A single comb (differentiator) stage" },
+    { kind: "prose", html: `<p><code>y[n] = x[n] - x[n-1]</code> — structurally just a 1-deep delay line feeding a subtraction, the same
+    delay-line pattern from Modules 2 and 7.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/09-cic-filters/examples/ex2_cic_comb.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_cic_comb.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            x_prev <= (others => '0');
+        else
+            x_prev <= x_s;
+        end if;
+    end if;
+end process;
+
+y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THESE COMBINE",
+      html: `Neither example alone is a complete, meaningful filter — Example 1 grows forever, Example 2 needs something
+      meaningful feeding it. The coursework combines both, through an actual rate change, into a genuinely complete
+      CIC decimator.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Chain a third integrator stage onto Example 1 (integrator3, fed from integrator2's output, same pattern) and
+      watch how much faster it grows for the same input compared to the 2-stage version — each additional stage
+      makes the required register headroom (section 9.5's formula) grow accordingly. This is the concrete hardware
+      cost behind choosing a higher CIC order N for better attenuation.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Single-Stage CIC Decimator (R=4)" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> One integrator, a decimate-by-4 rate change, one comb stage — a
+    complete, minimal CIC filter.</p>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "SANITY-CHECK YOURSELF WITH THE BOXCAR EQUIVALENCE",
+      html: `Per section 9.4: with R=4 and inputs 1,2,3,4 then 5,6,7,8, the two outputs should simply be
+      1+2+3+4=10 and 5+6+7+8=26. If your own hand-trace doesn't match that, look there before assuming the
+      testbench is wrong.`,
+    },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Inside the given process's <code>else</code> branch (after the reset check), on every clock cycle:</p>
+
+<ol>
+      <li>Compute <code>new_integrator</code> (a variable) as the current integrator plus this cycle's input.</li>
+      <li>Schedule <code>integrator &lt;= new_integrator</code>.</li>
+      <li>If this is the <code>R</code>'th sample since the last output (<code>decim_count = R-1</code>): reset
+      <code>decim_count</code>, compute the comb output (<code>new_integrator - comb_prev</code>) into
+      <code>y_reg</code>, update <code>comb_prev</code> to <code>new_integrator</code>, and pulse
+      <code>valid_reg</code> high.</li>
+      <li>Otherwise: increment <code>decim_count</code> and hold <code>valid_reg</code> low.</li>
+    </ol>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "WHY A VARIABLE HERE",
+      html: `<code>new_integrator</code> is deliberately a variable, not a signal — you need its NEW value usable
+      immediately, in the same process execution, for the comb calculation. A signal wouldn't give you that (Module
+      2's core lesson, reapplied in a genuinely useful place this time).`,
+    },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/09-cic-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/09-cic-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m09", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "integrator", label: "integrator accumulates every cycle, unconditionally" },
+        { id: "counter", label: "decimation counter correctly wraps every R cycles" },
+        { id: "comb", label: "comb output correctly computed only on decimated cycles" },
+        { id: "valid", label: "valid_out pulses high exactly on decimated cycles, low otherwise" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/09-cic-filters/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Extend your single-stage decimator to N=2: add a second integrator (fed by the first, same pattern as Example
+      1) ahead of the rate change, and a second comb stage (fed by the first comb's output) after it. Re-derive the
+      expected boxcar-style hand-check for a couple of R=4 test vectors before running the testbench — with two
+      cascaded stages the simple "sum of R inputs" shortcut from 9.4 no longer applies directly, which is itself a
+      useful thing to notice.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What is the single biggest practical advantage of a CIC filter over an equivalent FIR filter for large rate changes?",
+      options: [
+        "CIC filters have better frequency response in every case",
+        "CIC filters need NO multipliers at all — just adders, subtractors, and delay registers — dramatically cheaper for large decimation/interpolation ratios",
+        "CIC filters are always more accurate than FIR filters",
+        "CIC filters don't require any clock",
+      ],
+      correct: 1,
+    },
+    {
+      q: "An individual CIC integrator stage, on its own, is structurally identical to which earlier example in this course?",
+      options: [
+        "Module 7's FIR filter",
+        "Module 8's deliberately UNSTABLE accumulator (y[n] = y[n-1] + x[n])",
+        "Module 5's saturating adder",
+        "Module 3's Moore FSM",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is it acceptable for individual CIC integrator stages to be unbounded, given Module 8 flagged exactly this as dangerous?",
+      options: [
+        "It's actually never acceptable — this is a bug in real CIC filters",
+        "Because every integrator is always paired with a matching comb stage after the rate change, which brings the growth back down — the overall cascade is bounded even though individual pieces aren't",
+        "CIC integrators use a different, safer kind of addition than Module 8's example",
+        "The growth doesn't matter because CIC filters don't use clocked registers",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does the 'boxcar equivalence' say about a single-stage (N=1) CIC decimator?",
+      options: [
+        "It has no useful mathematical interpretation",
+        "It's mathematically identical to a simple R-point sum of consecutive input samples — useful as an independent way to verify correctness",
+        "It only applies to interpolation, never decimation",
+        "It's only true for R=4 specifically",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In the coursework, why is `new_integrator` declared as a variable rather than a signal?",
+      options: [
+        "Variables are required inside any process with an if/else structure",
+        "Its new value is needed immediately, within the same process execution, for the comb calculation — a signal wouldn't reflect its new value until the process next suspends",
+        "Signals cannot be used with the numeric_std signed type",
+        "There's no real reason — either would work identically",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) Why do real CIC decimator designs often follow the CIC stage with a short compensation FIR filter?",
+      options: [
+        "To flatten out the CIC's characteristic sinc^N passband droop, which worsens with higher order N and higher decimation ratios",
+        "Because CIC filters cannot perform decimation on their own",
+        "To add multipliers back in for no functional reason",
+        "Compensation filters are only needed for interpolation, never decimation",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M09;

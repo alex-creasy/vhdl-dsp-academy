@@ -1,0 +1,299 @@
+/* ============================================================
+   Module 13 — Stimulus Generation & Signal Sources
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M13: Module = {
+  id: "m13",
+  index: 13,
+  group: "INTEGRATION",
+  title: "Stimulus Generation & Signal Sources",
+  tagline: "The last Systems & Integration module — building the realistic test signals your Module 7-9 filters actually deserve to be tested against.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "13.1 — Why synthetic signal sources matter" },
+    { kind: "prose", html: `<p>Every filter testbench so far (Modules 7-9) used impulses, steps, or small hand-picked sequences — perfect
+    for verifying exact correctness, but not very representative of what a filter actually has to handle in the
+    real world. Feeding a filter a realistic signal — a sine wave, ideally with some noise mixed in — lets you
+    directly observe (on a waveform) whether it's doing its actual job: passing what it should, rejecting what it
+    shouldn't. Generating such signals in hardware is its own small, genuinely useful skill area.</p>` },
+    { kind: "heading", level: 2, text: "13.2 — Direct Digital Synthesis (DDS)" },
+    { kind: "prose", html: `<p>The standard technique for generating a sine wave in hardware: a free-running <strong>phase accumulator</strong>
+    (just another counter — Module 2 and Module 8's familiar pattern) increments every cycle and wraps around; its
+    upper bits index into a precomputed <strong>sine lookup table</strong> (a ROM). Frequency is controlled purely
+    by how much the accumulator increments each cycle — a bigger increment wraps around faster, producing a higher
+    frequency, with zero change to the hardware itself. This is precisely how most real digital sine-wave generators
+    work, from simple test benches to actual RF synthesis hardware.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: THE DDS FREQUENCY FORMULA",
+      html: `Put a number on section 13.2's description: for an <code>N</code>-bit phase accumulator running at clock
+      frequency <code>Fclk</code> with increment <code>M</code> added every cycle, the output frequency is
+      <code>Fout = (M · Fclk) / 2^N</code>. Intuitively: the accumulator takes <code>2^N / M</code> clock cycles to
+      wrap all the way around once (one full sine cycle), and dividing the clock rate by "cycles per wrap" gives the
+      output frequency directly. A wider accumulator (<code>N</code>) gives finer frequency resolution (smaller
+      steps between selectable output frequencies) without needing a faster clock — the main reason real DDS
+      designs often use accumulators considerably wider than the sine table's own address width.`,
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "THE MODULE 10 CONNECTION",
+      html: `CORDIC (Module 10) is genuinely an <em>alternative</em> way to produce sin/cos values — computed iteratively
+      via shift-add rather than looked up from a table. DDS+LUT trades table memory for simplicity and speed;
+      CORDIC trades a few cycles of latency for needing no memory at all. Which one a real design uses is a genuine
+      resource trade-off, not a right-or-wrong choice.`,
+    },
+    {
+      kind: "viz",
+      viz: "dds",
+      config: {},
+      title: "ANIMATED — THE PHASE WHEEL DRIVING A SINE",
+      caption: "The accumulator ticks around the wheel by a fixed increment each cycle; its upper bits index the sine lookup table, producing the trace on the right. Raise the increment and the wheel spins faster — higher output frequency, with the hardware completely unchanged.",
+    },
+    { kind: "heading", level: 2, text: "13.3 — LFSRs: pseudo-random noise with no multiplier" },
+    { kind: "prose", html: `<p>A <strong>Linear Feedback Shift Register</strong> is exactly what it sounds like: a shift register (Module 2
+    again) whose serial input is XOR feedback taken from specific bit positions ("taps"), rather than an external
+    signal. With the right tap positions, an N-bit LFSR is <strong>maximal-length</strong> — it cycles through all
+    <code>2ᴺ - 1</code> nonzero states exactly once before repeating, giving a simple, deterministic,
+    good-enough-for-testing pseudo-random bit source, using nothing but a shift register and a couple of XOR gates.</p>` },
+    {
+      kind: "viz",
+      viz: "lfsr",
+      config: {},
+      title: "ANIMATED — AN LFSR WALKING ALL 15 NONZERO STATES",
+      caption: "Press PLAY and watch the state grid fill in. It visits every one of the 15 nonzero states exactly once before repeating — and never touches 0000, which is greyed out because it's genuinely unreachable (and would be a permanent trap if you ever seeded it there).",
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "THE CLASSIC LFSR GOTCHA",
+      html: `A plain XOR-feedback LFSR can <strong>never escape the all-zero state</strong> — the XOR of all zeros is
+      always zero, so once there, it's stuck there forever. This is precisely why the seed (and the reset value)
+      must always be nonzero — a mistake here is a genuine, well-known, easy-to-make bug in real designs.`,
+    },
+    { kind: "heading", level: 2, text: "13.4 — What you already knew, now named" },
+    { kind: "prose", html: `<p>Worth pausing on: the counter (Module 2), the impulse and step (Modules 7-8), the ramp — every one of these
+    is itself a form of stimulus generation, already used constantly throughout this course without being named as
+    a category. This module formalizes two more, DDS and LFSR, into the same toolkit — genuinely useful whenever you
+    need to feed a design something more realistic than a single hand-picked test vector.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — PHASE TRUNCATION AND SPURS",
+      html: `Real DDS designs almost always use a phase accumulator far wider than the sine table's address width (13.2's
+      "wider accumulator, finer resolution" trade-off) — which means only the accumulator's <em>upper</em> bits ever
+      reach the lookup table, and the lower bits are silently discarded every cycle. This <strong>phase
+      truncation</strong> isn't free: it introduces small, deterministic phase errors that show up in the output
+      spectrum as unwanted low-level tones called <strong>spurs</strong>, quantified by a metric called
+      <strong>Spurious-Free Dynamic Range (SFDR)</strong> — how far below the wanted tone the strongest spur sits.
+      Techniques exist to reduce this (dithering the truncated bits, or the classic Sunderland/Nicholas error-
+      feedback architectures), but the underlying trade-off — table size vs. spectral purity — never fully goes
+      away. Worth knowing this exists if you ever see "SFDR" on a real DDS IP core's datasheet.`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — DDS sine wave generator" },
+    { kind: "prose", html: `<p>A 16-entry lookup table and a phase accumulator — the standard hardware sine-generation technique, kept
+    deliberately small here for a clean, fully hand-verifiable example.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_dds_sine_gen.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            phase_acc <= (others => '0');
+        else
+            phase_acc <= phase_acc + unsigned(phase_inc);
+        end if;
+    end if;
+end process;
+
+sine_out <= std_logic_vector(SINE_LUT(to_integer(phase_acc(PHASE_WIDTH-1 downto PHASE_WIDTH-4))));`,
+    },
+    { kind: "run", exercise: "ex1_dds_sine", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — 4-bit maximal-length LFSR" },
+    { kind: "prose", html: `<p>Verified by direct simulation (not assumed from memory) to correctly cycle through all 15 nonzero states —
+    see the design file's comments for the full hand-traced sequence.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_lfsr4.vhd (core)",
+      lang: "vhdl",
+      source: `feedback <= state(3) xor state(0);  -- taps at positions 4 and 1
+
+process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            state <= "1000";  -- nonzero seed — NEVER "0000"
+        else
+            state <= feedback & state(3 downto 1);
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "run", exercise: "ex2_lfsr4", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WORTH WATCHING",
+      html: `Run this one with the GUI/waveform option and watch it cycle through all 15 states — and notice it genuinely
+      never touches "0000," exactly as the theory predicts.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Add a second output to Example 1 that reads the SAME lookup table but offset by a quarter of a full cycle
+      (add <code>2^(PHASE_WIDTH-2)</code> to the address before indexing) — since a cosine is just a sine shifted 90
+      degrees, this gives you a genuine quadrature (I/Q) pair, sin and cos, from one shared table and phase
+      accumulator. This is a direct preview of what Module 14's QPSK modulation needs both channels for.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Noisy Sine Wave Generator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines both examples into one realistic test signal — a clean
+    sine wave (Example 1) with pseudo-random noise (Example 2) added on top, using Module 5's addition bit-growth
+    rule to combine them safely.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>dds_sine_gen</code>, producing <code>sine_w</code>.</li>
+      <li>Instantiate <code>lfsr4</code>, producing <code>lfsr_w</code>.</li>
+      <li>Convert the LFSR's 4-bit output into a small, roughly zero-centered noise value by subtracting 8
+      (giving a range of about -8 to +7, rather than a purely positive offset that would just shift the whole sine
+      wave upward).</li>
+      <li>Widen the sine sample by one bit and add the noise (identical bit-growth reasoning to Module 5's
+      addition example).</li>
+    </ol>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHY THIS IS A REALISTIC EXERCISE, NOT JUST A TOY",
+      html: `This is genuinely the kind of test signal you'd want for actually exercising one of Module 7-9's filters —
+      feed this into your Module 7 FIR and you should be able to watch it smooth the noise while preserving the
+      underlying sine shape, in a waveform, rather than just trusting pass/fail text.`,
+    },
+    {
+      kind: "fileRef",
+      label: "Also needed: both example files (compile all four together)",
+      files: [
+        { path: "modules/13-stimulus-generation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/13-stimulus-generation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m13", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "dds", label: "DDS instantiated and wired correctly" },
+        { id: "lfsr", label: "LFSR instantiated and wired correctly" },
+        { id: "noise", label: "LFSR output correctly converted to a zero-centered noise value" },
+        { id: "combine", label: "sine and noise correctly combined with proper bit growth" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/13-stimulus-generation/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Extend your noisy generator to produce a second, independent noise source (a differently-tapped or
+      differently-seeded LFSR) added to a quadrature (cosine) DDS output, so you end up with a noisy I channel AND a
+      noisy Q channel from the same design. Beyond just doubling the exercise, this is genuinely the shape of test
+      stimulus Module 14's QPSK coursework will actually need.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "In Direct Digital Synthesis, what controls the output sine wave's frequency?",
+      options: [
+        "The size of the lookup table",
+        "How much the phase accumulator increments each cycle — a bigger increment wraps around faster, producing a higher frequency",
+        "The clock frequency alone, with no other control needed",
+        "The amplitude values stored in the lookup table",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What makes an LFSR 'maximal-length'?",
+      options: [
+        "It uses the maximum possible register width supported by the FPGA",
+        "With the right tap positions, it cycles through all 2^N - 1 nonzero states exactly once before repeating",
+        "It generates truly random (not pseudo-random) values",
+        "It requires a multiplier to compute the feedback",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why must an LFSR's seed (and reset value) always be nonzero?",
+      options: [
+        "It's just a style convention with no functional effect",
+        "A plain XOR-feedback LFSR can never escape the all-zero state — XOR of all zeros is always zero, so it would lock up there forever",
+        "Nonzero seeds simulate faster than zero seeds",
+        "VHDL doesn't allow signals to be initialized to all zeros",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What's the relationship between CORDIC (Module 10) and DDS+LUT (this module) for generating sin/cos values?",
+      options: [
+        "They are unrelated techniques used for completely different purposes",
+        "They're alternative ways to solve the same problem — DDS+LUT trades table memory for simplicity; CORDIC trades a little latency for needing no memory at all",
+        "CORDIC is strictly better in every case and DDS+LUT should never be used",
+        "DDS+LUT can only generate cosine, while CORDIC can only generate sine",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does the coursework subtract 8 from the LFSR's 4-bit output before adding it to the sine sample?",
+      options: [
+        "To make the noise value roughly zero-centered (about -8 to +7) rather than a purely positive offset that would just shift the whole sine wave upward",
+        "8 is a required constant for all LFSR outputs, by convention",
+        "To convert the value from binary to decimal",
+        "It has no real purpose and could be removed with no effect",
+      ],
+      correct: 0,
+    },
+    {
+      q: "(Stretch) Why do real DDS designs use a phase accumulator considerably wider than the sine lookup table's own address width?",
+      options: [
+        "It's required by VHDL syntax rules for lookup tables",
+        "A wider accumulator gives finer frequency resolution (smaller steps between selectable output frequencies) without needing a faster clock, at the cost of phase truncation spurs in the output spectrum",
+        "It has no benefit and is purely a legacy convention",
+        "It makes the sine table itself smaller",
+      ],
+      correct: 1,
+    },
+  ],
+};
+
+export default M13;

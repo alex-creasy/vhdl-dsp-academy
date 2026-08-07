@@ -17,6 +17,11 @@
 
 /* ---------- callouts (tone as its own class) ---------- */
 
+/* v1 wrote callout labels in capitals in the source; m01 was authored in
+   sentence case. Normalising here means the stored text can be either and
+   the page stays consistent. */
+.callout-label { text-transform: uppercase; }
+
 .callout-warn { border-left-color: var(--signal-warn); }
 .callout-warn .callout-label { color: var(--signal-warn); }
 .callout-foundation {

@@ -1,0 +1,295 @@
+/* ============================================================
+   Module 14 — Digital Modulation (QPSK)
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M14: Module = {
+  id: "m14",
+  index: 14,
+  group: "INTEGRATION",
+  title: "Digital Modulation (QPSK)",
+  tagline: "Where fixed-point, MACs, FIR filtering, and DDS all converge into an actual communications building block.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "14.1 — What digital modulation is" },
+    { kind: "prose", html: `<p><strong>Modulation</strong> is how digital bits become a signal that can actually be transmitted — mapping
+    bits onto some property of a carrier wave (its amplitude, phase, or both) that a receiver can later decode back
+    into bits. <strong>QPSK</strong> (Quadrature Phase Shift Keying) is one of the simplest, most widely used digital
+    modulation schemes: every symbol carries 2 bits, encoded as one of 4 possible carrier phases.</p>` },
+    { kind: "heading", level: 2, text: "14.2 — The constellation, and I/Q representation" },
+    { kind: "prose", html: `<p>Rather than thinking directly in terms of "phase," it's far more convenient — and directly what hardware
+    implements — to represent each symbol as a point on a 2D plane: an <strong>In-phase (I)</strong> and
+    <strong>Quadrature (Q)</strong> coordinate. QPSK's constellation has exactly 4 points, one per possible 2-bit
+    value, all at the same distance from the origin (constant envelope — every symbol has equal amplitude, only the
+    quadrant differs):</p>` },
+    {
+      kind: "code",
+      name: "qpsk_constellation.txt",
+      lang: "vhdl",
+      source: `  bits    I      Q
+  "00"  +100   +100
+  "01"  -100   +100
+  "11"  -100   -100
+  "10"  +100   -100`,
+    },
+    { kind: "prose", html: `<p>This module's Example 1 (the symbol mapper) is exactly this lookup, and it's <strong>Gray-coded</strong> —
+    adjacent constellation points differ by only 1 bit, so if a receiver ever mistakes one phase for its nearest
+    neighbor (the most likely kind of noise-induced error), that mistake costs only 1 bit wrong, not 2.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: WHY (I, Q) COORDINATES REPRESENT A PHASE",
+      html: `If "carrier phase" feels abstract: picture a rotating arrow (a <strong>phasor</strong>) of fixed length,
+      spinning at the carrier frequency. At any instant, that arrow's horizontal component is "I" and its vertical
+      component is "Q" — exactly <code>(cos θ, sin θ)</code> for whatever angle θ it currently points at (the same
+      cos/sin pair Module 10's CORDIC and Module 13's DDS both know how to generate). Changing which of the 4 QPSK
+      angles the arrow points at, symbol by symbol, is "phase shift keying" made concrete — and reading off just its
+      (I, Q) snapshot at each symbol instant is a complete, hardware-friendly description of that angle, with no
+      trigonometry needed once the mapping table (14.2) is built.`,
+    },
+    {
+      kind: "viz",
+      viz: "qpsk",
+      config: {},
+      title: "INTERACTIVE — THE QPSK CONSTELLATION",
+      caption: "Click any constellation point (or use the buttons). Its two nearest neighbours highlight in orange — each differs by exactly one bit, which is Gray coding doing its job: the most likely kind of receiver error costs you 1 wrong bit rather than 2.",
+    },
+    { kind: "heading", level: 2, text: "14.3 — Why pulse shaping matters" },
+    { kind: "prose", html: `<p>Jumping instantly between constellation points — a hard discontinuity every symbol — wastes bandwidth: sharp
+    edges in time correspond to energy spread across many frequencies (this is the frequency-domain intuition from
+    Module 5's theory, applied directly here), which can spill outside your allocated transmission channel and
+    interfere with neighbors. <strong>Pulse shaping</strong> — lowpass-filtering the I and Q streams before
+    transmission — smooths those transitions. Real systems typically use a specifically-shaped filter (a
+    "raised-cosine" filter, chosen for particular spectral properties), but any lowpass FIR does the same
+    <em>job</em>, which is exactly why this module's Example 2 and coursework reuse Module 7's simple
+    <code>[1,2,1]</code> kernel directly rather than building something new.</p>` },
+    {
+      kind: "viz",
+      viz: "pulseShape",
+      config: {},
+      title: "PULSE SHAPING — BEFORE AND AFTER",
+      caption: "The dashed trace is what raw symbol transitions look like: instantaneous jumps. Those sharp edges are exactly what spreads energy across neighbouring frequencies. The solid trace is the same stream through Module 7's [1,2,1] FIR.",
+    },
+    { kind: "heading", level: 2, text: "14.4 — The full modulation equation" },
+    { kind: "prose", html: `<p>Once you have pulse-shaped I and Q streams, the actual transmitted signal is produced by mixing each with a
+    carrier and summing:</p>` },
+    {
+      kind: "code",
+      name: "iq_modulation_equation.txt",
+      lang: "vhdl",
+      source: `tx[n] = I[n]·cos(2*pi*fc*n/fs) - Q[n]·sin(2*pi*fc*n/fs)`,
+    },
+    { kind: "prose", html: `<p>Two multiplies and a subtract — literally a MAC-shaped computation (Module 6), driven by sine and cosine
+    carriers you already know how to generate (Module 13's DDS produces the sine table directly; cosine is just the
+    same table read with a quarter-cycle phase offset — or Module 10's CORDIC, rotation mode, computing both at
+    once).</p>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHY THE FINAL MIXING STAGE ISN'T BUILT HERE",
+      html: `This module's coursework builds the complete baseband I/Q stage — mapper plus pulse shaping — which is a
+      genuine, real sub-block of an actual QPSK transmitter. The final carrier-mixing step above is straightforward
+      to describe and conceptually simple given everything else in this course, but verifying it correctly by hand
+      (multiplying pulse-shaped values against DDS sine/cosine samples across many cycles) crosses into the same
+      "harder to verify with full confidence" territory Module 10 flagged honestly for FFT. The theory above gives
+      you everything you'd need to build and test it yourself as a genuine extension — ask if you'd like help with it.`,
+    },
+    { kind: "heading", level: 2, text: "14.5 — Everything this module actually reuses" },
+    { kind: "prose", html: `<p>Worth pausing on how much of this module is genuine reuse, not new material: Module 5's fixed-point
+    reasoning (I/Q amplitude values), Module 6's MAC shape (the mixing equation), Module 7's exact FIR entity
+    (pulse shaping, compiled directly from its own folder), Module 13's DDS (carrier generation), and Module 10's
+    CORDIC (an alternative way to get the same carriers). A real QPSK transmitter genuinely is built this way — as
+    an assembly of well-understood, independently verified DSP building blocks, not one enormous bespoke design.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHY RAISED-COSINE, SPECIFICALLY",
+      html: `<p style="margin-bottom:10px;">14.3 mentioned real systems use a "raised-cosine" pulse shape rather than an
+      arbitrary lowpass filter — the reason is precise, not stylistic. The <strong>Nyquist ISI criterion</strong>
+      says a pulse shape avoids <strong>Intersymbol Interference</strong> (one symbol's shaped pulse bleeding into
+      the sampling instant of a neighboring symbol) if it equals exactly zero at every OTHER symbol's sampling
+      instant, while still being 1 at its own. A raised-cosine filter is one of the standard, well-characterized
+      pulse shapes satisfying that property, with a tunable <strong>roll-off factor</strong> trading transmitted
+      bandwidth against how gently the pulse tails off — a genuine, deliberate design knob, not an arbitrary
+      constant.</p>
+      <p style="margin-bottom:0;"><strong>A related receiver-side idea:</strong> real QPSK receivers apply a
+      <strong>matched filter</strong> — the time-reversed version of the transmit pulse shape — which is the
+      mathematically optimal filter for pulling a known pulse shape back out of additive noise, and a genuinely
+      standard pairing with the pulse shaping this module builds on the transmit side.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — QPSK symbol mapper" },
+    { kind: "prose", html: `<p>2 bits in, one of 4 constellation points out — Gray-coded, constant-envelope.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_qpsk_symbol_mapper.vhd (core)",
+      lang: "vhdl",
+      source: `i_out <= std_logic_vector(to_signed(100, 8))  when bits_in = "00" else
+         std_logic_vector(to_signed(-100, 8)) when bits_in = "01" else
+         std_logic_vector(to_signed(-100, 8)) when bits_in = "11" else
+         std_logic_vector(to_signed(100, 8));   -- bits_in = "10"`,
+    },
+    { kind: "run", exercise: "ex1_qpsk_mapper", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Pulse shaping, reusing Module 7 directly" },
+    { kind: "prose", html: `<p>No new design file — this testbench compiles <code>fir_generic</code> straight from Module 7's own folder
+    and feeds it a sequence of raw I-channel values, demonstrating what pulse shaping does to one channel before
+    the coursework adds the symbol mapper and the parallel Q channel.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/07-fir-filters/examples/ex2_fir_generic.vhd", note: "DUT (from Module 7)" },
+        { path: "modules/14-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd", note: "Testbench (this module)" },
+      ],
+    },
+    { kind: "run", exercise: "ex2_iq_pulse_shape", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "FIRST CROSS-MODULE REUSE IN THIS COURSE",
+      html: `Every previous coursework reused components from within the SAME module. This is the first time a testbench
+      pulls a design file in from a different module's folder entirely — exactly how a real project accumulates a
+      library of trusted, reusable blocks over its lifetime, rather than rebuilding the same thing repeatedly.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Feed Example 2's pulse-shaping testbench the actual output of Example 1 (all 4 constellation points, in
+      sequence, rather than a hand-picked I-channel sequence) and observe the shaped output smoothing the hard jumps
+      between +100 and -100. This is precisely 14.3's "sharp transitions spread energy across frequencies" problem,
+      made visible on a real constellation sequence rather than an abstract one.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — QPSK Baseband I/Q Generator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines Example 1 (the mapper) with TWO instances of Module 7's
+    <code>fir_generic</code> — one per channel — into a complete baseband I/Q stage.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>qpsk_symbol_mapper</code>, producing <code>i_raw</code>/<code>q_raw</code> from
+      <code>bits_in</code>.</li>
+      <li>Instantiate <code>fir_generic</code> <strong>twice</strong> (default generics both times) — once fed by
+      <code>i_raw</code> producing <code>i_shaped</code>, once fed by <code>q_raw</code> producing
+      <code>q_shaped</code>.</li>
+    </ol>
+
+<p>Both filter instances are genuinely independent hardware — two separate delay lines, two separate sets of
+    multipliers — even though they share identical structure and coefficients.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/14-qpsk-modulation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/14-qpsk-modulation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "Also needed: and (compile both too)" },
+        { path: "modules/07-fir-filters/examples/ex2_fir_generic.vhd" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m14", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "mapper", label: "symbol mapper instantiated and wired correctly" },
+        { id: "firi", label: "I-channel FIR instantiated and wired correctly" },
+        { id: "firq", label: "Q-channel FIR instantiated and wired correctly (a genuinely separate instance, not shared)" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean across all 6 test symbols" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/14-qpsk-modulation/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Instantiate Module 13's <code>lfsr4</code> and add a small zero-centered noise value (13's -8 offset trick)
+      onto <code>i_raw</code> and <code>q_raw</code> BEFORE the pulse-shaping FIRs, then observe on a waveform how
+      much of that noise the FIR stage attenuates versus how much survives into <code>i_shaped</code>/<code>q_shaped</code>.
+      This connects Module 13's noisy stimulus directly to a realistic use for it — checking how a communications
+      chain's own filtering affects noise riding on the signal it's meant to carry.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "In QPSK, how many bits does each transmitted symbol carry?",
+      options: [
+        "1 bit",
+        "2 bits",
+        "4 bits",
+        "It varies depending on the carrier frequency",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is QPSK's constellation mapping Gray-coded (adjacent points differ by only 1 bit)?",
+      options: [
+        "It's purely a historical convention with no technical benefit",
+        "If a receiver mistakes one phase for its nearest neighbor (the most likely kind of error), that mistake costs only 1 wrong bit instead of 2",
+        "It makes the transmitter's carrier frequency easier to generate",
+        "Gray coding is required by international radio regulations",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does jumping instantly between constellation points (no pulse shaping) waste bandwidth?",
+      options: [
+        "It doesn't actually cause any problem in real systems",
+        "Sharp discontinuities in time correspond to energy spread across many frequencies, which can spill outside the allocated transmission channel",
+        "Instant transitions require a faster clock than the receiver can handle",
+        "It only matters for amplitude modulation, not phase modulation",
+      ],
+      correct: 1,
+    },
+    {
+      q: "The final I/Q-to-carrier modulation equation is tx[n] = I[n]*cos(...) - Q[n]*sin(...). What kind of computation is this?",
+      options: [
+        "A pure lookup table operation with no arithmetic",
+        "Structurally a MAC operation — two multiplies combined with a subtract, exactly Module 6's building block",
+        "A comparison operation, similar to Module 4's priority encoder",
+        "A shift-only operation with no multiplication at all",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does this module's coursework stop at the baseband I/Q stage rather than also building the final carrier-mixing step?",
+      options: [
+        "The carrier-mixing step is impossible to implement in VHDL",
+        "Verifying it correctly by hand (multiplying pulse-shaped values against DDS carrier samples across many cycles) crosses into harder-to-verify territory, the same honest scoping choice Module 10 made for FFT",
+        "QPSK transmitters never actually include a carrier-mixing stage in real hardware",
+        "It would require a different FPGA part than a Zynq UltraScale+",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) What does the Nyquist ISI criterion require of a pulse-shaping filter, specifically?",
+      options: [
+        "That it equal zero at every OTHER symbol's sampling instant while equaling 1 at its own — avoiding intersymbol interference between neighboring symbols",
+        "That it have the widest possible bandwidth",
+        "That it use exactly the same coefficients as Module 7's [1,2,1] kernel",
+        "That it introduce as much intersymbol interference as possible for security",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M14;

@@ -1,0 +1,335 @@
+/* ============================================================
+   Module 07 — FIR Filters
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M07: Module = {
+  id: "m07",
+  index: 7,
+  group: "DSP CORE",
+  title: "FIR Filters",
+  tagline: "Where fixed-point (M5) and the MAC structure (M6) converge into an actual, usable DSP building block.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "7.1 — What a FIR filter is" },
+    { kind: "prose", html: `<p>A Finite Impulse Response filter computes each output sample as a weighted sum of the current and several
+    past input samples:</p>` },
+    {
+      kind: "code",
+      name: "fir_equation.txt",
+      lang: "vhdl",
+      source: `y[n] = h[0]*x[n] + h[1]*x[n-1] + h[2]*x[n-2] + ... + h[N-1]*x[n-N+1]`,
+    },
+    { kind: "prose", html: `<p>The <code>h[k]</code> values are the filter's <strong>coefficients</strong> (or "taps") — they entirely
+    determine what the filter does (smoothing, edge-detection, etc.). "Finite" refers to the fact that a single
+    impulse input only affects the output for exactly <code>N</code> samples, then stops entirely — contrast with
+    IIR filters (Module 8), whose feedback means an impulse's effect can, in principle, ring on forever.</p>` },
+    { kind: "heading", level: 2, text: "7.2 — Why FIR, and why it maps so directly to hardware" },
+    { kind: "prose", html: `<p>FIR filters are unconditionally stable (no feedback path to go unstable), can be designed with exactly
+    linear phase (useful whenever you don't want a filter to distort a signal's timing relationships), and — most
+    relevantly for this course — their structure maps almost mechanically onto the MAC building block from Module 6:
+    a tapped delay line feeding <code>N</code> multiplies, summed together. If you understand Module 6's MAC, you
+    already understand the core of a FIR filter; this module is really about the plumbing around it.</p>` },
+    { kind: "heading", level: 2, text: "7.3 — The tapped delay line" },
+    { kind: "prose", html: `<p>Each tap needs access to a progressively older sample. The standard structure is a chain of registers, each
+    one clocking in the previous register's value:</p>` },
+    {
+      kind: "code",
+      name: "tapped_delay_line.vhd",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        taps(0) <= signed(x_in);          -- newest sample
+        for i in 1 to NUM_TAPS-1 loop
+            taps(i) <= taps(i-1);          -- everything shifts one position older
+        end loop;
+    end if;
+end process;`,
+    },
+    { kind: "prose", html: `<p>This is the same fundamental idea as Module 2's shift register coursework — a FIR filter's delay line
+    genuinely is a shift register, just one you're about to tap for multiplication rather than reading out serially.</p>` },
+    {
+      kind: "viz",
+      viz: "firDelayLine",
+      config: { coeffs: [1, 2, 1] },
+      title: "ANIMATED — THE TAPPED DELAY LINE, RUNNING",
+      caption: "Samples shift right one register per clock, each tap gets multiplied by its coefficient, and everything sums into y[n]. Watch what a single impulse produces on the way out — it's the coefficients themselves, which is exactly the verification trick section 7.6 describes.",
+    },
+    { kind: "heading", level: 2, text: "7.4 — Generate, formally" },
+    { kind: "prose", html: `<p>You've seen <code>for...generate</code> mentioned in passing since Module 1's solution notes — this module
+    is where it earns its keep. It lets you instantiate a <em>variable number</em> of identical structures (here,
+    one multiplier per tap) based on a generic, rather than hand-writing a fixed number of copies:</p>` },
+    {
+      kind: "code",
+      name: "generate_syntax.vhd",
+      lang: "vhdl",
+      source: `gen_mults: for i in 0 to NUM_TAPS-1 generate
+    products(i) <= taps(i) * H(i);
+end generate gen_mults;`,
+    },
+    { kind: "prose", html: `<p>Change <code>NUM_TAPS</code> from 3 to 51, and this same code correctly instantiates 51 multipliers — no
+    hand-editing required. This is what makes a "generic FIR" genuinely reusable, rather than reusable in name only.</p>` },
+    { kind: "heading", level: 2, text: "7.5 — Bit growth for a full filter" },
+    { kind: "prose", html: `<p>Each tap's product needs <code>DATA_WIDTH + COEFF_WIDTH</code> bits (Module 5's multiplication rule).
+    Summing <code>NUM_TAPS</code> of them needs a little more headroom again — the exact minimum is
+    <code>ceil(log2(NUM_TAPS))</code> extra bits, though this module's examples use a simpler, deliberately generous
+    rule (one extra bit per tap) to keep the width arithmetic easy to follow without needing the
+    <code>ieee.math_real</code> package's logarithm functions. Comfortably safe for any tap count, at the cost of a
+    few unused bits — a completely reasonable trade for a teaching example, and one you'd tighten in a
+    resource-constrained production design.</p>` },
+    { kind: "heading", level: 2, text: "7.6 — A useful verification trick: the impulse response" },
+    { kind: "prose", html: `<p>Feed a FIR filter a single sample of height <code>A</code> (with every other sample zero), and the output
+    sequence you get back is <em>literally</em> <code>A</code> times the coefficients themselves, in order — a
+    direct consequence of the convolution equation in 7.1 (every term except one drops to zero at each step). This
+    is genuinely useful, not just a curiosity: it's an easy way to hand-verify a FIR's correctness without computing
+    a full convolution sum, and it's exactly how this module's example and coursework testbenches check themselves.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: THIS EQUATION IS CONVOLUTION",
+      html: `If "convolution" is a term you remember from a signals-and-systems course but haven't touched since, this is
+      it, made concrete: the FIR equation in 7.1 <em>is</em> the discrete convolution of the input sequence
+      <code>x[n]</code> with the coefficient sequence <code>h[k]</code>, usually written <code>y = x * h</code>.
+      The intuition worth keeping is "slide the (reversed) coefficient sequence across the input, multiply
+      overlapping values, sum" — which is exactly what the tapped delay line in 7.3 does mechanically, one new
+      overlap position per clock cycle. Every FIR filter you build in this course is a convolution engine; the
+      hardware plumbing is just what it takes to compute that sum continuously, one sample at a time, instead of
+      all at once offline.`,
+    },
+    {
+      kind: "viz",
+      viz: "firResponse",
+      config: {},
+      title: "INTERACTIVE — COEFFICIENTS SHAPE THE FREQUENCY RESPONSE",
+      caption: "Drag the coefficient sliders. The left plot is the impulse response (literally the coefficients); the right is what the filter actually does across frequency. Try making them symmetric vs asymmetric, or all-positive (smoothing/lowpass) vs alternating signs (edge-detecting/highpass).",
+    },
+    { kind: "heading", level: 2, text: "7.7 — What this course's examples don't cover (yet)" },
+    { kind: "prose", html: `<p>A fully combinational adder-tree summing many wide products has a long critical path — real high-tap-count
+    FIR designs pipeline this too (registering between the multiply and sum stages, or building the sum as a
+    genuine pipelined tree rather than one combinational process), applying exactly Module 6's pipelining lesson to
+    the structure you're building here. Out of scope for this module's coursework, but it's precisely the kind of
+    thing the syllabus's capstone module is aimed at.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHERE THE COEFFICIENTS ACTUALLY COME FROM",
+      html: `<p style="margin-bottom:10px;">This module treats <code>h[k]</code> as given — but designing a real filter
+      means choosing those coefficients to hit a target frequency response (e.g. "pass 0–1kHz, attenuate above
+      4kHz"). Two ideas worth knowing exist even without deriving them here:</p>
+      <p style="margin-bottom:10px;"><strong>Linear phase.</strong> A FIR filter with <strong>symmetric</strong>
+      coefficients (h[0]=h[N-1], h[1]=h[N-2], and so on — like this module's own [1,2,3,2,1] kernel) has exactly
+      linear phase: every frequency component gets delayed by the same amount of time, so the filter reshapes a
+      signal's frequency content without distorting its timing relationships. IIR filters (Module 8) generally
+      cannot achieve this exactly, which is one of the concrete reasons FIR remains the default choice whenever
+      phase distortion matters (audio, communications, instrumentation).</p>
+      <p style="margin-bottom:0;"><strong>Design methods.</strong> Real coefficient sets are rarely hand-picked —
+      they come from windowed-sinc design (multiplying an ideal, infinite sinc response by a finite window
+      function) or optimal equiripple design (the Parks-McClellan / Remez exchange algorithm), both implemented in
+      MATLAB's <code>fdatool</code>/<code>designfilt</code> and Vivado's own FIR Compiler IP. This course focuses on
+      the RTL structure that executes a coefficient set correctly, not the numerical design of the coefficients
+      themselves — worth knowing that boundary exists if you go looking for filter design tools later.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Fixed 3-tap FIR, hand-instantiated" },
+    { kind: "prose", html: `<p>h = [1, 2, 1], a classic triangular smoothing kernel, written out directly (no generate yet) so the
+    structure is easy to follow before it's generalized in Example 2.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/07-fir-filters/examples/ex1_fir3_fixed.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_fir3_fixed.vhd (core)",
+      lang: "vhdl",
+      source: `p0 <= x0 * H0;
+p1 <= x1 * H1;
+p2 <= x2 * H2;
+
+y_s <= resize(p0, 12) + resize(p1, 12) + resize(p2, 12);
+y_out <= std_logic_vector(y_s);`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — The same filter, built generically" },
+    { kind: "prose", html: `<p>Identical h = [1, 2, 1] behaviour, but tap count, data width, and coefficient width are all generics, and
+    the multipliers are instantiated with <code>generate</code> rather than written out by hand.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/07-fir-filters/examples/ex2_fir_generic.vhd", note: "DUT" },
+        { path: "modules/07-fir-filters/examples/ex2_fir_generic_tb.vhd", note: "Testbench" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_fir_generic.vhd (core)",
+      lang: "vhdl",
+      source: `gen_mults: for i in 0 to NUM_TAPS-1 generate
+    products(i) <= taps(i) * H(i);
+end generate gen_mults;
+
+sum_proc: process (products)
+    variable acc : signed(SUM_WIDTH-1 downto 0);
+begin
+    acc := (others => '0');
+    for i in 0 to NUM_TAPS-1 loop
+        acc := acc + resize(products(i), SUM_WIDTH);
+    end loop;
+    y_s <= acc;
+end process sum_proc;`,
+    },
+    { kind: "run", exercise: "ex2_fir_generic", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It feeds a single impulse and confirms the output sequence reads out exactly <code>1, 2, 1, 0, 0</code> —
+      the coefficients themselves — then a second, taller impulse confirms the same thing scales linearly. Section
+      7.6 above is the theory behind why this works as a verification method.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Change Example 2's <code>H</code> constant to a 5-tap kernel of your own choosing (kept symmetric, e.g.
+      [1,3,5,3,1]) and re-run its testbench unmodified — the impulse-response check (7.6) should still confirm
+      correctness against whatever new coefficients you picked, no testbench edits required. This is exactly the
+      "generic FIR, reusable in practice, not just in name" property that Section 7.4 promised.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — 5-tap FIR Filter, h = [1, 2, 3, 2, 1]" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> The exact same structural pattern as Example 2, reapplied to a
+    different (5-tap) kernel — the entity and type declarations are given; you fill in the tapped delay line, the
+    generate block, and the summing process.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "NAMING NOTE",
+      html: `This coursework's entity is <code>fir5_triangular</code> — deliberately different from Example 2's
+      <code>fir_generic</code>. Two entities sharing a name would collide if both ended up compiled into the same
+      library at once.`,
+    },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Fill in the <code>H</code> constant with the kernel <code>[1, 2, 3, 2, 1]</code>.</li>
+      <li>Implement the tapped delay line (identical pattern to Example 2).</li>
+      <li>Implement the per-tap multiplies via <code>generate</code> (identical pattern to Example 2).</li>
+      <li>Implement the summing process (identical pattern to Example 2).</li>
+    </ol>
+
+<p>All the width arithmetic (<code>PROD_WIDTH</code>, <code>SUM_WIDTH</code>, the port width formula) is
+    already given and correctly generalizes to 5 taps — you shouldn't need to touch it.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/07-fir-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/07-fir-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m07", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "coeffs", label: "H constant correctly holds [1, 2, 3, 2, 1]" },
+        { id: "delayline", label: "tapped delay line shifts correctly on every clock edge" },
+        { id: "generate", label: "generate block instantiates all 5 multiplies" },
+        { id: "sum", label: "summing process correctly totals all 5 products" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/07-fir-filters/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Notice that [1, 2, 3, 2, 1] is symmetric: h[0]=h[4] and h[1]=h[3]. That means <code>taps(0)+taps(4)</code> and
+      <code>taps(1)+taps(3)</code> can each be added <em>first</em>, then multiplied by the shared coefficient just
+      once — 3 multiplies instead of 5, for an identical result. Try rewriting your generate block this way (you'll
+      need one plain adder ahead of two of the multipliers, and a lone pass-through for the centre tap) and confirm
+      the existing testbench still passes unmodified. This "add-before-multiply" restructuring is exactly what a
+      DSP48 slice's built-in pre-adder (Module 6) is designed to do in hardware, and it's the core idea Module 15's
+      resource-shared filter builds on directly.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "In the FIR equation y[n] = h[0]x[n] + h[1]x[n-1] + ... + h[N-1]x[n-N+1], what do the h[k] values represent?",
+      options: [
+        "Delay register widths",
+        "The filter's coefficients (taps) — they determine what the filter does",
+        "Clock cycle counts",
+        "Input sample indices",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is it called a Finite Impulse Response filter specifically?",
+      options: [
+        "Because it can only process a finite number of samples total, ever",
+        "Because a single impulse input affects the output for exactly N samples, then stops entirely — unlike IIR filters, whose feedback can ring on indefinitely",
+        "Because the filter coefficients must be finite (non-infinite) numbers",
+        "It's an arbitrary historical name with no technical meaning",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does `for i in 0 to NUM_TAPS-1 generate ... end generate;` actually do?",
+      options: [
+        "Runs a loop once, at simulation time, like a process's for loop",
+        "Instantiates a variable number of identical hardware structures at elaboration time, based on a generic — e.g. one multiplier per tap, however many taps there are",
+        "Only works in testbenches, never synthesizable RTL",
+        "Generates random test vectors automatically",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does feeding a FIR filter a single impulse (one nonzero sample, rest zero) make for a useful testbench technique?",
+      options: [
+        "It doesn't actually test anything meaningful",
+        "The resulting output sequence is literally the filter's own coefficients (scaled by the impulse height) — an easy way to verify correctness without computing a full convolution by hand",
+        "It only works for IIR filters, not FIR",
+        "It tests the clock generator, not the filter itself",
+      ],
+      correct: 1,
+    },
+    {
+      q: "This module's examples widen the summing stage by a generous 'one extra bit per tap' rather than the tighter ceil(log2(NUM_TAPS)) bound. Why?",
+      options: [
+        "The tighter bound is actually impossible to compute in VHDL",
+        "It's simpler to reason about without needing ieee.math_real's logarithm functions, at the small cost of a few unused bits — a reasonable trade for a teaching example",
+        "It's required by the IEEE numeric_std standard",
+        "It makes the filter run at a higher clock frequency",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) A FIR filter's coefficients are symmetric (h[0]=h[N-1], h[1]=h[N-2], etc). What optimization does this enable?",
+      options: [
+        "Adding the two input samples that share a coefficient together BEFORE multiplying, halving the number of multipliers needed for the same result",
+        "It has no practical benefit — symmetry is only a mathematical curiosity",
+        "It allows the filter to skip the summing stage entirely",
+        "It doubles the required clock frequency",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M07;

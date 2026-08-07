@@ -1,0 +1,322 @@
+/* ============================================================
+   Module 17 — GPIO Interfacing
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M17: Module = {
+  id: "m17",
+  index: 17,
+  group: "EMBEDDED INTERFACES",
+  title: "GPIO Interfacing",
+  tagline: "The interface every embedded project touches first — and the one that quietly needs Module 11's synchronizer every single time.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "17.1 — What a GPIO pin actually is" },
+    { kind: "prose", html: `<p>A <strong>GPIO</strong> (General-Purpose I/O) pin is a physical FPGA/microcontroller pin that software or RTL
+    can configure, per-pin, as either an <strong>output</strong> (the chip drives it) or an <strong>input</strong>
+    (something external drives it, and the chip reads it back). Three pieces make this work: a <strong>direction
+    register</strong> choosing output-or-input per pin, a <strong>data-out register</strong> holding what to drive
+    when configured as output, and — for inputs — a way to read the physical pin's actual level back into the
+    design.</p>` },
+    { kind: "heading", level: 2, text: "17.2 — The tri-state trick, and why it needs a resolved type" },
+    { kind: "prose", html: `<p>A single physical wire can't be driven by two different sources at once without contention — so an output
+    that's currently configured as an input must actively stop driving, not just "drive whatever." VHDL's answer is
+    the <code>'Z'</code> (high-impedance) value:</p>` },
+    {
+      kind: "code",
+      name: "tristate.vhd",
+      lang: "vhdl",
+      source: `pin(i) <= data_out(i) when dir(i) = '1' else 'Z';`,
+    },
+    { kind: "prose", html: `<p>This only works because <code>std_logic</code> is a <strong>resolved</strong> type — VHDL knows how to
+    combine a <code>'Z'</code> from one driver with a real driven value from somewhere else into one sensible
+    result. That resolution function is exactly what makes a shared, bidirectional <code>inout</code> port possible
+    at all; an unresolved type could never support more than one driver.</p>` },
+    {
+      kind: "viz",
+      viz: "debounceFilter",
+      config: {},
+      title: "INTERACTIVE — CLICK TO BOUNCE, WATCH THE FILTER RESYNC",
+      caption: "Click the noisy button rapidly (simulating mechanical bounce). The stability counter resets on every change; only once it's held steady long enough does clean_out actually move.",
+    },
+    { kind: "heading", level: 2, text: "17.3 — Every GPIO input needs Module 11's synchronizer" },
+    { kind: "prose", html: `<p>Whatever is physically connected to an input pin — a button, a sensor, another chip — has no relationship to
+    this design's clock whatsoever. That is <em>exactly</em> the clock-domain-crossing problem Module 11 covered,
+    and the fix is identical: every raw input pin goes through a <strong>double-flop synchronizer</strong> before
+    anything downstream is allowed to look at it. This isn't a special GPIO-specific technique — it's Module 11's
+    lesson, applied to the single most common place it actually shows up in a real design.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: WHY A DIGITAL PIN NEEDS \"DEBOUNCING\" AT ALL",
+      html: `A mechanical switch or button doesn't transition cleanly the instant you press it — physically, the metal
+      contacts bounce apart and together several times over a few milliseconds before settling. Electrically, that
+      bounce looks exactly like several extremely fast button presses in a row. An edge-triggered design (Section
+      17.4) reacting to every one of those bounces would count one physical press as several — a real, common bug
+      the first time anyone wires a button to an FPGA. Debouncing (Example 2) is simply "wait until it's stopped
+      moving before believing it," implemented as a stability counter that resets on every change.`,
+    },
+    { kind: "heading", level: 2, text: "17.4 — Debouncing: waiting for stability, not for time to pass" },
+    { kind: "prose", html: `<p>The debounce filter tracks how many consecutive cycles the input has held the <em>same</em> value. Any
+    change resets that count to zero; only once the count reaches a threshold does the filtered output actually
+    move. Bounces simply keep restarting the count — they never get the chance to accumulate enough stable cycles
+    to matter.</p>` },
+    {
+      kind: "code",
+      name: "debounce_filter.vhd (core)",
+      lang: "vhdl",
+      source: `if noisy_in /= last_sample then
+    counter <= 0;                  -- changed — restart the stability count
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;        -- still stable, keep counting
+else
+    clean_reg <= noisy_in;          -- stable for long enough — accept it
+end if;
+last_sample <= noisy_in;`,
+    },
+    { kind: "heading", level: 2, text: "17.5 — Reacting to an edge, not a level" },
+    { kind: "prose", html: `<p>A "press to toggle" button (the pattern this module's coursework builds) shouldn't react to the debounced
+    <em>level</em> — it should react to the debounced <em>rising edge</em>, exactly once per physical press. That
+    needs one more register remembering last cycle's clean value, so the current cycle can compare against it:</p>` },
+    {
+      kind: "code",
+      name: "edge_detect.vhd",
+      lang: "vhdl",
+      source: `if clean_button = '1' and prev_clean = '0' then   -- a genuine 0->1 transition
+    led_reg <= not led_reg;
+end if;
+prev_clean <= clean_button;                          -- always update, for next cycle's comparison`,
+    },
+    { kind: "prose", html: `<p>Miss the <code>prev_clean</code> update, or get the comparison backwards, and a held-down button either
+    never toggles or toggles every single cycle it's held — a good design to trace through by hand once, since the
+    same edge-detection shape reappears constantly in real RTL.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — REAL DEBOUNCE TIMESCALES, AND WHY THIS MATTERS FOR BUTTONS SPECIFICALLY",
+      html: `Real mechanical bounce typically settles within 1–20 ms, depending on the switch. At a 100 MHz clock, that's
+      roughly 100,000–2,000,000 cycles — <code>DEBOUNCE_CYCLES</code> would be set accordingly, nowhere near this
+      module's teaching value of 4. Sensors and other chip-to-chip GPIO connections generally don't need debouncing
+      at all (an electrical signal from another IC doesn't "bounce" the way a mechanical switch does) — debouncing
+      is specifically a human-interface concern, for buttons and switches a person physically operates.`,
+    },
+    { kind: "heading", level: 2, text: "17.6 — What this module doesn't cover" },
+    { kind: "prose", html: `<p>Real GPIO controllers add per-pin <strong>interrupt</strong> generation (flagging a CPU the instant a pin
+    changes, rather than requiring it to poll), <strong>pull-up/pull-down</strong> configuration (weak internal
+    resistors defining an input's default level when nothing external is driving it), and often a memory-mapped
+    register interface so software can configure direction and read/write data without custom RTL at all. This
+    module's examples cover the RTL fundamentals underneath all of that.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — GPIO ON A ZYNQ ULTRASCALE+ DEVICE SPECIFICALLY",
+      html: `On the Zynq UltraScale+ this course targets, "GPIO" usually means the PS (Processing System) GPIO
+      peripheral, configured and driven largely by software running on the ARM cores, or the PL (Programmable
+      Logic) side's <code>axi_gpio</code> IP core, which wraps essentially this exact direction/data-out/
+      synchronized-data-in structure behind an AXI4-Lite register interface (a simpler, address-based cousin of
+      Module 12's AXI4-Stream). Recognizing that <code>axi_gpio</code>'s internals are just this module's structure,
+      dressed up with a register map, is genuinely useful the first time you open its datasheet.`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — GPIO Port (direction, tri-state, synchronizer)" },
+    { kind: "prose", html: `<p>A generic-width GPIO port: per-bit direction control, tri-state output driving, and a double-flop
+    synchronizer on every input read-back.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/17-gpio-interfacing/examples/ex1_gpio_port.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_gpio_port.vhd (core)",
+      lang: "vhdl",
+      source: `gen_tristate: for i in 0 to WIDTH-1 generate
+    pin(i) <= data_out(i) when dir(i) = '1' else 'Z';
+end generate gen_tristate;
+
+-- Module 11's double-flop synchronizer, applied to every GPIO input:
+sync1 <= pin;    -- stage 1: may be metastable if pin just changed
+sync2 <= sync1;  -- stage 2: settled, safe to use`,
+    },
+    { kind: "run", exercise: "ex1_gpio_port", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `Two independent checks: with every pin an output, the physical pin follows <code>data_out</code> immediately
+      (a plain concurrent assignment, no clock involved); with every pin an input, the testbench drives the pin
+      directly and confirms <code>data_in_sync</code> reflects it exactly 2 clock edges later — the synchronizer's
+      known latency.`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — Debounce Filter" },
+    { kind: "prose", html: `<p>Filters a "bouncy" input down to a clean, stable signal by requiring a value to hold steady for
+    <code>DEBOUNCE_CYCLES</code> consecutive cycles before accepting it.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/17-gpio-interfacing/examples/ex2_debounce.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_debounce.vhd (core)",
+      lang: "vhdl",
+      source: `if noisy_in /= last_sample then
+    counter <= 0;
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;
+else
+    clean_reg <= noisy_in;
+end if;`,
+    },
+    { kind: "run", exercise: "ex2_debounce", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It feeds a hand/Python-verified bouncy sequence (several 0/1 toggles before settling high) and checks
+      <code>clean_out</code> against the exact expected trace, cycle by cycle — it must stay low until the input
+      has been stable for 4 full cycles, then hold high with no further chatter.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Lower <code>DEBOUNCE_CYCLES</code> to 2 and re-run Example 2's testbench unmodified. Trace by hand which
+      specific bounce in the sequence would now falsely register as "stable" that didn't before — a concrete way to
+      see that this generic is a genuine correctness/responsiveness trade-off, not an arbitrary tuning knob.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Debounced Button Toggles an LED" },
+    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Example 2's debounce filter is already instantiated for you —
+    your job is the genuinely new piece: detecting the debounced signal's rising <em>edge</em> and toggling an
+    output register exactly once per clean press.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Declare <code>prev_clean</code> and <code>led_reg</code> signals (both std_logic, default '0').</li>
+      <li>In a clocked process: on reset, clear both to '0'.</li>
+      <li>Otherwise: if <code>clean_button='1' and prev_clean='0'</code> (a genuine rising edge), toggle
+      <code>led_reg</code>.</li>
+      <li>Always update <code>prev_clean <= clean_button</code>, every cycle, so the next comparison has something
+      to check against.</li>
+      <li><code>led_out <= led_reg</code>.</li>
+    </ol>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHAT SHOULD HAPPEN",
+      html: `Every clean button press flips the LED exactly once — no matter how many times the raw, bouncy input
+      actually toggled getting there, and regardless of how long the button is then held.`,
+    },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/17-gpio-interfacing/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/17-gpio-interfacing/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/17-gpio-interfacing/examples/ex2_debounce.vhd", note: "Also needed: (the debounce_filter component)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m17", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "signals", label: "prev_clean and led_reg declared" },
+        { id: "reset", label: "reset clears both to '0'" },
+        { id: "edge", label: "toggles led_reg only on a genuine 0->1 edge of clean_button" },
+        { id: "update", label: "prev_clean updates every cycle, unconditionally" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/17-gpio-interfacing/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Extend your toggle logic into a 2-bit counter instead of a single toggle bit (cycling 00 → 01 → 10 → 11 → 00
+      on each clean press instead of just flipping one bit) — a "press to cycle through 4 modes" pattern, common on
+      real hardware (think a device with a single mode button cycling through display modes). The edge-detection
+      half of your logic doesn't need to change at all; only what happens on a detected edge does.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What makes the tri-state trick `pin(i) <= data_out(i) when dir(i)='1' else 'Z';` actually work?",
+      options: [
+        "std_logic_vector always defaults unused pins to 'Z' automatically",
+        "std_logic is a RESOLVED type — VHDL knows how to combine a 'Z' from one driver with a real driven value from another into one sensible result, enabling a shared bidirectional pin",
+        "It only works in testbenches, never in synthesizable RTL",
+        "'Z' is treated identically to '0' by all downstream logic",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does every GPIO input need a double-flop synchronizer, per this module's theory?",
+      options: [
+        "It's an FPGA vendor requirement with no functional purpose",
+        "Whatever drives an input pin has no relationship to this design's clock — exactly Module 11's clock-domain-crossing problem, applied to the single most common place it shows up in practice",
+        "It's only needed if the input changes faster than once per second",
+        "Only output pins need synchronization, never inputs",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In the debounce filter, what causes the stability counter to reset to 0?",
+      options: [
+        "A fixed timer, regardless of the input's behaviour",
+        "The input changing value from what was seen last cycle (`noisy_in /= last_sample`) — any change restarts the stability count from scratch",
+        "The counter never resets once started",
+        "Pressing the reset button on the FPGA board",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does a 'press to toggle' button need to detect an EDGE rather than just react to the debounced LEVEL?",
+      options: [
+        "Levels can't be read in VHDL, only edges",
+        "Reacting to the level directly would toggle continuously every cycle the button is held down, rather than exactly once per physical press",
+        "There's no difference — level and edge detection produce identical behaviour",
+        "Edge detection is required by the VHDL-2008 standard for all sequential logic",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does `prev_clean <= clean_button;` (updated every cycle, unconditionally) actually provide?",
+      options: [
+        "It has no functional purpose, just a style convention",
+        "A one-cycle-old copy of the clean signal, so the NEXT cycle's edge check (`clean='1' and prev_clean='0'`) has something valid to compare against",
+        "It resets the debounce counter",
+        "It directly drives the physical output pin",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) This module's DEBOUNCE_CYCLES teaching value is 4. Why would a real design targeting a mechanical switch use a much larger value (e.g. 1-2 million, at 100MHz)?",
+      options: [
+        "Larger values are always better with no downside",
+        "Real mechanical bounce settles over 1-20ms, which is on the order of 100,000-2,000,000 cycles at 100MHz — the teaching value of 4 is chosen purely to keep a testbench's sequence short and hand-traceable",
+        "VHDL requires DEBOUNCE_CYCLES to be at least 1 million",
+        "A larger value makes the design use fewer FPGA resources",
+      ],
+      correct: 1,
+    },
+  ],
+};
+
+export default M17;

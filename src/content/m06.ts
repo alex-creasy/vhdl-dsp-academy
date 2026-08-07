@@ -1,0 +1,332 @@
+/* ============================================================
+   Module 06 — MAC Units & Pipelining
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M06: Module = {
+  id: "m06",
+  index: 6,
+  group: "DSP CORE",
+  title: "MAC Units & Pipelining",
+  tagline: "The single building block behind every FIR tap, correlator, and matrix multiply — plus the throughput/latency trade-off that shapes how fast any of it can actually run.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "6.1 — What a MAC is, and why it's everywhere" },
+    { kind: "prose", html: `<p>A <strong>multiply-accumulate</strong> unit does exactly what it says: <code>acc &lt;= acc + (a * b)</code>,
+    a running sum of products. It sounds almost too simple to name — but it's the literal foundation of FIR filters
+    (this module leads directly into Module 7), correlators, matrix multiplication, and most of digital signal
+    processing generally. It matters enough to FPGA design specifically that AMD/Xilinx devices — including your
+    Zynq UltraScale+ — dedicate hard silicon blocks (<strong>DSP48 slices</strong>) purely to fast multiply-accumulate,
+    rather than making you build one from general logic fabric every time.</p>` },
+    { kind: "heading", level: 2, text: "6.2 — A basic MAC, and generics" },
+    { kind: "prose", html: `<p>This module introduces <code>generic</code> — a way to parameterize an entity's port widths (and other
+    values) at instantiation time, rather than hardcoding them:</p>` },
+    {
+      kind: "code",
+      name: "generic_syntax.vhd",
+      lang: "vhdl",
+      source: `entity mac_unit is
+    generic (
+        DATA_WIDTH : integer := 8;   -- default value, can be overridden
+        ACC_WIDTH  : integer := 24
+    );
+    port (
+        a, b : in  std_logic_vector(DATA_WIDTH-1 downto 0);  -- ports can reference generics
+        acc  : out std_logic_vector(ACC_WIDTH-1 downto 0)
+    );
+end entity mac_unit;`,
+    },
+    { kind: "prose", html: `<p>This is the realistic way to write reusable DSP building blocks — a real design might need an 8-bit MAC in
+    one place and a 16-bit MAC elsewhere; generics let one entity serve both without duplicating code.</p>
+
+<p>Accumulator width deserves its own comment: rather than saturating every single cycle (like Module 5's
+    adder), the standard MAC approach is to just make the accumulator <strong>generously wide</strong> — wide enough
+    that overflow essentially can't happen for however many terms you realistically expect to sum. This is exactly
+    why real DSP48 accumulators are commonly 48 bits: massive headroom, overflow handling becomes a non-issue by
+    design rather than something to actively manage every cycle.</p>` },
+    { kind: "heading", level: 2, text: "6.3 — Why pipeline at all: the timing motivation" },
+    { kind: "prose", html: `<p>A combinational chain — multiply, then add, all within one clock cycle — has a propagation delay: the time
+    it takes a change at the inputs to settle at the output. The clock period must be at least that long, or the
+    circuit won't work reliably (this is exactly what Vivado's timing reports are checking). A longer combinational
+    chain forces a longer clock period, i.e. a lower maximum clock frequency. <strong>Pipelining</strong> breaks a
+    long combinational chain into shorter stages, each separated by a register — each stage now only needs to settle
+    within a (shorter) single clock period, which lets you clock the whole design faster.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: WHERE \"PROPAGATION DELAY\" ACTUALLY COMES FROM",
+      html: `Every gate — an AND, a multiplier, an adder's carry chain — is built from transistors that take a small but
+      nonzero amount of time to switch state once their inputs change. Chain enough gates together (a multiplier
+      feeding an adder feeding another adder, say) and those small delays add up along the longest path the signal
+      travels, called the <strong>critical path</strong>. A clock edge can only safely capture a new result once
+      every gate on that path has finished switching — ask for a faster clock than the critical path allows, and a
+      register can latch a value that hasn't finished settling yet, exactly the kind of failure Vivado's static
+      timing analysis is checking for before you ever touch real hardware. Pipelining doesn't make the transistors
+      switch faster; it just shortens how many of them sit on the path between one register and the next.`,
+    },
+    { kind: "heading", level: 2, text: "6.4 — The trade-off: throughput vs latency" },
+    { kind: "prose", html: `<p>Pipelining is not free. Splitting multiply-then-add into two registered stages means a given input's result
+    doesn't appear until 2 clock edges later, not 1 — <strong>latency</strong> (time from input to that specific
+    result) goes up. What you gain is <strong>throughput</strong>: once the pipeline is full, a NEW result still
+    emerges every single clock cycle, regardless of how many stages deep the pipeline is. Latency and throughput are
+    genuinely different things, and this is the concrete case where that distinction stops being abstract:</p>` },
+    {
+      kind: "viz",
+      viz: "pipeline",
+      config: {},
+      title: "ANIMATED — LATENCY vs THROUGHPUT, SIDE BY SIDE",
+      caption: "Both rows are fed the same inputs A, B, C… every cycle. Watch how the pipelined version's results appear 2 cycles later than the unpipelined one (that's latency) — but once running, both still produce one new result per cycle (that's throughput, unchanged).",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "CONCRETE EXAMPLE",
+      html: `A 2-stage pipelined MAC: input presented at cycle N produces its result at cycle N+2 (latency = 2 cycles).
+      But if you feed it a NEW input every single cycle, you still get one NEW result every single cycle once the
+      pipeline fills — the throughput is 1 result/cycle, identical to the unpipelined version's throughput, just
+      shifted later in time. This module's Example 2 testbench makes this literally observable.`,
+    },
+    { kind: "heading", level: 2, text: "6.5 — Control signals must travel WITH the data" },
+    { kind: "prose", html: `<p>Once you split a MAC into stages, a subtlety appears: if <code>enable</code> should gate whether a given
+    product gets accumulated, you can't just check the CURRENT value of <code>enable</code> at the accumulate
+    stage — by the time a product reaches that stage, the enable that mattered was whatever it was back when THAT
+    product entered the pipeline, cycles ago. The fix is to pipeline the control signal alongside the data,
+    registering it at every stage the data itself passes through:</p>` },
+    {
+      kind: "code",
+      name: "control_pipelining.vhd",
+      lang: "vhdl",
+      source: `-- stage 1
+product_reg   <= product_comb;
+enable_stage1 <= enable;   -- travels WITH product_comb, not independently
+
+-- stage 2 (later cycle) — checks the PIPELINED copy, not the raw input
+if enable_stage1 = '1' then
+    acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
+end if;`,
+    },
+    { kind: "prose", html: `<p>This exact idea — a control signal delayed in lockstep with the data it describes — reappears, formalized,
+    as this module's coursework (<code>valid_in</code>/<code>valid_out</code>), and again later as AXI4-Stream's
+    <code>tvalid</code> in Module 12. It's one of the most reused patterns in real streaming hardware design.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHAT A REAL DSP48 SLICE ADDS",
+      html: `<p style="margin-bottom:10px;">This module's MAC is deliberately generic RTL — Vivado's synthesis will map it
+      onto DSP48 slices automatically when the widths and structure look right, but a real DSP48E2 (on your Zynq
+      UltraScale+) is considerably richer than "multiplier + adder":</p>
+      <p style="margin-bottom:10px;"><strong>A built-in pre-adder.</strong> Many DSP48 use cases (FIR filters with
+      symmetric coefficients being the classic one — see Module 7 and its Module 15 follow-up) add two samples
+      together <em>before</em> multiplying by a shared coefficient. The DSP48 has a dedicated adder ahead of the
+      multiplier silicon specifically for this, at effectively no extra resource cost over a plain multiply.</p>
+      <p style="margin-bottom:10px;"><strong>Internal pipeline registers.</strong> The slice itself has several
+      optional register stages built in (input, multiply, and output stages) — inferring them correctly, rather than
+      adding your own external registers that duplicate them, is what lets a design actually hit the DSP48's rated
+      maximum clock frequency instead of silently falling back to slower general fabric plus a separate register.</p>
+      <p style="margin-bottom:0;"><strong>Cascade paths.</strong> Adjacent DSP48 slices can chain their accumulators
+      directly, slice-to-slice, without routing back through general fabric — the mechanism behind how a long FIR
+      filter's summing chain (Module 7) stays fast even with dozens of taps. Vivado's synthesis report (or the
+      Schematic view, post-synthesis) will tell you whether your design actually inferred DSP48 primitives or fell
+      back to LUT-based logic — worth checking once you're past the "does it simulate correctly" stage.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — A basic, unpipelined MAC" },
+    { kind: "prose", html: `<p>Multiply and accumulate both happen within one clock cycle. Generic-parameterized data and accumulator
+    widths; full precision kept in the accumulator (no rounding of intermediate products — accumulate exact, round
+    once at the end if you ever need to).</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/06-mac-pipelining/examples/ex1_mac_unit.vhd", note: "On disk at" },
+      ],
+    },
+    { kind: "code", file: "modules/06-mac-pipelining/examples/ex1_mac_unit.vhd", lang: "vhdl" },
+    { kind: "heading", level: 2, text: "Example 2 — The same MAC, pipelined into 2 stages" },
+    { kind: "prose", html: `<p>Identical interface and eventual result — multiply and accumulate now happen in separate registered stages.
+    See the code's comments for the known simplification around how <code>clear</code> interacts with a value
+    already "in flight."</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_mac_unit_pipelined.vhd (structure)",
+      lang: "vhdl",
+      source: `stage1: process (clk)
+begin
+    if rising_edge(clk) then
+        product_reg   <= product_comb;
+        enable_stage1 <= enable;   -- control signal travels with the data
+    end if;
+end process stage1;
+
+stage2: process (clk)
+begin
+    if rising_edge(clk) then
+        if clear = '1' then
+            acc_i <= (others => '0');
+        elsif enable_stage1 = '1' then
+            acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
+        end if;
+    end if;
+end process stage2;`,
+    },
+    { kind: "run", exercise: "ex2_mac_pipelined", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHAT THE TESTBENCH ACTUALLY PROVES",
+      html: `This example's testbench doesn't just check the final total — it checks that <code>acc</code> is still 0
+      immediately after the first real input is presented (the result hasn't arrived yet), and only reflects that
+      input 2 clock edges later. That's the throughput/latency distinction from the theory, made into something you
+      can watch pass or fail.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Extend Example 2 into a 3-stage pipeline (split multiply, then a partial add, then a final accumulate) and
+      re-derive the latency by hand before you simulate — if 2 stages meant results arrive 2 cycles after their
+      input, how many cycles should 3 stages take? Update the testbench's expected timing to match your prediction,
+      then confirm the simulation agrees. Throughput, notably, should be completely unchanged at 1 result/cycle no
+      matter how many stages you add — that invariant is the whole point of pipelining.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Pipelined MAC with a valid_in / valid_out Handshake" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Extends Example 2's control-signal-pipelining idea one step
+    further: instead of just gating accumulation with a pipelined <code>enable</code>, expose a proper
+    <code>valid_out</code> — a registered signal telling downstream logic exactly when <code>acc</code> reflects a
+    fresh accumulation.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Stage 1 is given, complete, and identical in shape to Example 2. Fill in Stage 2:</p>
+
+<ul>
+      <li>On <code>clear = '1'</code>: reset both the accumulator AND <code>valid_out</code> to their zero states.</li>
+      <li>Otherwise, if <code>valid_stage1 = '1'</code>: accumulate the pipelined product, same as Example 2's <code>enable_stage1</code>.</li>
+      <li><code>valid_out</code> should <strong>always</strong> be updated to mirror <code>valid_stage1</code>'s
+      value — regardless of whether it's '1' or '0' — every single cycle. This unconditional propagation is exactly
+      what makes it a correctly pipelined, 2-cycle-delayed copy of <code>valid_in</code>, rather than something that
+      only sometimes updates.</li>
+    </ul>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHY THIS MATTERS BEYOND THIS EXERCISE",
+      html: `A valid signal pipelined in lockstep with its data is precisely the convention AXI4-Stream's
+      <code>tvalid</code> uses (Module 12). Getting comfortable with it here, on a design small enough to trace by
+      hand, pays off directly later.`,
+    },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/06-mac-pipelining/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/06-mac-pipelining/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m06", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "clear", label: "clear resets both acc and valid_out" },
+        { id: "accumulate", label: "accumulation correctly gated by valid_stage1" },
+        { id: "propagate", label: "valid_out unconditionally mirrors valid_stage1 every cycle" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean — all vectors report PASS" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/06-mac-pipelining/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>saturate</code> generic (boolean, default false) that, when true, clamps the accumulator to its
+      max/min representable value instead of silently wrapping on overflow — the same saturating-vs-wrapping
+      distinction from Module 5's adder, now applied to a pipelined accumulator with a control signal already
+      travelling alongside the data. Worth noticing that this generic changes the DUT's behaviour without changing
+      its port list at all — exactly the kind of parameterization real reusable IP relies on.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What does pipelining actually trade off against what?",
+      options: [
+        "It reduces both latency and resource usage simultaneously, with no downside",
+        "It typically increases latency (results take more cycles to appear) in exchange for allowing a higher clock frequency and unchanged (or better) throughput",
+        "It only affects simulation speed, not real hardware behaviour",
+        "It reduces throughput in exchange for lower power consumption",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Once a pipeline is full, what is its throughput compared to an equivalent unpipelined design?",
+      options: [
+        "Always slower, regardless of pipeline depth",
+        "Can be the same — one new result per cycle — even though any individual result now takes longer (more cycles) to appear",
+        "Throughput and latency are always identical in a pipelined design",
+        "Pipelining always doubles throughput regardless of depth",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does a control signal like `enable` need to be pipelined alongside the data, rather than just checked directly at the final stage?",
+      options: [
+        "It doesn't — checking the current value of enable at the final stage is always correct",
+        "By the time a value reaches a later stage, the enable that should apply to it is whatever it was when that value ENTERED the pipeline, not the current cycle's value",
+        "VHDL requires all control signals to be registered, as a language rule",
+        "This only matters for testbenches, never synthesizable RTL",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In `entity mac_unit is generic (DATA_WIDTH : integer := 8; ...)`, what does `:= 8` mean?",
+      options: [
+        "DATA_WIDTH is fixed at 8 and cannot be changed",
+        "8 is the default value, used unless a different value is supplied when the entity is instantiated",
+        "This is a syntax error — generics can't have default values",
+        "It means DATA_WIDTH must always be a multiple of 8",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is a MAC's accumulator typically made very wide (e.g. real DSP48 accumulators are commonly 48 bits) rather than saturated every cycle like Module 5's adder?",
+      options: [
+        "Wide accumulators are actually slower and should be avoided",
+        "Making the accumulator generously wide means overflow essentially can't happen for realistic tap/term counts, avoiding the need to manage it every single cycle",
+        "Saturating logic is illegal to use on an accumulator by VHDL language rules",
+        "There's no real reason — it's purely a historical convention with no technical basis",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) What does a DSP48 slice's built-in pre-adder let you do, at effectively no extra resource cost over a plain multiply?",
+      options: [
+        "Add two samples together before multiplying by a shared coefficient — the mechanism symmetric-coefficient FIR filters exploit",
+        "Automatically pipeline any design without writing register stages",
+        "Perform floating-point instead of fixed-point arithmetic",
+        "Replace the need for an accumulator entirely",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M06;

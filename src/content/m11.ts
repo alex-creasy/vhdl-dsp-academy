@@ -1,0 +1,301 @@
+/* ============================================================
+   Module 11 — Clock Domain Crossing
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M11: Module = {
+  id: "m11",
+  index: 11,
+  group: "INTEGRATION",
+  title: "Clock Domain Crossing",
+  tagline: "Every module so far assumed one clock. Real designs rarely have just one — this is how you safely move a signal between clocks that don't share a common edge.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "11.1 — Why this suddenly matters" },
+    { kind: "prose", html: `<p>Every entity built in this course so far — every register, every FSM, every filter — assumed a single clock
+    domain throughout. Real designs usually don't get that luxury: an ADC running at its own clock, a processing
+    pipeline at another, an AXI or PCIe interface at a third. Any signal crossing between clocks that don't share a
+    known, fixed phase relationship needs explicit handling, or you risk <strong>metastability</strong>.</p>` },
+    { kind: "heading", level: 2, text: "11.2 — What metastability actually is" },
+    { kind: "prose", html: `<p>A flip-flop has a <strong>setup time</strong> and <strong>hold time</strong> — a narrow window around the
+    clock edge during which its input must stay stable, or its behaviour isn't guaranteed. If a signal changes
+    inside that window (which is exactly what happens when a signal crosses from an unrelated clock domain, since
+    there's no guarantee it won't), the flip-flop's output can briefly settle into an unstable voltage between '0'
+    and '1' — <strong>metastability</strong> — before eventually resolving to a valid logic level, usually quickly,
+    but not on any guaranteed schedule.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: A PHYSICAL PICTURE OF METASTABILITY",
+      html: `A useful (if imperfect) mental image: balancing a ball exactly on top of a knife-edge ridge. Nudge it slightly
+      to either side and it rolls decisively down to one stable resting point or the other — but land it precisely
+      on the peak, and it can teeter there for an unpredictable amount of time before finally committing to a side.
+      A flip-flop sampling a signal that changes right during its setup/hold window is in an analogous situation
+      electrically: it's being asked to "decide" 0 or 1 at the exact moment there isn't yet a clear answer. It
+      virtually always resolves to a valid level well before the next stage needs it — the entire point of the
+      double-flop synchronizer (11.3) is giving it that extra clock period of "settling time" before anything
+      downstream depends on the result.`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "AN HONEST LIMITATION OF EVERYTHING IN THIS MODULE",
+      html: `Metastability is a genuinely <strong>analog</strong> phenomenon — a real voltage settling behaviour on real
+      silicon. Digital RTL simulation models every register as an ideal, instantaneous device with no such state.
+      This means <strong>no testbench in this module can demonstrate metastability protection</strong> — only the
+      logical/structural correctness of the circuits that provide it. The actual protection synchronizers give you
+      is a hardware-level statistical guarantee (an extremely low, well-characterized failure probability per
+      transfer), verified through silicon characteristics and timing analysis, not through simulation. Worth
+      knowing this clearly rather than assuming a passing testbench means more than it does.`,
+    },
+    { kind: "heading", level: 2, text: "11.3 — The double-flop synchronizer" },
+    { kind: "prose", html: `<p>The standard technique for a single-bit <strong>level</strong> signal: two flip-flops in series, both
+    clocked by the destination domain, with <strong>no combinational logic between them</strong>. The first flop may
+    go metastable; by the time the second flop samples it — one full clock period later — it has almost certainly
+    resolved to a clean '0' or '1'. That "no logic between them" rule is crucial: any combinational logic sampling a
+    still-metastable value could produce different, inconsistent results on different downstream paths, defeating
+    the entire point.</p>` },
+    {
+      kind: "viz",
+      viz: "cdcSync",
+      config: {},
+      title: "ANIMATED — A SIGNAL CROSSING CLOCK DOMAINS",
+      caption: "async_in changes whenever its own domain feels like it — including right at clk_dst's edge. Stage 1 absorbs that risk; stage 2 samples a full clock period later, by which point it has resolved. Note the honest caveat: simulation can show you the structure, never the metastability itself.",
+    },
+    { kind: "heading", level: 2, text: "11.4 — Why a plain double-flop isn't enough for a pulse" },
+    { kind: "prose", html: `<p>A single-cycle <strong>pulse</strong> is a genuinely different problem: if that one source-domain cycle
+    simply doesn't line up with when the destination clock happens to sample it, the pulse can be missed entirely —
+    silently, with no error, no warning. The standard fix: don't send the pulse itself — <strong>toggle</strong> a
+    bit every time the source event occurs (a level, which can't be "missed" the way a narrow pulse can), double-flop
+    <em>that</em> toggle bit across domains, then detect a <strong>change</strong> in the synchronized copy to
+    regenerate a clean pulse on the destination side. This module's Example 2 is exactly this pattern.</p>` },
+    { kind: "heading", level: 2, text: "11.5 — Multi-bit data: why double-flopping each bit independently fails" },
+    { kind: "prose", html: `<p>If you naively double-flop every bit of a multi-bit bus independently, different bits can resolve on
+    different cycles relative to when the source actually updated the whole bus — producing a genuinely garbled
+    mix of old and new bits that never existed as a real value on either side. This is the <strong>bus coherency
+    problem</strong>, and it's why multi-bit CDC needs a different technique: either a <strong>handshake</strong>
+    (this module's coursework) that only samples data once both sides have agreed it's stable, or (for continuously
+    updating values like FIFO pointers) <strong>Gray coding</strong> — a numbering scheme where only one bit ever
+    changes between consecutive values, so even if bits resolve on slightly different cycles, the result is
+    guaranteed to be either the old or the new value, never a spurious third one. Gray coding is the standard
+    technique behind async FIFOs specifically — worth knowing the name and the idea, even though building a full
+    async FIFO is beyond this module's coursework.</p>` },
+    { kind: "heading", level: 2, text: "11.6 — A handshake, built from pieces you already trust" },
+    { kind: "prose", html: `<p>This module's coursework builds a minimal round-trip request/acknowledge handshake by reusing the
+    already-verified double-flop synchronizer <strong>twice</strong> — once per direction — exactly Module 1's
+    half_adder/full_adder structural composition style, applied to a genuinely new problem.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — MTBF, ASYNC_REG, AND WHEN 2 FLOPS ISN'T ENOUGH",
+      html: `<p style="margin-bottom:10px;">The "virtually certain to have resolved" language in 11.3 has a precise,
+      quantifiable form: a synchronizer's reliability is characterized by its <strong>Mean Time Between Failures
+      (MTBF)</strong> — the average time before a metastable event fails to resolve within the available settling
+      window. MTBF depends on clock frequency, the crossing signal's toggle rate, and the specific flip-flop's
+      silicon characteristics; real designs sometimes use a 3-flop (or deeper) synchronizer chain specifically to
+      push MTBF from "very good" to "effectively never fails across the product's lifetime," at the cost of one
+      extra cycle of latency per stage added.</p>
+      <p style="margin-bottom:0;"><strong>A Vivado-specific practical note:</strong> synchronizer registers need an
+      <code>ASYNC_REG</code> attribute set in the constraints, telling the synthesis and place-and-route tools to
+      keep the synchronizer flops physically close together and exempt from ordinary timing analysis between them
+      (since by design, that path is expected to sometimes violate setup/hold — that's the entire premise of CDC).
+      Without it, the tools might "optimize" your carefully-built synchronizer in ways that break the very property
+      it exists to provide.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Double-flop synchronizer" },
+    { kind: "prose", html: `<p>The fundamental building block: two registers in series, destination-clocked, nothing between them.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_sync_2ff.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk_dst)
+begin
+    if rising_edge(clk_dst) then
+        stage1 <= async_in;  -- may briefly go metastable in real hardware
+        stage2 <= stage1;    -- by now, virtually certain to have resolved
+    end if;
+end process;
+
+sync_out <= stage2;`,
+    },
+    { kind: "run", exercise: "ex1_sync_2ff", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Pulse synchronizer (toggle + edge detect)" },
+    { kind: "prose", html: `<p>Solves the "pulse might be missed" problem from section 11.4, built directly on top of Example 1's
+    structure.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/11-clock-domain-crossing/examples/ex2_pulse_sync.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_pulse_sync.vhd (core)",
+      lang: "vhdl",
+      source: `-- source domain: toggle on every pulse
+if pulse_in = '1' then
+    toggle_reg <= not toggle_reg;
+end if;
+
+-- destination domain: double-flop the toggle bit, then detect a change
+sync1 <= toggle_reg;
+sync2 <= sync1;
+sync2_delayed <= sync2;
+
+pulse_out <= sync2 xor sync2_delayed;`,
+    },
+    { kind: "run", exercise: "ex2_pulse_sync", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "A DIFFERENT KIND OF TESTBENCH",
+      html: `This example's testbench uses two genuinely independent clocks with unrelated periods, and checks something
+      deliberately robust — "exactly one destination pulse occurred, somewhere in a generous window" — rather than
+      an exact cycle number. That's a more honest way to verify cross-domain behaviour than pinning down fragile
+      exact timing that isn't really the point.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Drive Example 2 with two source pulses spaced only 1 source-domain cycle apart (rather than the testbench's
+      well-separated ones) and observe what happens at the output. Because the toggle bit only has two states, two
+      pulses that occur faster than the synchronizer can propagate a change can merge into what looks like a single
+      destination event — a real limitation of the toggle technique worth seeing directly, not just being told
+      about.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Round-Trip Request/Acknowledge Handshake" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Two instances of Example 1's already-proven <code>sync_2ff</code>,
+    wired in opposite directions, form a minimal complete handshake.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>sync_2ff</code> once to synchronize <code>req_in</code> (a level, held by the source
+      side — deliberately avoiding pulse-timing complexity) into the destination domain, producing
+      <code>req_seen_dst_i</code>.</li>
+      <li>Instantiate a <strong>second</strong> <code>sync_2ff</code> to synchronize
+      <code>req_seen_dst_i</code> back into the source domain, producing <code>ack_out</code>. This is the
+      acknowledge path — the destination automatically "echoes" its awareness of the request back to the source.</li>
+    </ol>
+
+<p>The component's port named <code>clk_dst</code> just means "whichever domain you're synchronizing INTO" —
+    for the second instance, that's genuinely the source domain, even though the generic port name doesn't change.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/11-clock-domain-crossing/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/11-clock-domain-crossing/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "Also needed: (compile this too)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m11", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "reqsync", label: "request correctly synchronized into the destination domain" },
+        { id: "acksync", label: "acknowledge correctly synchronized back into the source domain" },
+        { id: "deassert", label: "both correctly return low once the request is deasserted" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean — all checks report PASS" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/11-clock-domain-crossing/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>busy</code> output (source domain) that goes high the moment <code>req_in</code> is asserted and
+      only returns low once <code>ack_out</code> confirms the destination has seen it AND <code>req_in</code> has
+      been deasserted again — a proper return-to-zero handshake that prevents the source from starting a second
+      request before the first one has genuinely completed round-trip. This is the kind of guard real handshake-based
+      CDC logic needs once more than one request might ever be in flight.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What can RTL simulation actually verify about a clock domain crossing synchronizer?",
+      options: [
+        "It can fully verify metastability protection, exactly like real hardware testing",
+        "Only the circuit's logical/structural correctness — metastability itself is an analog phenomenon that digital simulation cannot model at all",
+        "Nothing useful — simulating CDC circuits is pointless",
+        "It can verify metastability only if the clock periods are chosen to be very different",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does a double-flop synchronizer need NO combinational logic between the two flip-flops?",
+      options: [
+        "It's just a style preference with no functional effect",
+        "Combinational logic sampling a still-possibly-metastable value from the first flop could produce different, inconsistent results on different paths, defeating the synchronizer's purpose",
+        "VHDL doesn't allow logic between two registers in the same process",
+        "It would only matter if the two flip-flops used different clocks",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why can't a single-cycle pulse just be double-flopped directly, the way a level signal can?",
+      options: [
+        "Pulses work fine with a plain double-flop — no special handling needed",
+        "If the source pulse's one cycle doesn't line up with when the destination clock samples it, the pulse can be silently missed entirely",
+        "Double-flopping is only defined for buses, never single bits",
+        "Pulses need three flip-flops instead of two, not a different technique",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What goes wrong if you double-flop each bit of a multi-bit bus independently?",
+      options: [
+        "Nothing — this is the standard, correct technique for multi-bit CDC",
+        "Different bits can resolve on different cycles relative to the source's update, producing a garbled combination of old and new bits that never existed as a real value",
+        "It works, but uses twice as many flip-flops as necessary",
+        "It only fails if the bus is wider than 8 bits",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What property does Gray coding give a value's binary representation that makes it useful for CDC?",
+      options: [
+        "It makes the value's magnitude easier to compare",
+        "Only one bit changes between any two consecutive values, so even if bits resolve on slightly different cycles, a synchronizer reads either the old or new value — never a spurious third one",
+        "It automatically corrects any bit errors that occur",
+        "It reduces the number of bits needed to represent large values",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) What does the ASYNC_REG attribute tell Vivado's synthesis and implementation tools about a synchronizer's flip-flops?",
+      options: [
+        "To keep them physically close together and exempt the path between them from ordinary setup/hold timing analysis, since that path is expected to occasionally violate timing by design",
+        "To run them at a higher clock frequency than the rest of the design",
+        "To duplicate them automatically for redundancy",
+        "It has no effect and exists only for documentation purposes",
+      ],
+      correct: 0,
+    },
+  ],
+};
+
+export default M11;

@@ -1,0 +1,306 @@
+/* ============================================================
+   Module 18 — SPI Communication
+
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
+   ============================================================ */
+
+import type { Module } from "../schema";
+
+const M18: Module = {
+  id: "m18",
+  index: 18,
+  group: "EMBEDDED INTERFACES",
+  title: "SPI Communication",
+  tagline: "Full-duplex, no framing overhead, and a genuinely new idea UART never needed: agreeing on exactly when the clock ticks.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "18.1 — What SPI is, and how it differs from UART" },
+    { kind: "prose", html: `<p><strong>SPI</strong> (Serial Peripheral Interface) is a synchronous serial protocol — unlike UART (Module
+    16), there IS a shared clock wire. Four signals: <strong>SCLK</strong> (the shared clock, driven by the
+    master), <strong>MOSI</strong> (Master Out, Slave In), <strong>MISO</strong> (Master In, Slave Out), and
+    <strong>CS_N/SS_N</strong> (Chip Select, active low — the master asserts this to say "this transaction is for
+    you specifically"). Because there's a shared clock, SPI needs no start/stop bits and no baud-rate agreement at
+    all — the clock itself tells both sides exactly when to shift.</p>` },
+    { kind: "heading", level: 2, text: "18.2 — Full duplex: both directions, every clock" },
+    { kind: "prose", html: `<p>The genuinely new idea versus UART: SPI is <strong>full-duplex</strong> — on every single clock edge, a bit
+    shifts OUT on MOSI at the exact same time a bit shifts IN from MISO. There's no "your turn, my turn"; both
+    directions move together, every clock, for as long as CS_N stays asserted. Structurally, a master and a slave
+    are just two shift registers with their inputs and outputs cross-wired through MOSI and MISO — shift one bit out
+    of each, into the other, on every clock.</p>` },
+    { kind: "heading", level: 2, text: "18.3 — CPOL/CPHA: the four \"modes\"" },
+    { kind: "prose", html: `<p>Two independent bits configure exactly when data changes and when it's sampled:
+    <strong>CPOL</strong> (Clock Polarity) sets whether SCLK idles low (0) or high (1);
+    <strong>CPHA</strong> (Clock Phase) sets whether data is sampled on the clock's first edge after CS_N asserts
+    (0) or its second (1). Four combinations, four "modes" — Mode 0 (CPOL=0, CPHA=0), the one this module's examples
+    implement, is by far the most common default.</p>` },
+    {
+      kind: "viz",
+      viz: "spiModes",
+      config: {},
+      title: "INTERACTIVE — TOGGLE CPOL/CPHA, WATCH THE SAMPLING EDGE MOVE",
+      caption: "Flip CPOL and CPHA independently and watch where SCLK idles and exactly which edge MOSI is sampled on. This module's examples are locked to Mode 0 (both off) — the other three modes exist because different peripherals were designed around different conventions, and there's no way to guess which one a given chip expects without reading its datasheet.",
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: WHY MODE MATTERS AT ALL",
+      html: `Sample on the wrong edge and every bit you read back is either stale (the previous bit) or premature (the
+      next one hasn't settled yet) — SPI has no framing bits to catch this the way a UART's stop bit at least hints
+      something went wrong. Getting CPOL/CPHA wrong for a real peripheral typically doesn't look like an obvious
+      error at all — it looks like plausible-but-wrong data, which is exactly why every SPI peripheral's datasheet
+      states its required mode explicitly, and why checking it first is worth the 30 seconds it takes.`,
+    },
+    { kind: "heading", level: 2, text: "18.4 — MSB first (the opposite of UART)" },
+    { kind: "prose", html: `<p>SPI shifts <strong>MSB first</strong> — the opposite convention from UART's LSB-first framing (Module 16).
+    Worth committing to memory precisely, since mixing the two up produces a byte that's bit-reversed rather than
+    simply wrong, a bug that's surprisingly easy to misdiagnose as something else entirely.</p>` },
+    {
+      kind: "code",
+      name: "shift_msb_first.vhd",
+      lang: "vhdl",
+      source: `-- both master and slave: shift LEFT, discarding the old top bit
+-- (already sent), inserting the newly sampled bit at the bottom
+shift_reg <= shift_reg(6 downto 0) & sampled_bit;`,
+    },
+    { kind: "heading", level: 2, text: "18.5 — Chip select: framing a transaction, not a bit" },
+    { kind: "prose", html: `<p>Where UART frames every single byte with its own start/stop bits, SPI's CS_N frames an entire
+    <strong>transaction</strong> — one byte, or a whole multi-byte burst, all under one CS_N assertion. This is also
+    how SPI supports multiple peripherals on one shared SCLK/MOSI/MISO bus: give each peripheral its own CS_N line,
+    and only the one currently selected pays any attention to the clock at all.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHY A DESELECTED SLAVE MUST IGNORE THE CLOCK",
+      html: `This module's <code>spi_slave_loopback</code> example makes this explicit: its process is sensitive to both
+      <code>sclk</code> AND <code>cs_n</code>, and only actually shifts on a clock edge when <code>cs_n='0'</code>.
+      On a real shared bus, several slaves' SCLK and MOSI lines are all tied together — if a deselected slave shifted
+      on every clock edge regardless of its own CS_N, it would corrupt its own register with data meant for a
+      completely different peripheral. Respecting chip select isn't optional politeness; it's what makes a shared
+      bus with multiple slaves possible at all.`,
+    },
+    { kind: "heading", level: 2, text: "18.6 — What this module doesn't cover" },
+    { kind: "prose", html: `<p>Real SPI controllers commonly support all four CPOL/CPHA modes at runtime (a generic or register field, not a
+    fixed choice), <strong>multiple chip selects</strong> from one controller (addressing several peripherals off
+    one shared bus), and variants like <strong>Dual/Quad SPI</strong> (using 2 or 4 data lines simultaneously for
+    higher throughput, common on flash memory chips). This module's examples fix Mode 0 and a single slave — enough
+    to build the full-duplex shift-register mechanism correctly, which is the same mechanism every variant builds
+    on.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHERE SPI SHOWS UP IN PRACTICE",
+      html: `SPI's simplicity (just shift registers and a shared clock, no baud-rate negotiation) makes it the default
+      choice for high-speed, short-distance, chip-to-chip links: ADCs, DACs, SD cards, flash memory, and countless
+      sensor ICs all default to SPI specifically because it needs almost no logic to implement and can run
+      considerably faster than a typical UART.`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — SPI Master (Mode 0)" },
+    { kind: "prose", html: `<p>Generates SCLK, shifts <code>tx_data</code> out on MOSI MSB-first, and simultaneously shifts whatever arrives
+    on MISO into <code>rx_data</code> — full duplex, in the same 8 clocks.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/18-spi-communication/examples/ex1_spi_master.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex1_spi_master.vhd (core)",
+      lang: "vhdl",
+      source: `when HIGH_HALF =>
+    sclk_reg <= '1';
+    if phase_count = 0 then
+        -- sample miso right as we enter the high half — CPHA=0's
+        -- "sample on the leading edge" rule
+        shift_reg <= shift_reg(6 downto 0) & miso;
+    end if;
+    if phase_count = HALF_PERIOD - 1 then
+        ...
+        mosi_reg <= shift_reg(7);  -- present next bit for the coming low half`,
+    },
+    { kind: "run", exercise: "ex1_spi_master", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `A cycle-accurate model of this exact FSM confirms the full 32-cycle transfer in advance: it checks
+      <code>mosi</code> reproduces 0x5A MSB-first across all 32 cycles, <code>cs_n</code> stays low the entire
+      transfer, and <code>rx_data</code> lands exactly 0xC3 (a fixed pattern presented on <code>miso</code>) the
+      instant the transfer completes.`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — SPI Slave (loopback shift register)" },
+    { kind: "prose", html: `<p>Clocked entirely by an external <code>sclk</code> — a real slave has no clock of its own. Preloads a byte to
+    shift out on <code>miso</code> while shifting whatever arrives on <code>mosi</code> into the very same register.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_spi_slave_loopback.vhd (core)",
+      lang: "vhdl",
+      source: `process (sclk, cs_n)
+begin
+    if cs_n = '1' then
+        shift_reg <= preload_data;              -- reload while deselected
+    elsif rising_edge(sclk) then
+        shift_reg <= shift_reg(6 downto 0) & mosi;  -- sample + shift together
+    end if;
+end process;
+miso <= shift_reg(7);`,
+    },
+    { kind: "run", exercise: "ex2_spi_slave_loopback", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It hand-drives 8 clock edges directly (this entity has no clock port of its own to free-run), confirming
+      <code>miso</code> reveals the preloaded byte's bits MSB-first as they're shifted, and that after all 8 clocks
+      the register has been entirely displaced by the incoming byte — <code>received_data</code> ends up exactly
+      equal to whatever came in on <code>mosi</code>.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Add a second <code>spi_slave_loopback</code> instance to Example 2's testbench with its own, separate
+      <code>cs_n</code> signal held permanently high (deselected) throughout the whole test, sharing the same
+      <code>sclk</code>/<code>mosi</code> wires as the real one. Confirm its <code>received_data</code> never
+      changes from its own <code>preload_data</code> — direct, hands-on proof of Section 18.5's claim that a
+      deselected slave on a shared bus genuinely ignores the clock.`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Connect an SPI Master to an SPI Slave" },
+    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Wire Example 1 directly to Example 2. Because SPI is genuinely
+    full-duplex, this single connected transfer moves data both ways at once.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Declare four internal signals: <code>sclk_w</code>, <code>mosi_w</code>, <code>miso_w</code>,
+      <code>cs_w</code> (all std_logic).</li>
+      <li>Instantiate <code>spi_master</code>, with its <code>sclk</code>/<code>mosi</code>/<code>cs_n</code> outputs
+      driving your three matching internal signals, and its <code>miso</code> input driven FROM
+      <code>miso_w</code>.</li>
+      <li>Instantiate <code>spi_slave_loopback</code>, with its <code>cs_n</code>/<code>sclk</code>/<code>mosi</code>
+      inputs driven FROM the SAME three signals, and its <code>miso</code> output driving
+      <code>miso_w</code> (the "flows backward" connection).</li>
+    </ol>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHAT SHOULD HAPPEN",
+      html: `In the same 8 clocks: the master's <code>tx_data</code> ends up in the slave's <code>received_data</code>,
+      AND the slave's <code>preload_data</code> ends up in the master's <code>rx_data</code> — both bytes crossing
+      at once, exactly what "full duplex" means in practice.`,
+    },
+    {
+      kind: "fileRef",
+      label: "Also needed: both example files (compile all four together)",
+      files: [
+        { path: "modules/18-spi-communication/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/18-spi-communication/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
+    },
+    { kind: "run", exercise: "coursework_m18", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "signals", label: "sclk_w, mosi_w, miso_w, cs_w declared" },
+        { id: "master", label: "spi_master instantiated and wired correctly" },
+        { id: "slave", label: "spi_slave_loopback instantiated, miso wired \"backward\"" },
+        { id: "testbench", label: "coursework_tb.vhd reports both bytes swapped correctly" },
+      ],
+    },
+    {
+      kind: "solution",
+      files: [
+        "modules/18-spi-communication/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>NUM_BYTES</code> generic to a copy of the master, sending several bytes back-to-back under one
+      continuous <code>cs_n</code> assertion (only releasing chip select after the LAST byte) instead of one byte
+      per transaction. This is exactly how a real multi-byte SPI burst (e.g. reading several flash memory bytes in
+      one transaction) works, and it only needs an outer byte-counter wrapped around this module's existing
+      per-bit shifting logic.`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What is the key structural difference between SPI and UART?",
+      options: [
+        "SPI can only send one bit total, ever",
+        "SPI has a shared clock line (SCLK) — no baud-rate agreement or start/stop framing needed, unlike UART's clockless, framed approach",
+        "SPI is asynchronous and UART is synchronous",
+        "There is no meaningful difference between them",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does 'full duplex' mean in the context of SPI?",
+      options: [
+        "Data can only travel one direction at a time, alternating",
+        "A bit shifts OUT on MOSI at the exact same time a bit shifts IN on MISO, every single clock edge",
+        "The clock runs at double the normal frequency",
+        "Two separate clock wires are required",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What do CPOL and CPHA together determine?",
+      options: [
+        "The baud rate of the transfer",
+        "Whether SCLK idles high or low (CPOL) and which clock edge data is sampled on (CPHA) — together defining one of SPI's four 'modes'",
+        "Whether the transfer is MSB-first or LSB-first",
+        "The number of chip-select lines available",
+      ],
+      correct: 1,
+    },
+    {
+      q: "SPI shifts data MSB-first. Why does mixing this up with UART's LSB-first convention produce a particularly confusing bug?",
+      options: [
+        "It doesn't — both conventions are actually identical",
+        "The resulting byte is bit-reversed rather than simply wrong, which can look like plausible-but-incorrect data rather than an obvious failure",
+        "It causes an immediate simulation crash, so it's always obvious",
+        "It only affects the clock frequency, not the data",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why must a DESELECTED SPI slave on a shared bus ignore clock edges entirely, per this module's theory?",
+      options: [
+        "It doesn't need to — CS_N has no effect on the slave's shift register",
+        "Several slaves' SCLK/MOSI lines are tied together on a shared bus; if a deselected slave still shifted on every clock, it would corrupt its own register with data meant for a different peripheral",
+        "Ignoring the clock while deselected saves power but has no correctness purpose",
+        "Only the master needs to check chip select, never the slave",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) This module's examples only implement Mode 0 (CPOL=0, CPHA=0). What's the practical consequence of connecting to a real peripheral that requires a different mode?",
+      options: [
+        "Nothing — all four modes are electrically identical",
+        "Data would likely be sampled on the wrong edge, producing stale or premature bit values — plausible-looking but wrong data, with no framing bits (unlike UART) to signal that anything went wrong",
+        "The peripheral would refuse to power on",
+        "SPI automatically detects and adapts to any peripheral's required mode",
+      ],
+      correct: 1,
+    },
+  ],
+};
+
+export default M18;
