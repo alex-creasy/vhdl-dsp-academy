@@ -13,3 +13,7 @@ vivado_projects/
 
 # Local machine-specific Vivado path — yours won't match anyone else's
 waveform_config.json
+
+# Python bytecode
+__pycache__/
+*.pyc
