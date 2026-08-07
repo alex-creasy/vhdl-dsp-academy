@@ -21,6 +21,12 @@
     "test:vcd": "node --experimental-strip-types tools/test_vcd.ts"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.7.1",
+    "@codemirror/language": "^6.10.3",
+    "@codemirror/legacy-modes": "^6.4.1",
+    "@codemirror/state": "^6.4.1",
+    "@codemirror/view": "^6.34.1",
+    "@lezer/highlight": "^1.2.1",
     "preact": "^10.24.3",
     "zod": "^3.23.8"
   },

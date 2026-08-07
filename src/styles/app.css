@@ -87,6 +87,34 @@
   tab-size: 4;
 }
 .code-body.code-missing { color: var(--signal-warn); }
+
+/* ---------- editable code blocks ---------- */
+
+.code-block.editing { border-color: var(--signal-clk); }
+.code-dirty { color: var(--signal-warn); font-size: 14px; line-height: 1; }
+.cm-host { background: var(--bg-void); }
+.code-editbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--bg-panel-raised);
+  border-top: 1px solid var(--grid-line);
+}
+.code-editbar .btn-run,
+.code-editbar .btn-secondary { padding: 4px 12px; font-size: 10.5px; }
+.code-editbar button:disabled { opacity: 0.45; cursor: default; }
+.code-editnote {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  font-style: normal;
+}
+.code-editnote em { font-style: normal; }
+.code-editnote .ok { color: var(--signal-high); }
+.code-editnote .err { color: var(--signal-warn); }
 .code-caption {
   padding: 8px 14px;
   border-top: 1px solid var(--grid-line);

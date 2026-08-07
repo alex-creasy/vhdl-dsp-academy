@@ -88,6 +88,48 @@ export async function run(exercise: string, gui = false): Promise<RunResult> {
   return (await r.json()) as RunResult;
 }
 
+/* ---------------------------------------------------------------- editing */
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await r.json().catch(() => null)) as { error?: string } | null;
+  if (!r.ok) throw new Error(data?.error || `Request failed (HTTP ${r.status}).`);
+  return data as T;
+}
+
+export interface SaveResult {
+  ok: true;
+  file: string;
+  bytes: number;
+  hasBackup: boolean;
+}
+
+/**
+ * Write an edited file back to disk.
+ *
+ * `file` must be one the named exercise already declares — the helper
+ * checks membership against exercises.json and refuses anything else.
+ * Passing a path the exercise doesn't list is an error, not a way in.
+ */
+export function saveFile(exercise: string, file: string, content: string) {
+  return postJson<SaveResult>("/api/save", { key: exercise, file, content });
+}
+
+export interface RevertResult {
+  ok: true;
+  file: string;
+  content: string;
+}
+
+/** Restore the pristine copy taken before the first edit. */
+export function revertFile(exercise: string, file: string) {
+  return postJson<RevertResult>("/api/revert", { key: exercise, file });
+}
+
 /** The xvhdl/xelab/xsim sequence, for copying into a Vivado shell by hand. */
 export function commandsFor(
   files: string[],

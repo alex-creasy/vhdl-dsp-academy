@@ -1,15 +1,21 @@
 /* ============================================================
-   CodeBlock.tsx — a syntax-highlighted listing.
+   CodeBlock.tsx — a syntax-highlighted listing, optionally editable.
 
    When the block names a `file`, the source is read from the single
    on-disk copy (src/lib/vhdl.ts) rather than from a pasted duplicate.
    That's the whole point: what you read here is what the RUN button
    compiles.
+
+   The same property is what makes editing safe to offer. Because the
+   listing IS the file, an edit here is an edit to the thing that gets
+   simulated -- there's no second copy to drift out of step.
    ============================================================ */
 
 import { useState } from "preact/hooks";
 import { tokenizeVHDL } from "~/lib/highlight";
 import { vhdlSource, hasVhdl, baseName } from "~/lib/vhdl";
+import { saveFile, revertFile } from "~/lib/api";
+import Editor from "./Editor";
 
 interface Props {
   file?: string;
@@ -17,27 +23,47 @@ interface Props {
   source?: string;
   lang?: "vhdl" | "tcl" | "bat" | "text";
   caption?: string;
+  /** Exercise this file belongs to. Editing is offered only with one. */
+  exercise?: string;
+  /** False when the helper has no simulator, so saving would be pointless. */
+  canEdit?: boolean;
+  /** Told when the file on disk changed, so a stale run result can be cleared. */
+  onSaved?: () => void;
 }
 
-export default function CodeBlock({ file, name, source, lang = "vhdl", caption }: Props) {
+export default function CodeBlock({
+  file, name, source, lang = "vhdl", caption, exercise, canEdit = false, onSaved,
+}: Props) {
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
 
-  let code: string;
+  let onDisk: string;
   let label: string;
   let missing = false;
 
   if (file) {
     label = baseName(file);
     if (hasVhdl(file)) {
-      code = vhdlSource(file);
+      onDisk = vhdlSource(file);
     } else {
       missing = true;
-      code = `-- File not found on disk:\n--   ${file}`;
+      onDisk = `-- File not found on disk:\n--   ${file}`;
     }
   } else {
     label = name ?? "snippet";
-    code = source ?? "";
+    onDisk = source ?? "";
   }
+
+  const code = draft ?? onDisk;
+  const dirty = draft !== null && draft !== onDisk;
+  // A testbench is the grading contract. Editable if you insist, but the
+  // point of the exercise is to make it pass, not to change what it asks.
+  const isTestbench = /_tb\.vhd$/.test(file ?? "");
+  const editable = Boolean(file && exercise && canEdit && !missing);
 
   const copy = () => {
     navigator.clipboard.writeText(code).then(
@@ -49,18 +75,111 @@ export default function CodeBlock({ file, name, source, lang = "vhdl", caption }
     );
   };
 
+  const save = async () => {
+    if (!file || !exercise || draft === null) return;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const r = await saveFile(exercise, file, draft);
+      setStatus(`saved · ${r.bytes} bytes`);
+      onSaved?.();
+      // The bundled copy of the file is now stale until the dev server
+      // reloads; keep showing the draft so the page doesn't appear to
+      // discard what was just written.
+      setTimeout(() => setStatus(""), 2500);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revert = async () => {
+    if (!file || !exercise) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await revertFile(exercise, file);
+      setDraft(r.content);
+      setStatus("reverted to original");
+      onSaved?.();
+      setTimeout(() => setStatus(""), 2500);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <figure class="code-block">
+    <figure class={`code-block${editing ? " editing" : ""}`}>
       <div class="code-head">
         <span class="code-name">{label}</span>
-        {file && <span class="code-path" title={file}>{file}</span>}
+        {dirty && <span class="code-dirty" title="unsaved changes">●</span>}
+        {file && (
+          <span class="code-path" title={file}>
+            {file}
+          </span>
+        )}
+        {editable && (
+          <button
+            class="code-copy"
+            type="button"
+            onClick={() => {
+              if (editing && dirty) return; // don't drop unsaved work
+              setEditing(!editing);
+              if (editing) setDraft(null);
+            }}
+            title={editing && dirty ? "Save or revert first" : undefined}
+            disabled={editing && dirty}
+          >
+            {editing ? "DONE" : "✎ EDIT"}
+          </button>
+        )}
         <button class="code-copy" onClick={copy} type="button">
           {copied ? "COPIED" : "COPY"}
         </button>
       </div>
-      <pre class={`code-body${missing ? " code-missing" : ""}`}>
-        <code>{lang === "vhdl" ? highlight(code) : code}</code>
-      </pre>
+
+      {editing ? (
+        <Editor value={code} onChange={setDraft} onSave={save} />
+      ) : (
+        <pre class={`code-body${missing ? " code-missing" : ""}`}>
+          <code>{lang === "vhdl" ? highlight(code) : code}</code>
+        </pre>
+      )}
+
+      {editing && (
+        <div class="code-editbar">
+          <button class="btn-run" type="button" onClick={save} disabled={!dirty || busy}>
+            {busy ? "…" : "SAVE"}
+          </button>
+          <button
+            class="btn-secondary"
+            type="button"
+            onClick={() => setDraft(null)}
+            disabled={!dirty || busy}
+          >
+            DISCARD
+          </button>
+          <button class="btn-secondary" type="button" onClick={revert} disabled={busy}>
+            REVERT TO ORIGINAL
+          </button>
+          <span class="code-editnote">
+            {error ? (
+              <em class="err">{error}</em>
+            ) : status ? (
+              <em class="ok">{status}</em>
+            ) : isTestbench ? (
+              "this is the testbench — it defines what passing means"
+            ) : (
+              "Ctrl+S to save · run the exercise below to see the effect"
+            )}
+          </span>
+        </div>
+      )}
+
       {caption && <figcaption class="code-caption">{caption}</figcaption>}
     </figure>
   );

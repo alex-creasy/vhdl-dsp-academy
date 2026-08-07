@@ -9,6 +9,7 @@
 
 import type { Block } from "~/schema";
 import type { HelperStatus } from "~/lib/api";
+import { EXERCISES } from "~/lib/exercises";
 import CodeBlock from "./CodeBlock";
 import RunPanel from "./RunPanel";
 import Viz from "./Viz";
@@ -23,6 +24,21 @@ interface Props {
 }
 
 export default function Blocks({ blocks, helper, checks, onToggleCheck }: Props) {
+  // Which exercise owns each code block?
+  //
+  // A code block doesn't name an exercise — it names a file — but saving
+  // requires an exercise key, because that's what the helper's allowlist
+  // is keyed on. Resolve it here by matching the file against each
+  // exercise's declared file list. A file that belongs to no exercise
+  // simply isn't editable, which is the right default: the helper would
+  // refuse the write anyway.
+  const ownerOf = (path: string): string | undefined => {
+    for (const [key, ex] of Object.entries(EXERCISES)) {
+      if (ex.files.some((f) => f === path)) return key;
+    }
+    return undefined;
+  };
+
   return (
     <>
       {blocks.map((b, i) => (
@@ -32,6 +48,7 @@ export default function Blocks({ blocks, helper, checks, onToggleCheck }: Props)
           helper={helper}
           checks={checks}
           onToggleCheck={onToggleCheck}
+          ownerOf={ownerOf}
         />
       ))}
     </>
@@ -43,7 +60,9 @@ function BlockView({
   helper,
   checks,
   onToggleCheck,
-}: { block: Block } & Omit<Props, "blocks">) {
+  ownerOf,
+}: { block: Block; ownerOf: (path: string) => string | undefined } &
+   Omit<Props, "blocks">) {
   switch (b.kind) {
     case "prose":
       return <div class="prose" dangerouslySetInnerHTML={{ __html: b.html }} />;
@@ -67,6 +86,8 @@ function BlockView({
           source={b.source}
           lang={b.lang}
           caption={b.caption}
+          exercise={b.file ? ownerOf(b.file) : undefined}
+          canEdit={helper.available && helper.backend !== null}
         />
       );
 
@@ -103,6 +124,8 @@ function BlockView({
       return <Checklist items={b.items} checks={checks} onToggle={onToggleCheck} />;
 
     case "solution":
+      // Reference solutions stay read-only: editing the answer you were
+      // given isn't an exercise.
       return <Solution html={b.html} files={b.files} />;
 
     default: {

@@ -209,7 +209,34 @@ or `{"vcd": false}` in `waveform_config.json`.
 
 ---
 
-## 7. Next
+## 7. Editing VHDL in the app
+
+Any code block backed by a real file shows an **✎ EDIT** button when the
+helper is running with a simulator. Editing gives you CodeMirror with VHDL
+syntax, `Ctrl+S` to save, and **REVERT TO ORIGINAL** to undo everything.
+
+The loop this closes: read the example → change it → run it → look at the
+waveform → understand why it changed, without leaving the page.
+
+**Why it's safe.** `/api/save` will only accept a file the named exercise
+already declares in `exercises.json` — a membership test against a generated
+manifest, not pattern-matching a string the page supplied. The set of writable
+paths is fixed by the manifest and cannot be widened by a request. A localhost
+helper that will write an arbitrary path is an arbitrary-file-write hole
+reachable from any browser tab, so this is the tightest allowlist in the
+project. 21 tests cover it, 10 of them refusals.
+
+The first edit of a file leaves a `<file>.vhd.orig` beside it (gitignored) so
+revert works even without git.
+
+Two things are read-only on purpose: **reference solutions** (editing the
+answer you were given isn't an exercise) and **anything the helper can't
+reach**. Testbenches *are* editable but flagged — they define what passing
+means, so changing one changes the grading contract rather than the design.
+
+---
+
+## 8. Next
 
 Stage 3: the in-app waveform viewer fed by those VCDs, and a CodeMirror editor
 so you can edit VHDL without leaving the app. See `ARCHITECTURE_REVIEW.md`.
