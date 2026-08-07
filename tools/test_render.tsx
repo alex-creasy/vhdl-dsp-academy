@@ -67,12 +67,19 @@ define("removeEventListener", w.removeEventListener.bind(w));
 define("fetch", async () => { throw new Error("no helper in tests"); });
 
 // h and Fragment come from the same dynamic import so preact still
-// loads AFTER the DOM globals above. The @jsx pragmas at the top of this
-// file point esbuild at them: tsx does not pick up the tsconfig's
-// jsx/jsxImportSource settings, so without the pragmas it emits classic
-// React.createElement calls and every mount dies on "React is not
-// defined". Vite reads the tsconfig properly, so app code needs none of
-// this -- it is a quirk of running .tsx through tsx directly.
+// loads AFTER the DOM globals above. The pragma comments at the top of
+// the file point esbuild at them: tsx does not pick up the tsconfig's
+// jsx settings, so without them it emits classic React.createElement
+// calls and every mount dies on "React is not defined". Vite reads the
+// tsconfig properly, so app code needs none of this.
+//
+// CAUTION, and this cost a round trip: esbuild scans EVERY comment for
+// the factory pragma and takes the following token as the function name.
+// An earlier version of this note wrote the pragma inline while
+// explaining it, which silently set the factory to the next word and
+// produced "pragmas is not defined". Do not name it in prose. Same trap
+// as writing a star-slash inside a block comment, which is documented in
+// src/lib/vhdl.ts for the same reason.
 const { render, h, Fragment } = await import("preact");
 void h; void Fragment;  // referenced only by the compiled JSX
 
