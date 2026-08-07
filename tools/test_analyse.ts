@@ -12,10 +12,11 @@
 
 import { parseVcd } from "../src/lib/vcd.ts";
 import { Q } from "../src/lib/fixed.ts";
-import { fir } from "../src/lib/reference.ts";
+import { fir, cicDecimate, runningSum, iirLeaky } from "../src/lib/reference.ts";
 import {
   clockEdges, sampleAt, compare, estimateLatency, likelyClock,
 } from "../src/lib/analyse.ts";
+import { errorSeries } from "../src/lib/plot.ts";
 
 let fails = 0;
 function chk(name: string, got: unknown, want: unknown, tol?: number) {
@@ -199,6 +200,169 @@ const scaled = compare({ ...tbOpts, inputSkew: 1000, fullScale: 8191 });
 chk("ENOB reported when full scale is known", typeof scaled.error.enob, "number");
 chk("and it is a plausible figure for 14 bits",
   scaled.error.enob! > 8 && scaled.error.enob! < 14, true);
+
+/* ------------------------------------------- reset and valid gating ----
+   A fixture shaped exactly like Module 9's CIC coursework: a reset held
+   over the first edge, inputs 1..8, R=4, and a valid_out strobe that
+   rises only on the 4th and 8th input. The testbench checks y=10 then
+   y=26 -- the two boxcar sums.
+
+   Both gates are load-bearing here, and each fails in its own way:
+     - without reset, the leading zero shifts every window, giving 6
+       and 22 instead of 10 and 26;
+     - without valid, the comparison reads all eight edges, three
+       quarters of which hold stale data between outputs.
+   ------------------------------------------------------------------- */
+
+const CIC_IN = [1, 2, 3, 4, 5, 6, 7, 8];
+const CIC_OUT = [0, 0, 0, 10, 10, 10, 10, 26];   // held between strobes
+const CIC_VLD = [0, 0, 0, 1, 0, 0, 0, 1];
+
+let cicText = `$timescale 1ps $end
+$scope module tb $end
+$var wire 1 ! clk $end
+$var wire 1 % reset $end
+$var wire 1 & valid_out $end
+$var wire 8 " x_in [7:0] $end
+$var wire 16 # y_out [15:0] $end
+$upscope $end
+$enddefinitions $end
+#0
+0!
+1%
+0&
+b00000000 "
+b0000000000000000 #
+`;
+// Edge 0 is the reset edge: x is still 0 and the design is held.
+cicText += `#5000\n1!\n#6000\n0%\nb${bits(CIC_IN[0]!, 8)} "\n#10000\n0!\n`;
+for (let i = 0; i < CIC_IN.length; i++) {
+  const rise = 15000 + i * 10000;
+  cicText += `#${rise}\n1!\n`;
+  cicText += `b${bits(CIC_OUT[i]!, 16)} #\n${CIC_VLD[i] ? "1" : "0"}&\n`;
+  if (i + 1 < CIC_IN.length) {
+    cicText += `#${rise + 1000}\nb${bits(CIC_IN[i + 1]!, 8)} "\n`;
+  }
+  cicText += `#${rise + 5000}\n0!\n`;
+}
+
+const cic = parseVcd(cicText);
+const cs = (n: string) => cic.signals.find((x) => x.name === n)!;
+const cicBase = {
+  clock: cs("clk"), input: cs("x_in"), output: cs("y_out"),
+  inputFormat: Q(8, 0), outputFormat: Q(16, 0),
+  model: (x: number[]) => cicDecimate(x, 4),
+  skew: 1000,
+};
+
+const cicGood = compare({
+  ...cicBase,
+  reset: { signal: cs("reset") },
+  outputValid: { signal: cs("valid_out") },
+});
+chk("reset edge excluded from the stimulus", cicGood.stimulus.slice(0, 8), CIC_IN);
+chk("output read only on valid", cicGood.measured, [10, 26]);
+chk("reference is the two boxcar sums", cicGood.reference.slice(0, 2), [10, 26]);
+chk("gated comparison is exact", cicGood.error.maxAbs, 0);
+chk("reset skip is reported, not silent",
+  cicGood.warnings.some((w) => /reset/.test(w)), true);
+
+// Each gate removed on its own, to show it was doing something.
+const noReset = compare({ ...cicBase, outputValid: { signal: cs("valid_out") } });
+chk("without reset the windows shift", noReset.reference.slice(0, 2), [6, 22]);
+chk("...and a correct design shows error", noReset.error.maxAbs > 0, true);
+
+const noValid = compare({ ...cicBase, reset: { signal: cs("reset") } });
+chk("without valid, stale samples are compared", noValid.measured.slice(0, 4), [0, 0, 0, 10]);
+chk("...which manufactures error too", noValid.error.maxAbs > 0, true);
+
+// Pointing `valid` at a signal that is low on every edge yields no
+// samples at all. That must announce itself: a silent empty comparison
+// would render as a blank plot and a maxAbs of 0, i.e. as SUCCESS.
+const neverValid = compare({ ...cicBase, outputValid: { signal: cs("reset") } });
+chk("a valid that never fires is warned about", 
+  neverValid.warnings.some((w) => /never asserted/.test(w)), true);
+chk("...and compares nothing rather than claiming a match",
+  neverValid.error.n, 0);
+
+/* ------------------------------------------------------- running sum */
+
+chk("runningSum accumulates", runningSum([1, 2, 3, 4]), [1, 3, 6, 10]);
+chk("runningSum of an empty series", runningSum([]), []);
+chk("runningSum handles negatives", runningSum([5, -2, -4]), [5, 3, -1]);
+
+/* --------------------------------------- the claims M08's captions make ----
+   The captions assert specific numbers -- "every sample is LOW", "they
+   separate by a full 32". Content that teaches a wrong number is worse
+   than no content, so the claims are checked here rather than trusted.
+   Fixtures mirror each testbench's timing: reset over edge 0, stimulus
+   applied 1 ns after the edge, output settling on the edge.
+   ------------------------------------------------------------------- */
+
+function resetFixture(
+  xs: number[], ys: number[], xw: number, yw: number,
+): ReturnType<typeof parseVcd> {
+  let t = `$timescale 1ps $end
+$scope module tb $end
+$var wire 1 ! clk $end
+$var wire 1 % reset $end
+$var wire ${xw} " x_in $end
+$var wire ${yw} # y_out $end
+$upscope $end
+$enddefinitions $end
+#0
+0!
+1%
+b${bits(0, xw)} "
+b${bits(0, yw)} #
+`;
+  // Edge 0 under reset; stimulus arrives 1 ns later, as the testbenches do.
+  t += `#5000\n1!\n#6000\n0%\nb${bits(xs[0]!, xw)} "\n#10000\n0!\n`;
+  for (let i = 0; i < xs.length; i++) {
+    const rise = 15000 + i * 10000;
+    t += `#${rise}\n1!\nb${bits(ys[i]!, yw)} #\n`;
+    if (i + 1 < xs.length) t += `#${rise + 1000}\nb${bits(xs[i + 1]!, xw)} "\n`;
+    t += `#${rise + 5000}\n0!\n`;
+  }
+  return parseVcd(t);
+}
+
+// --- ex1: leaky integrator, SHIFT=2, step of 100 ---
+const leaky = resetFixture([100, 100, 100, 100, 100], [25, 43, 57, 67, 75], 8, 9);
+const lg = (n: string) => leaky.signals.find((x) => x.name === n)!;
+const lc = compare({
+  clock: lg("clk"), input: lg("x_in"), output: lg("y_out"),
+  inputFormat: Q(8, 0), outputFormat: Q(9, 0),
+  model: (x) => iirLeaky(x, 0.25),
+  skew: 1000, reset: { signal: lg("reset") },
+});
+chk("leaky: measured is what the testbench checks", lc.measured, [25, 43, 57, 67, 75]);
+chk("leaky: ideal is the exponential approach",
+  lc.reference.map((v) => Number(v.toFixed(4))),
+  [25, 43.75, 57.8125, 68.3594, 76.2695]);
+chk("leaky: the design does NOT match the ideal", lc.error.maxAbs > 0, true);
+// The caption claims every sample is low and the bias is negative.
+chk("leaky: no sample is ever HIGH (truncation only loses)",
+  lc.measured.every((m, i) => m! <= lc.reference[i]!), true);
+chk("leaky: the bias is negative, not noise", lc.error.mean < 0, true);
+chk("leaky: error stays inside a couple of LSB", lc.error.maxAbs < 2, true);
+
+// --- ex2: unbounded accumulator in a 5-bit register ---
+const acc = resetFixture([5, 5, 5, 5, 5], [5, 10, 15, -12, -7], 5, 5);
+const ag = (n: string) => acc.signals.find((x) => x.name === n)!;
+const ac = compare({
+  clock: ag("clk"), input: ag("x_in"), output: ag("y_out"),
+  inputFormat: Q(5, 0), outputFormat: Q(5, 0),
+  model: runningSum, skew: 1000, reset: { signal: ag("reset") },
+});
+chk("accumulator: ideal climbs without bound", ac.reference, [5, 10, 15, 20, 25]);
+chk("accumulator: hardware wraps instead", ac.measured, [5, 10, 15, -12, -7]);
+chk("accumulator: tracks perfectly until it overflows",
+  ac.measured.slice(0, 3), ac.reference.slice(0, 3));
+// The caption claims the gap is exactly 32 -- the full 5-bit number space.
+chk("accumulator: the gap is exactly 2^5", ac.error.maxAbs, 32);
+chk("accumulator: and it never recovers",
+  errorSeries(ac.measured, ac.reference).slice(3), [-32, -32]);
 
 /* ---------------------------------------------------------------- latency */
 

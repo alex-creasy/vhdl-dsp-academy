@@ -205,6 +205,25 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
     },
     { kind: "run", exercise: "coursework_m09", label: "Simulate your coursework attempt" },
     {
+      kind: "analysis",
+      exercise: "coursework_m09",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "valid_out",
+      model: { fn: "cicDecimate", rate: 4 },
+      title: "Your decimator vs the boxcar sums it computes",
+      caption:
+        "Two gates matter here and both change the answer. The reset edge has to be " +
+        "excluded \u2014 include it and every window shifts by one sample, turning " +
+        "the correct sums of 10 and 26 into 6 and 22. And the output is only " +
+        "meaningful when valid_out is high: at R=4 the design holds the previous " +
+        "result for three cycles out of four, so reading every clock edge would " +
+        "compare three parts stale data to one part answer. A decimator is the first " +
+        "design in this course where 'sample the output every cycle' stops being " +
+        "true, and the strobe is how it tells you.",
+    },
+    {
       kind: "checklist",
       items: [
         { id: "integrator", label: "integrator accumulates every cycle, unconditionally" },

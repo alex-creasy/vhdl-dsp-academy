@@ -121,6 +121,38 @@ export interface CompareOptions {
   latency?: number;
   /** Full-scale amplitude, for the ENOB figure. */
   fullScale?: number;
+  /**
+   * Reset signal. The comparison begins on the first edge AFTER this was
+   * last asserted.
+   *
+   * Not cosmetic. A testbench that holds reset over the first edge feeds
+   * a leading sample the design was never allowed to respond to; the
+   * model has no reset and happily processes it, so every later sample
+   * is offset. M09's CIC shows this plainly -- included, the decimated
+   * sums come out 6 and 22; excluded, 10 and 26, which is what the
+   * testbench actually checks.
+   */
+  reset?: { signal: VcdSignal; activeLow?: boolean };
+  /**
+   * Output-valid strobe. Where present, the output is only read on edges
+   * where this is asserted.
+   *
+   * Required for anything that decimates: a CIC at R=4 produces one
+   * meaningful output every fourth cycle and holds stale data in
+   * between. Reading every edge would compare three quarters garbage.
+   * The stimulus is still sampled on every edge, because the model
+   * consumes the full-rate input and does its own decimating.
+   */
+  outputValid?: { signal: VcdSignal; activeLow?: boolean };
+}
+
+/** Is a single-bit signal asserted at time t? */
+function asserted(
+  gate: { signal: VcdSignal; activeLow?: boolean },
+  t: number,
+): boolean {
+  const v = valueAt(gate.signal, t);
+  return v === (gate.activeLow ? "0" : "1");
 }
 
 export function compare(o: CompareOptions): Comparison {
@@ -133,8 +165,42 @@ export function compare(o: CompareOptions): Comparison {
   }
 
   const skew = o.skew ?? 0;
-  const stimulus = sampleAt(o.input, edges, o.inputFormat, o.inputSkew ?? 0);
-  const measured = sampleAt(o.output, edges, o.outputFormat, skew);
+  const inputSkew = o.inputSkew ?? 0;
+
+  // Drop everything up to and including the last edge under reset. The
+  // design was held still through those; the model was not.
+  let live = edges;
+  if (o.reset) {
+    let last = -1;
+    edges.forEach((t, i) => {
+      if (asserted(o.reset!, t + inputSkew)) last = i;
+    });
+    live = edges.slice(last + 1);
+    if (live.length === 0) {
+      warnings.push(
+        `${o.reset.signal.name} is asserted on every clock edge — nothing to compare`,
+      );
+    } else if (last >= 0) {
+      warnings.push(
+        `Skipped ${last + 1} edge(s) held in reset`,
+      );
+    }
+  }
+
+  const stimulus = sampleAt(o.input, live, o.inputFormat, inputSkew);
+
+  // The model always sees the full-rate stimulus; if the design
+  // decimates, the model decimates too and the output is read only where
+  // the design says it means something.
+  const outEdges = o.outputValid
+    ? live.filter((t) => asserted(o.outputValid!, t + skew))
+    : live;
+  if (o.outputValid && outEdges.length === 0) {
+    warnings.push(
+      `${o.outputValid.signal.name} is never asserted — no output samples to compare`,
+    );
+  }
+  const measured = sampleAt(o.output, outEdges, o.outputFormat, skew);
 
   const unknownIn = stimulus.filter((v) => v === null).length;
   if (unknownIn > 0) {
@@ -156,7 +222,7 @@ export function compare(o: CompareOptions): Comparison {
   }
 
   return {
-    times: edges,
+    times: outEdges,
     measured,
     reference,
     stimulus,

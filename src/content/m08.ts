@@ -150,6 +150,24 @@ begin
 end process;`,
     },
     { kind: "run", exercise: "ex1_iir_leaky", label: "Simulate this example" },
+    {
+      kind: "analysis",
+      exercise: "ex1_iir_leaky",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "iirLeaky", alpha: 0.25 },
+      title: "Your integrator vs the exponential it approximates",
+      caption:
+        "SHIFT=2 means alpha = 1/4, so the ideal response to a step of 100 is " +
+        "25, 43.75, 57.81, 68.36, 76.27. Your hardware produces 25, 43, 57, 67, 75. " +
+        "The testbench calls that a PASS \u2014 correctly, because those ARE the right " +
+        "values for this design. But the gap is real and it is not random: every " +
+        "sample is LOW, because a right shift discards the bits it shifts out rather " +
+        "than rounding. Watch the bias figure: it is negative, and a negative bias " +
+        "is the signature of truncation. Rounding instead of truncating would halve " +
+        "the error and centre it on zero, at the cost of an adder.",
+    },
     { kind: "heading", level: 2, text: "Example 2 — Unstable: the pure accumulator" },
     { kind: "prose", html: `<p>The deliberate cautionary counterpart: feedback gain of exactly 1, nothing pulling it back. Deliberately
     small (5-bit) width so you can watch it wrap around within a handful of cycles.</p>` },
@@ -175,6 +193,24 @@ begin
 end process;`,
     },
     { kind: "run", exercise: "ex2_iir_unstable", label: "Simulate this example" },
+    {
+      kind: "analysis",
+      exercise: "ex2_iir_unstable",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "runningSum" },
+      title: "What an accumulator cannot do",
+      caption:
+        "The ideal here is a plain running sum, which for a constant input of 5 " +
+        "climbs forever: 5, 10, 15, 20, 25. Your 5-bit register cannot hold 20. It " +
+        "wraps to -12 and the two traces separate permanently \u2014 not by a " +
+        "rounding error but by a full 32, the width of the number space. This is the " +
+        "one case in the course where the hardware is SUPPOSED to diverge from the " +
+        "model, and seeing the moment it happens is the point. An integrator with no " +
+        "leak has a pole exactly on the unit circle: mathematically marginal, and in " +
+        "fixed point simply unusable without saturation or a bounded input.",
+    },
     {
       kind: "callout",
       tone: "note",

@@ -6,6 +6,10 @@
    arithmetic it approximates — which is the question a design review
    asks, and the one the app couldn't answer before.
 
+   Deliberately thin. Everything with a right answer lives in
+   ~/lib/analyse (the comparison) and ~/lib/plot (the geometry), both of
+   which are tested without a DOM. What's left here is markup.
+
    Needs a VCD, so it only appears after RUN + WAVEFORM. Until then it
    says so rather than rendering an empty frame.
    ============================================================ */
@@ -14,13 +18,17 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { getExercise } from "~/lib/exercises";
 import { parseVcd, formatTime, type Vcd } from "~/lib/vcd";
 import { Q, resolution, maxValue } from "~/lib/fixed";
-import { fir, iirLeaky, cicDecimate } from "~/lib/reference";
+import { fir, iirLeaky, cicDecimate, runningSum } from "~/lib/reference";
 import { compare, estimateLatency, type Comparison } from "~/lib/analyse";
+import {
+  extentOf, buildPath, errorSeries, errorPeak, verdictOf, headroomPercent,
+} from "~/lib/plot";
 
 type ModelSpec =
   | { fn: "fir"; coefficients: number[] }
   | { fn: "iirLeaky"; alpha: number }
-  | { fn: "cicDecimate"; rate: number };
+  | { fn: "cicDecimate"; rate: number }
+  | { fn: "runningSum" };
 
 interface Props {
   /** Exercise whose VCD to analyse. Path is derived from its snapshot. */
@@ -34,6 +42,10 @@ interface Props {
   latency: number;
   skew: number;
   inputSkew: number;
+  reset?: string;
+  resetActiveLow: boolean;
+  valid?: string;
+  validActiveLow: boolean;
   title?: string;
   caption?: string;
 }
@@ -53,6 +65,8 @@ function modelFn(m: ModelSpec): (x: number[]) => number[] {
       return (x) => iirLeaky(x, m.alpha);
     case "cicDecimate":
       return (x) => cicDecimate(x, m.rate);
+    case "runningSum":
+      return runningSum;
   }
 }
 
@@ -64,6 +78,8 @@ function describe(m: ModelSpec): string {
       return `leaky integrator, alpha = ${m.alpha} (pole at ${1 - m.alpha})`;
     case "cicDecimate":
       return `CIC decimator, R = ${m.rate}`;
+    case "runningSum":
+      return "running sum (no leak, unbounded)";
   }
 }
 
@@ -99,11 +115,8 @@ export default function AnalysisPanel(props: Props) {
     return () => { cancelled = true; removeEventListener("focus", load); };
   }, [vcdPath]);
 
-  // An explicit discriminant rather than relying on `in` narrowing. The
-  // two outcomes have no field in common, so `"missing" in result` LOOKS
-  // like it should narrow -- but the inferred union widened and tsc
-  // flagged both fields as possibly undefined. A tag costs one property
-  // and makes the narrowing something the compiler can't get wrong.
+  // An explicit discriminant rather than relying on `in` narrowing, which
+  // widened and left tsc unable to tell the two shapes apart.
   type Result =
     | { ok: false; missing: string[]; available: string[] }
     | { ok: true; comparison: Comparison; vcd: Vcd; outWidth: number };
@@ -112,43 +125,57 @@ export default function AnalysisPanel(props: Props) {
     if (!vcdText) return null;
     const vcd: Vcd = parseVcd(vcdText);
     const find = (n: string) => vcd.signals.find((s) => s.name === n);
-    const clk = find(props.clock);
-    const xin = find(props.input);
-    const yout = find(props.output);
-    if (!clk || !xin || !yout) {
-      return {
-        ok: false,
-        missing: [props.clock, props.input, props.output].filter((n) => !find(n)),
-        available: vcd.signals.map((s) => s.name),
-      };
+
+    // A declared-but-absent reset or valid is a hard error, not something
+    // to quietly ignore: silently dropping the gate would compare the
+    // wrong samples and report a confident wrong number.
+    const required = [props.clock, props.input, props.output];
+    if (props.reset) required.push(props.reset);
+    if (props.valid) required.push(props.valid);
+    const missing = required.filter((n) => !find(n));
+    if (missing.length > 0) {
+      return { ok: false, missing, available: vcd.signals.map((s) => s.name) };
     }
+
+    const yout = find(props.output)!;
     const c = compare({
-      clock: clk,
-      input: xin,
+      clock: find(props.clock)!,
+      input: find(props.input)!,
       output: yout,
-      inputFormat: Q(xin.width, props.inputFracBits),
+      inputFormat: Q(find(props.input)!.width, props.inputFracBits),
       outputFormat: Q(yout.width, props.outputFracBits),
       model: modelFn(props.model),
       latency: props.latency,
       skew: props.skew,
       inputSkew: props.inputSkew,
+      reset: props.reset
+        ? { signal: find(props.reset)!, activeLow: props.resetActiveLow }
+        : undefined,
+      outputValid: props.valid
+        ? { signal: find(props.valid)!, activeLow: props.validActiveLow }
+        : undefined,
       // Full scale is the output FORMAT's range, not the data's. ENOB
-      // means "how many of your 14 bits survive"; scoring it against the
+      // means "how many of your bits survive"; scoring it against the
       // signal that happens to be present would answer a different
       // question and flatter a small test vector.
       fullScale: maxValue(Q(yout.width, props.outputFracBits)),
     });
     return { ok: true, comparison: c, vcd, outWidth: yout.width };
-  }, [vcdText, props.clock, props.input, props.output, props.latency, props.skew, props.inputSkew,
-      props.outputFracBits, props.inputFracBits]);
+  }, [vcdText, props.clock, props.input, props.output, props.latency, props.skew,
+      props.inputSkew, props.outputFracBits, props.inputFracBits,
+      props.reset, props.valid, props.resetActiveLow, props.validActiveLow]);
+
+  const head = (
+    <div class="analysis-head">
+      {props.title ?? "Measured vs ideal"}
+      <span class="analysis-model">{describe(props.model)}</span>
+    </div>
+  );
 
   if (!vcdText) {
     return (
       <div class="analysis">
-        <div class="analysis-head">
-          {props.title ?? "Measured vs ideal"}
-          <span class="analysis-model">{describe(props.model)}</span>
-        </div>
+        {head}
         <div class="analysis-empty">
           {loadState === "loading"
             ? "Looking for waveform data…"
@@ -160,15 +187,12 @@ export default function AnalysisPanel(props: Props) {
     );
   }
 
-  // Not `if (!result)` plus a non-null assertion later: narrowing the
-  // union here means the success branch below needs no `!` at all, so a
-  // future edit can't silently dereference the failure shape.
   if (!result || !result.ok) {
     const missing = result?.missing ?? [];
     const available = result?.available ?? [];
     return (
       <div class="analysis">
-        <div class="analysis-head">{props.title ?? "Measured vs ideal"}</div>
+        {head}
         <div class="analysis-empty">
           Couldn't find{" "}
           {missing.map((m, i) => (
@@ -181,80 +205,58 @@ export default function AnalysisPanel(props: Props) {
   }
 
   const c: Comparison = result.comparison;
-  const lsb = resolution(Q(result.outWidth, props.outputFracBits));
+  const outFormat = Q(result.outWidth, props.outputFracBits);
+  const lsb = resolution(outFormat);
+  const verdict = verdictOf(c.error.n, c.error.maxAbs);
+
+  const ext = extentOf(c.measured, c.reference);
+  const n = Math.max(c.measured.length, c.reference.length);
+  const x = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);
+  const y = (v: number) =>
+    T + (1 - (v - ext.bottom) / (ext.top - ext.bottom)) * (H - T - B);
+
+  const errs = errorSeries(c.measured, c.reference);
+  const peak = errorPeak(errs, lsb);
+  const errY = (e: number) => T + (H - T - B) * (0.5 - (e / peak) * 0.45);
+
+  const used = headroomPercent(Math.max(Math.abs(ext.hi), Math.abs(ext.lo)),
+                               maxValue(outFormat));
   const guess = estimateLatency(c.measured, c.reference);
-
-  // One set of axes for both traces, so the comparison is visual as well
-  // as numeric.
-  const known = c.measured.map((v, i) => ({ i, m: v, r: c.reference[i] ?? 0 }));
-  const all = known.flatMap((p) => (p.m === null ? [p.r] : [p.m, p.r]));
-  const hi = Math.max(...all, 0);
-  const lo = Math.min(...all, 0);
-  const span = hi - lo || 1;
-  const yTop = hi + span * 0.1;
-  const yBot = lo - span * 0.1;
-
-  const x = (i: number) => L + (i / Math.max(1, known.length - 1)) * (W - L - R);
-  const y = (v: number) => T + (1 - (v - yBot) / (yTop - yBot)) * (H - T - B);
-
-  const path = (pick: (p: (typeof known)[0]) => number | null) => {
-    let d = "";
-    let started = false;
-    known.forEach((p) => {
-      const v = pick(p);
-      if (v === null) { started = false; return; }
-      d += `${started ? "L" : "M"}${x(p.i)},${y(v)} `;
-      started = true;
-    });
-    return d;
-  };
-
-  const errPath = () => {
-    const errs = known.map((p) => (p.m === null ? null : p.m - p.r));
-    const peak = Math.max(...errs.map((e) => Math.abs(e ?? 0)), lsb);
-    let d = "";
-    let started = false;
-    errs.forEach((e, i) => {
-      if (e === null) { started = false; return; }
-      const yy = T + (H - T - B) * (0.5 - (e / peak) * 0.45);
-      d += `${started ? "L" : "M"}${x(i)},${yy} `;
-      started = true;
-    });
-    return { d, peak };
-  };
-
-  const exact = c.error.maxAbs === 0;
 
   return (
     <div class="analysis">
-      <div class="analysis-head">
-        {props.title ?? "Measured vs ideal"}
-        <span class="analysis-model">{describe(props.model)}</span>
-      </div>
+      {head}
 
-      <div class={`analysis-verdict ${exact ? "exact" : "approx"}`}>
-        {exact ? (
-          <>
-            <b>Exact match.</b> Every one of the {c.error.n} samples equals the
-            ideal model — expected here, since the arithmetic is integer and
-            nothing rounds.
-          </>
-        ) : (
-          <>
-            <b>max error {c.error.maxAbs.toPrecision(3)}</b> ({(c.error.maxAbs / lsb).toFixed(2)} LSB)
-            {" · "}rms {c.error.rms.toPrecision(3)}
-            {" · "}bias {c.error.mean.toPrecision(2)}
-            {Math.abs(c.error.mean) > lsb / 4 && (
-              <span class="analysis-note">
-                {" "}— a non-zero bias means rounding is systematic, not noise
-              </span>
-            )}
-            {c.error.enob !== null && <> · ENOB ≈ {c.error.enob.toFixed(1)} bits</>}
-          </>
-        )}
-      </div>
+      {verdict === "empty" ? (
+        // Zero samples reports maxAbs 0, which by number alone is
+        // indistinguishable from a perfect match. Saying so plainly
+        // beats announcing a success that never happened.
+        <div class="analysis-verdict approx">
+          <b>Nothing was compared.</b> No output samples survived the clock,
+          reset and valid conditions — so this is not a match, it's an
+          absence of data. Check the signal names and the valid strobe.
+        </div>
+      ) : verdict === "exact" ? (
+        <div class="analysis-verdict exact">
+          <b>Exact match.</b> Every one of the {c.error.n} samples equals the
+          ideal model — expected when the arithmetic is integer and nothing
+          rounds.
+        </div>
+      ) : (
+        <div class="analysis-verdict approx">
+          <b>max error {c.error.maxAbs.toPrecision(3)}</b> ({(c.error.maxAbs / lsb).toFixed(2)} LSB)
+          {" · "}rms {c.error.rms.toPrecision(3)}
+          {" · "}bias {c.error.mean.toPrecision(2)}
+          {Math.abs(c.error.mean) > lsb / 4 && (
+            <span class="analysis-note">
+              {" "}— a non-zero bias means rounding is systematic, not noise
+            </span>
+          )}
+          {c.error.enob !== null && <> · ENOB ≈ {c.error.enob.toFixed(1)} bits</>}
+        </div>
+      )}
 
-      {guess.lag !== props.latency && guess.rms < c.error.rms && (
+      {verdict !== "empty" && guess.lag !== props.latency && guess.rms < c.error.rms && (
         <div class="analysis-warn">
           The error drops to {guess.rms.toPrecision(3)} if the output is treated as{" "}
           <b>{guess.lag} sample(s) late</b>. That usually means a pipeline stage the
@@ -275,31 +277,30 @@ export default function AnalysisPanel(props: Props) {
           <>
             <line class="sigplot-zero" x1={L} y1={T + (H - T - B) / 2}
                   x2={W - R} y2={T + (H - T - B) / 2} />
-            <path class="analysis-err" d={errPath().d} />
+            <path class="analysis-err" d={buildPath(errs, x, errY)} />
             <text class="sigplot-tick" x={L - 6} y={T + 4} text-anchor="end">
-              +{errPath().peak.toPrecision(2)}
+              +{peak.toPrecision(2)}
             </text>
             <text class="sigplot-tick" x={L - 6} y={H - B} text-anchor="end">
-              −{errPath().peak.toPrecision(2)}
+              −{peak.toPrecision(2)}
             </text>
           </>
         ) : (
           <>
-            {yBot <= 0 && yTop >= 0 && (
+            {ext.bottom <= 0 && ext.top >= 0 && (
               <line class="sigplot-zero" x1={L} y1={y(0)} x2={W - R} y2={y(0)} />
             )}
-            {/* Measured first, ideal (dashed) ON TOP. When the two
-                coincide exactly -- the good case -- a solid line drawn
-                last would hide the reference completely, leaving one
-                green trace and no way to tell the ideal was ever
-                plotted. Dashes over solid shows both. */}
-            <path class="analysis-measured" d={path((p) => p.m)} />
-            <path class="analysis-ideal" d={path((p) => p.r)} />
+            {/* Measured as a wide soft band, ideal as a thin dashed line
+                on top. Coincidence is the GOOD outcome, so it has to be
+                legible — z-order alone just hides one trace or the
+                other. */}
+            <path class="analysis-measured" d={buildPath(c.measured, x, y)} />
+            <path class="analysis-ideal" d={buildPath(c.reference, x, y)} />
             <text class="sigplot-tick" x={L - 6} y={T + 4} text-anchor="end">
-              {yTop.toPrecision(3)}
+              {ext.top.toPrecision(3)}
             </text>
             <text class="sigplot-tick" x={L - 6} y={H - B} text-anchor="end">
-              {yBot.toPrecision(3)}
+              {ext.bottom.toPrecision(3)}
             </text>
           </>
         )}
@@ -308,7 +309,7 @@ export default function AnalysisPanel(props: Props) {
           sample 0
         </text>
         <text class="sigplot-tick" x={W - R} y={H - B + 14} text-anchor="end">
-          {known.length - 1} ({formatTime(c.times.at(-1) ?? 0, result.vcd.timescale)})
+          {Math.max(0, n - 1)} ({formatTime(c.times.at(-1) ?? 0, result.vcd.timescale)})
         </text>
       </svg>
 
@@ -323,7 +324,8 @@ export default function AnalysisPanel(props: Props) {
           {showError ? "SHOW BOTH TRACES" : "SHOW ERROR ONLY"}
         </button>
         <span class="analysis-meta">
-          {c.error.n} samples · 1 LSB = {lsb}
+          {c.error.n} samples · 1 LSB = {lsb} · uses {used < 0.1 ? "<0.1" : used.toFixed(1)}% of
+          the {result.outWidth}-bit range
         </span>
       </div>
 

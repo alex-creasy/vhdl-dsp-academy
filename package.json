@@ -14,13 +14,15 @@
     "validate": "tsx tools/validate_content.ts",
     "test:model": "node --experimental-strip-types tools/test_model.ts",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:analyse && npm run test:glossary && npm run test:visuals",
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:plot && npm run test:analyse && npm run test:glossary && npm run test:visuals",
     "test:vcd": "node --experimental-strip-types tools/test_vcd.ts",
     "test:glossary": "node tools/test_glossary.mjs",
     "verify:exercises": "python tools/verify_exercises.py",
     "test:server": "python tools/test_server.py",
     "test:dsp": "node --experimental-strip-types tools/test_dsp.ts",
-    "test:analyse": "node --experimental-strip-types tools/test_analyse.ts"
+    "test:analyse": "node --experimental-strip-types tools/test_analyse.ts",
+    "test:plot": "node --experimental-strip-types tools/test_plot.ts",
+    "test:render": "tsx tools/test_render.tsx"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",
@@ -35,6 +37,7 @@
   "devDependencies": {
     "@preact/preset-vite": "^2.9.1",
     "@types/node": "^22.9.0",
+    "jsdom": "^25.0.1",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vite": "^5.4.10"

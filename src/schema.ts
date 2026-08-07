@@ -162,7 +162,23 @@ const AnalysisBlock = z.object({
     z.object({ fn: z.literal("fir"), coefficients: z.array(z.number()).min(1) }),
     z.object({ fn: z.literal("iirLeaky"), alpha: z.number().positive().max(1) }),
     z.object({ fn: z.literal("cicDecimate"), rate: z.number().int().min(2) }),
+    z.object({ fn: z.literal("runningSum") }),
   ]),
+  /**
+   * Reset signal name. The comparison starts on the first edge after
+   * this was last asserted -- the design was held still through those
+   * cycles and the model was not, so including them offsets everything
+   * that follows.
+   */
+  reset: z.string().min(1).optional(),
+  resetActiveLow: z.boolean().default(false),
+  /**
+   * Output-valid strobe. Anything that decimates holds stale data
+   * between outputs, so without this the comparison reads mostly
+   * garbage.
+   */
+  valid: z.string().min(1).optional(),
+  validActiveLow: z.boolean().default(false),
   /** Output lag in samples, for a pipelined design. */
   latency: z.number().int().min(0).default(0),
   /** Output sampling offset past the clock edge, in VCD time units. */

@@ -137,6 +137,10 @@ function BlockView({
           latency={b.latency}
           skew={b.skew}
           inputSkew={b.inputSkew}
+          reset={b.reset}
+          resetActiveLow={b.resetActiveLow}
+          valid={b.valid}
+          validActiveLow={b.validActiveLow}
           title={b.title}
           caption={b.caption}
         />

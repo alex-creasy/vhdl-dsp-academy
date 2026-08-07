@@ -74,6 +74,19 @@ export function iirLeaky(x: number[], alpha: number, y0 = 0): number[] {
   });
 }
 
+/**
+ * Plain running sum -- an integrator with no leak at all.
+ *
+ * The unbounded counterpart to iirLeaky: useful as the ideal for an
+ * accumulator, where the interesting result is that the hardware CANNOT
+ * track it. A fixed-width register wraps; this doesn't. The gap between
+ * them IS the lesson.
+ */
+export function runningSum(x: number[]): number[] {
+  let acc = 0;
+  return x.map((xn) => (acc += xn));
+}
+
 /** Pole location for a leaky integrator with the given alpha. */
 export function iirPole(alpha: number): number {
   return 1 - alpha;
