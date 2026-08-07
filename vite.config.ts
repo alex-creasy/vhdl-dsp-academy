@@ -32,6 +32,21 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:8756",
         changeOrigin: false,
+        // Running without the helper is a supported, normal state -- the
+        // app probes /api/ping on load and falls back to copy-the-commands
+        // mode when nothing answers. Vite logs the resulting ECONNREFUSED
+        // as an error, which looks like a fault and isn't, so swallow that
+        // one case and let anything else through.
+        configure(proxy) {
+          proxy.on("error", (err, _req, res) => {
+            const refused = (err as NodeJS.ErrnoException).code === "ECONNREFUSED";
+            if (!refused) console.error("[api proxy]", err.message);
+            if (res && "writeHead" in res && !res.headersSent) {
+              res.writeHead(503, { "Content-Type": "application/json" });
+              res.end('{"error":"helper not running"}');
+            }
+          });
+        },
       },
     },
   },
