@@ -1,0 +1,177 @@
+/* ============================================================
+   analyse.ts — measured hardware vs the ideal model.
+
+   The whole point of this file is one comparison: take the samples the
+   hardware actually produced, run the same input through a
+   floating-point model of what it's approximating, and report the
+   difference.
+
+   THE KEY IDEA
+   ------------
+   The stimulus is READ FROM THE VCD, not hardcoded. The simulation
+   recorded both the input and the output, so the reference runs on
+   exactly the samples the hardware saw. A hardcoded copy of the
+   stimulus would be a second source of truth, free to drift from the
+   testbench -- the same mistake the code listings used to make.
+
+   SAMPLING
+   --------
+   A VCD is event-based; a filter is sample-based. Bridging them means
+   picking the moments that count, which for synchronous logic is the
+   active clock edge. Sampling anywhere else reads combinational glitches
+   as data.
+
+   No dependencies, so the tests run on plain Node.
+   ============================================================ */
+
+// Explicit .ts extensions: these are RUNTIME imports, and this module is
+// exercised directly by node in tools/test_analyse.ts, which won't resolve
+// extensionless relative paths. Vite and tsc both accept them
+// (allowImportingTsExtensions is on), so this costs nothing and keeps the
+// comparison logic testable without a bundler.
+import type { Vcd, VcdSignal } from "./vcd.ts";
+import { valueAt } from "./vcd.ts";
+import { decode, errorStats, type QFormat, type ErrorStats } from "./fixed.ts";
+
+export type Edge = "rising" | "falling";
+
+/** Times of every active clock edge in the trace. */
+export function clockEdges(clk: VcdSignal, edge: Edge = "rising"): number[] {
+  const want = edge === "rising" ? "1" : "0";
+  const other = edge === "rising" ? "0" : "1";
+  const out: number[] = [];
+  let prev: string | undefined;
+  for (const [t, v] of clk.changes) {
+    if (v === want && prev === other) out.push(t);
+    prev = v;
+  }
+  return out;
+}
+
+/**
+ * Sample a signal at a list of times.
+ *
+ * `skew` shifts the sampling instant. Real testbenches check outputs a
+ * moment AFTER the edge (`wait for 1 ns`), because at the edge itself
+ * the registered value is still the old one -- sampling exactly on the
+ * edge reads the previous cycle and makes a correct design look
+ * one-sample late.
+ */
+export function sampleAt(
+  sig: VcdSignal,
+  times: number[],
+  q: QFormat,
+  skew = 0,
+): (number | null)[] {
+  return times.map((t) => {
+    const bits = valueAt(sig, t + skew);
+    return bits === undefined ? null : decode(bits, q);
+  });
+}
+
+export interface Comparison {
+  /** Sample times, one per clock edge used. */
+  times: number[];
+  /** What the hardware produced. null where the bus was x/z. */
+  measured: (number | null)[];
+  /** What the ideal model produces from the same input. */
+  reference: number[];
+  /** The input the model was driven with, for display. */
+  stimulus: (number | null)[];
+  error: ErrorStats;
+  /** Non-fatal problems worth surfacing rather than hiding. */
+  warnings: string[];
+}
+
+export interface CompareOptions {
+  clock: VcdSignal;
+  input: VcdSignal;
+  output: VcdSignal;
+  inputFormat: QFormat;
+  outputFormat: QFormat;
+  /** Ideal model: same input samples in, expected output out. */
+  model: (x: number[]) => number[];
+  edge?: Edge;
+  /** Sampling offset from the edge, in VCD time units. */
+  skew?: number;
+  /**
+   * Output lag in samples. A pipelined design produces y[n] some cycles
+   * after x[n]; without this the comparison misreads latency as error.
+   */
+  latency?: number;
+  /** Full-scale amplitude, for the ENOB figure. */
+  fullScale?: number;
+}
+
+export function compare(o: CompareOptions): Comparison {
+  const warnings: string[] = [];
+  const edges = clockEdges(o.clock, o.edge ?? "rising");
+  if (edges.length === 0) {
+    warnings.push(
+      `No ${o.edge ?? "rising"} edges found on ${o.clock.name} — is that the clock?`,
+    );
+  }
+
+  const skew = o.skew ?? 0;
+  const stimulus = sampleAt(o.input, edges, o.inputFormat, skew);
+  const measured = sampleAt(o.output, edges, o.outputFormat, skew);
+
+  const unknownIn = stimulus.filter((v) => v === null).length;
+  if (unknownIn > 0) {
+    warnings.push(
+      `${unknownIn} input sample(s) were x/z and treated as 0 for the model`,
+    );
+  }
+
+  // The model needs real numbers. Unknown inputs become 0 — stated above
+  // rather than done silently, because it IS an assumption.
+  const x = stimulus.map((v) => v ?? 0);
+  let reference = o.model(x);
+
+  const lat = o.latency ?? 0;
+  if (lat > 0) {
+    // Shift the reference later by `lat` samples so it lines up with a
+    // pipelined output. The leading samples have no counterpart.
+    reference = [...Array<number>(lat).fill(0), ...reference].slice(0, x.length);
+  }
+
+  return {
+    times: edges,
+    measured,
+    reference,
+    stimulus,
+    error: errorStats(measured, reference, o.fullScale ?? 1),
+    warnings,
+  };
+}
+
+/**
+ * Best-effort latency estimate.
+ *
+ * Tries each shift and keeps the one with the smallest RMS error. Useful
+ * when you don't already know a design's pipeline depth — but reported,
+ * never applied silently, because "shift until it matches" can hide a
+ * genuine bug just as easily as it can reveal a pipeline stage.
+ */
+export function estimateLatency(
+  measured: (number | null)[],
+  reference: number[],
+  maxLag = 8,
+): { lag: number; rms: number } {
+  let best = { lag: 0, rms: Infinity };
+  for (let lag = 0; lag <= maxLag; lag++) {
+    const shifted = [...Array<number>(lag).fill(0), ...reference].slice(0, measured.length);
+    const { rms } = errorStats(measured, shifted);
+    if (rms < best.rms) best = { lag, rms };
+  }
+  return best;
+}
+
+/** Signals that look like a clock: 1 bit, and toggling a lot. */
+export function likelyClock(vcd: Vcd): VcdSignal | undefined {
+  const ones = vcd.signals.filter((s) => s.width === 1);
+  const byName = ones.find((s) => /^(clk|clock)$/i.test(s.name));
+  if (byName) return byName;
+  // Otherwise the busiest single-bit signal.
+  return ones.slice().sort((a, b) => b.changes.length - a.changes.length)[0];
+}

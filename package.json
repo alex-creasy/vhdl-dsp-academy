@@ -14,12 +14,13 @@
     "validate": "tsx tools/validate_content.ts",
     "test:model": "node --experimental-strip-types tools/test_model.ts",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:glossary && npm run test:visuals",
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:analyse && npm run test:glossary && npm run test:visuals",
     "test:vcd": "node --experimental-strip-types tools/test_vcd.ts",
     "test:glossary": "node tools/test_glossary.mjs",
     "verify:exercises": "python tools/verify_exercises.py",
     "test:server": "python tools/test_server.py",
-    "test:dsp": "node --experimental-strip-types tools/test_dsp.ts"
+    "test:dsp": "node --experimental-strip-types tools/test_dsp.ts",
+    "test:analyse": "node --experimental-strip-types tools/test_analyse.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",
