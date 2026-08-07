@@ -270,11 +270,13 @@ suggested by that module's own stretch-goal content:
 - `modules/14-qpsk-modulation/bonus/` — `qpsk_carrier_mixer.vhd`, the final `tx[n] = I*cos - Q*sin` carrier-mixing
   stage Module 14's theory (section 14.4) explicitly scoped out.
 
-**These are different from every other file in this course in one important way:** everything else here was
-verified by actually running it through Vivado's simulator. These bonus files were written in a session without
-Vivado available — the underlying math was independently checked (by hand or with a plain Python calculation,
-noted in each file's header), but the VHDL itself has not been compiled or simulated. Treat them as a stretch
-reference to compare your own attempt against, run their testbenches yourself before trusting the results, and
+**These are different from every other file in this course in one important way:** the original 15 modules'
+content was verified by actually running it through Vivado's simulator. These bonus files, and **all of Modules
+16-20 (UART, GPIO, SPI, I2C, PWM)**, were written in a session without Vivado available — every design's logic was
+independently verified with a cycle-accurate Python model of the exact same FSM (matching VHDL's non-blocking-
+assignment semantics precisely, not just an approximation), and each testbench's expected values come straight out
+of that model, but none of the actual VHDL has been compiled or simulated in Vivado/xsim yet. Treat them as a
+carefully-checked-on-paper starting point: run their testbenches yourself before fully trusting the results, and
 flag anything that doesn't behave as described.
 
 ## 5. Planned syllabus
@@ -290,5 +292,18 @@ interpolation), CORDIC & FFT concepts.
 **Systems & Integration** — clock domain crossing, AXI4-Stream
 interfacing, stimulus generation & signal sources.
 
+**Communications** — digital modulation (QPSK).
+
 **Capstone** — a resource-shared, FSM-controlled filter (ties fixed-point,
-FSMs, and DSP together); optional 2D convolution / image processing.
+FSMs, and DSP together).
+
+**Embedded Interfaces** (built) — UART communication, GPIO interfacing,
+SPI communication, I2C communication, PWM generation. Each follows the
+same pattern as every other module (theory, worked examples, coursework,
+quiz, interactive visuals) and reuses ideas from earlier modules directly
+— UART/GPIO reuse Module 11's synchronizer, SPI/UART both reuse Module 2's
+shift register, GPIO's debounce+edge-detect reuses FSM ideas from Module 3,
+and PWM's double-buffering is the same "control exactly when a value takes
+effect" idea as Module 17's GPIO sync and Module 18's SPI mode-matching.
+
+**Roadmap** — optional 2D convolution / image processing.

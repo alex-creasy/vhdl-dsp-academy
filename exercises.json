@@ -367,5 +367,163 @@
     ],
     "top": "fsm_shared_mac_filter_tb",
     "snapshot": "shared_filter_sim"
+  },
+  "ex1_uart_tx": {
+    "module": "16",
+    "label": "ex1 uart tx",
+    "files": [
+      "modules/16-uart-communication/examples/ex1_uart_tx.vhd",
+      "modules/16-uart-communication/examples/ex1_uart_tx_tb.vhd"
+    ],
+    "top": "uart_tx_tb",
+    "snapshot": "uart_tx_sim"
+  },
+  "ex2_uart_rx": {
+    "module": "16",
+    "label": "ex2 uart rx",
+    "files": [
+      "modules/16-uart-communication/examples/ex2_uart_rx.vhd",
+      "modules/16-uart-communication/examples/ex2_uart_rx_tb.vhd"
+    ],
+    "top": "uart_rx_tb",
+    "snapshot": "uart_rx_sim"
+  },
+  "coursework_m16": {
+    "module": "16",
+    "label": "Module 16 coursework",
+    "files": [
+      "modules/16-uart-communication/examples/ex1_uart_tx.vhd",
+      "modules/16-uart-communication/examples/ex2_uart_rx.vhd",
+      "modules/16-uart-communication/coursework/coursework_skeleton.vhd",
+      "modules/16-uart-communication/coursework/coursework_tb.vhd"
+    ],
+    "top": "uart_loopback_coursework_tb",
+    "snapshot": "uart_loopback_sim"
+  },
+  "ex1_gpio_port": {
+    "module": "17",
+    "label": "ex1 gpio port",
+    "files": [
+      "modules/17-gpio-interfacing/examples/ex1_gpio_port.vhd",
+      "modules/17-gpio-interfacing/examples/ex1_gpio_port_tb.vhd"
+    ],
+    "top": "gpio_port_tb",
+    "snapshot": "gpio_port_sim"
+  },
+  "ex2_debounce": {
+    "module": "17",
+    "label": "ex2 debounce",
+    "files": [
+      "modules/17-gpio-interfacing/examples/ex2_debounce.vhd",
+      "modules/17-gpio-interfacing/examples/ex2_debounce_tb.vhd"
+    ],
+    "top": "debounce_tb",
+    "snapshot": "debounce_sim"
+  },
+  "coursework_m17": {
+    "module": "17",
+    "label": "Module 17 coursework",
+    "files": [
+      "modules/17-gpio-interfacing/examples/ex2_debounce.vhd",
+      "modules/17-gpio-interfacing/coursework/coursework_skeleton.vhd",
+      "modules/17-gpio-interfacing/coursework/coursework_tb.vhd"
+    ],
+    "top": "button_toggle_coursework_tb",
+    "snapshot": "button_toggle_sim"
+  },
+  "ex1_spi_master": {
+    "module": "18",
+    "label": "ex1 spi master",
+    "files": [
+      "modules/18-spi-communication/examples/ex1_spi_master.vhd",
+      "modules/18-spi-communication/examples/ex1_spi_master_tb.vhd"
+    ],
+    "top": "spi_master_tb",
+    "snapshot": "spi_master_sim"
+  },
+  "ex2_spi_slave_loopback": {
+    "module": "18",
+    "label": "ex2 spi slave loopback",
+    "files": [
+      "modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd",
+      "modules/18-spi-communication/examples/ex2_spi_slave_loopback_tb.vhd"
+    ],
+    "top": "spi_slave_loopback_tb",
+    "snapshot": "spi_slave_sim"
+  },
+  "coursework_m18": {
+    "module": "18",
+    "label": "Module 18 coursework",
+    "files": [
+      "modules/18-spi-communication/examples/ex1_spi_master.vhd",
+      "modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd",
+      "modules/18-spi-communication/coursework/coursework_skeleton.vhd",
+      "modules/18-spi-communication/coursework/coursework_tb.vhd"
+    ],
+    "top": "spi_loopback_coursework_tb",
+    "snapshot": "spi_loopback_sim"
+  },
+  "ex1_i2c_start_stop_gen": {
+    "module": "19",
+    "label": "ex1 i2c start stop gen",
+    "files": [
+      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
+      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen_tb.vhd"
+    ],
+    "top": "i2c_start_stop_gen_tb",
+    "snapshot": "i2c_ss_sim"
+  },
+  "ex2_i2c_byte_shift": {
+    "module": "19",
+    "label": "ex2 i2c byte shift",
+    "files": [
+      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
+      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift_tb.vhd"
+    ],
+    "top": "i2c_byte_shift_tb",
+    "snapshot": "i2c_byte_sim"
+  },
+  "coursework_m19": {
+    "module": "19",
+    "label": "Module 19 coursework",
+    "files": [
+      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
+      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
+      "modules/19-i2c-communication/coursework/coursework_skeleton.vhd",
+      "modules/19-i2c-communication/coursework/coursework_tb.vhd"
+    ],
+    "top": "i2c_transaction_coursework_tb",
+    "snapshot": "i2c_transaction_sim"
+  },
+  "ex1_pwm_basic": {
+    "module": "20",
+    "label": "ex1 pwm basic",
+    "files": [
+      "modules/20-pwm-generation/examples/ex1_pwm_basic.vhd",
+      "modules/20-pwm-generation/examples/ex1_pwm_basic_tb.vhd"
+    ],
+    "top": "pwm_basic_tb",
+    "snapshot": "pwm_basic_sim"
+  },
+  "ex2_pwm_glitchless": {
+    "module": "20",
+    "label": "ex2 pwm glitchless",
+    "files": [
+      "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd",
+      "modules/20-pwm-generation/examples/ex2_pwm_glitchless_tb.vhd"
+    ],
+    "top": "pwm_glitchless_tb",
+    "snapshot": "pwm_glitchless_sim"
+  },
+  "coursework_m20": {
+    "module": "20",
+    "label": "Module 20 coursework",
+    "files": [
+      "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd",
+      "modules/20-pwm-generation/coursework/coursework_skeleton.vhd",
+      "modules/20-pwm-generation/coursework/coursework_tb.vhd"
+    ],
+    "top": "pwm_breathe_coursework_tb",
+    "snapshot": "pwm_breathe_sim"
   }
 }

@@ -31,7 +31,16 @@ const SYLLABUS = [
   ]},
   { group: "CAPSTONE", items: [
     { id: "m15", title: "Resource-Shared, FSM-Controlled Filter", state: "built" },
-    { id: "m16", title: "2D Convolution / Image Processing", state: "todo" },
+  ]},
+  { group: "EMBEDDED INTERFACES", items: [
+    { id: "m16", title: "UART Communication", state: "built" },
+    { id: "m17", title: "GPIO Interfacing", state: "built" },
+    { id: "m18", title: "SPI Communication", state: "built" },
+    { id: "m19", title: "I2C Communication", state: "built" },
+    { id: "m20", title: "PWM Generation", state: "built" },
+  ]},
+  { group: "ROADMAP", items: [
+    { id: "m21", title: "2D Convolution / Image Processing", state: "todo" },
   ]},
 ];
 
@@ -397,6 +406,134 @@ const RUN_COMMANDS = {
     ],
     top: "fsm_shared_mac_filter_tb",
     snapshot: "shared_filter_sim"
+  },
+  ex1_uart_tx: {
+    files: [
+      "modules\\16-uart-communication\\examples\\ex1_uart_tx.vhd",
+      "modules\\16-uart-communication\\examples\\ex1_uart_tx_tb.vhd"
+    ],
+    top: "uart_tx_tb",
+    snapshot: "uart_tx_sim"
+  },
+  ex2_uart_rx: {
+    files: [
+      "modules\\16-uart-communication\\examples\\ex2_uart_rx.vhd",
+      "modules\\16-uart-communication\\examples\\ex2_uart_rx_tb.vhd"
+    ],
+    top: "uart_rx_tb",
+    snapshot: "uart_rx_sim"
+  },
+  coursework_m16: {
+    files: [
+      "modules\\16-uart-communication\\examples\\ex1_uart_tx.vhd",
+      "modules\\16-uart-communication\\examples\\ex2_uart_rx.vhd",
+      "modules\\16-uart-communication\\coursework\\coursework_skeleton.vhd",
+      "modules\\16-uart-communication\\coursework\\coursework_tb.vhd"
+    ],
+    top: "uart_loopback_coursework_tb",
+    snapshot: "uart_loopback_sim"
+  },
+  ex1_gpio_port: {
+    files: [
+      "modules\\17-gpio-interfacing\\examples\\ex1_gpio_port.vhd",
+      "modules\\17-gpio-interfacing\\examples\\ex1_gpio_port_tb.vhd"
+    ],
+    top: "gpio_port_tb",
+    snapshot: "gpio_port_sim"
+  },
+  ex2_debounce: {
+    files: [
+      "modules\\17-gpio-interfacing\\examples\\ex2_debounce.vhd",
+      "modules\\17-gpio-interfacing\\examples\\ex2_debounce_tb.vhd"
+    ],
+    top: "debounce_tb",
+    snapshot: "debounce_sim"
+  },
+  coursework_m17: {
+    files: [
+      "modules\\17-gpio-interfacing\\examples\\ex2_debounce.vhd",
+      "modules\\17-gpio-interfacing\\coursework\\coursework_skeleton.vhd",
+      "modules\\17-gpio-interfacing\\coursework\\coursework_tb.vhd"
+    ],
+    top: "button_toggle_coursework_tb",
+    snapshot: "button_toggle_sim"
+  },
+  ex1_spi_master: {
+    files: [
+      "modules\\18-spi-communication\\examples\\ex1_spi_master.vhd",
+      "modules\\18-spi-communication\\examples\\ex1_spi_master_tb.vhd"
+    ],
+    top: "spi_master_tb",
+    snapshot: "spi_master_sim"
+  },
+  ex2_spi_slave_loopback: {
+    files: [
+      "modules\\18-spi-communication\\examples\\ex2_spi_slave_loopback.vhd",
+      "modules\\18-spi-communication\\examples\\ex2_spi_slave_loopback_tb.vhd"
+    ],
+    top: "spi_slave_loopback_tb",
+    snapshot: "spi_slave_sim"
+  },
+  coursework_m18: {
+    files: [
+      "modules\\18-spi-communication\\examples\\ex1_spi_master.vhd",
+      "modules\\18-spi-communication\\examples\\ex2_spi_slave_loopback.vhd",
+      "modules\\18-spi-communication\\coursework\\coursework_skeleton.vhd",
+      "modules\\18-spi-communication\\coursework\\coursework_tb.vhd"
+    ],
+    top: "spi_loopback_coursework_tb",
+    snapshot: "spi_loopback_sim"
+  },
+  ex1_i2c_start_stop_gen: {
+    files: [
+      "modules\\19-i2c-communication\\examples\\ex1_i2c_start_stop_gen.vhd",
+      "modules\\19-i2c-communication\\examples\\ex1_i2c_start_stop_gen_tb.vhd"
+    ],
+    top: "i2c_start_stop_gen_tb",
+    snapshot: "i2c_ss_sim"
+  },
+  ex2_i2c_byte_shift: {
+    files: [
+      "modules\\19-i2c-communication\\examples\\ex2_i2c_byte_shift.vhd",
+      "modules\\19-i2c-communication\\examples\\ex2_i2c_byte_shift_tb.vhd"
+    ],
+    top: "i2c_byte_shift_tb",
+    snapshot: "i2c_byte_sim"
+  },
+  coursework_m19: {
+    files: [
+      "modules\\19-i2c-communication\\examples\\ex1_i2c_start_stop_gen.vhd",
+      "modules\\19-i2c-communication\\examples\\ex2_i2c_byte_shift.vhd",
+      "modules\\19-i2c-communication\\coursework\\coursework_skeleton.vhd",
+      "modules\\19-i2c-communication\\coursework\\coursework_tb.vhd"
+    ],
+    top: "i2c_transaction_coursework_tb",
+    snapshot: "i2c_transaction_sim"
+  },
+  ex1_pwm_basic: {
+    files: [
+      "modules\\20-pwm-generation\\examples\\ex1_pwm_basic.vhd",
+      "modules\\20-pwm-generation\\examples\\ex1_pwm_basic_tb.vhd"
+    ],
+    top: "pwm_basic_tb",
+    snapshot: "pwm_basic_sim"
+  },
+  ex2_pwm_glitchless: {
+    files: [
+      "modules\\20-pwm-generation\\examples\\ex2_pwm_glitchless.vhd",
+      "modules\\20-pwm-generation\\examples\\ex2_pwm_glitchless_tb.vhd"
+    ],
+    top: "pwm_glitchless_tb",
+    snapshot: "pwm_glitchless_sim"
+  },
+  coursework_m20: {
+    files: [
+      "modules\\20-pwm-generation\\examples\\ex2_pwm_glitchless.vhd",
+      "modules\\20-pwm-generation\\coursework\\coursework_skeleton.vhd",
+      "modules\\20-pwm-generation\\coursework\\coursework_tb.vhd"
+    ],
+    top: "pwm_breathe_coursework_tb",
+    snapshot: "pwm_breathe_sim"
   }
 };
 
@@ -4712,6 +4849,1228 @@ end case;`)}
 
 MODULE_CONTENT.m15 = M15;
 
+// ---------- MODULE 16 CONTENT ----------
+const M16 = {
+  id: "m16",
+  index: "M16",
+  title: "UART Communication",
+  tagline: "The simplest real embedded interface there is — and the first time this course's hardware has to talk to something that doesn't share its clock.",
+
+  theoryHTML: `
+    <h2>16.1 — What UART is, and why it needs no shared clock</h2>
+    <p>A <strong>UART</strong> (Universal Asynchronous Receiver/Transmitter) sends bytes one bit at a time over a
+    single wire, with no separate clock line at all — "asynchronous" is the operative word. Both ends simply agree,
+    in advance, on a <strong>baud rate</strong> (bits per second) and a <strong>frame shape</strong>, then each side
+    free-runs its own local timing from that agreement alone. This is exactly how a USB-to-serial adapter, a GPS
+    module, or a debug console talks to an FPGA — no shared PLL, no negotiation, just two wires (TX and RX) and a
+    prior agreement on timing.</p>
+
+    <h2>16.2 — The frame</h2>
+    <p>The line idles <strong>high</strong>. One UART frame, in order:</p>
+    ${codeBlock("uart_frame.txt", `idle(1) -> START(0) -> bit0 -> bit1 -> ... -> bit7 -> STOP(1) -> idle(1)...`)}
+    <p>A <strong>start bit</strong> (the line dropping to 0) tells the receiver "a byte begins now." Then 8 data
+    bits, <strong>LSB first</strong> — the opposite convention from SPI (Module 18), worth remembering precisely
+    because it trips people up when working with both interfaces in the same project. Finally a <strong>stop
+    bit</strong> (the line returning to 1) — really just a guaranteed idle period confirming the frame ended cleanly.
+    That's the entire protocol: one start bit, eight data bits, one stop bit, repeat.</p>
+
+    ${viz("uartFrame", { byte: 0x53 }, {
+      title: "INTERACTIVE — BUILD A FRAME, BIT BY BIT",
+      caption: "Set a byte value, then press PLAY or STEP. Watch the frame assemble on the TX line (start bit, then LSB-first data, then stop bit), and watch the receiver's decoded byte reassemble in step, one confirmed bit at a time."
+    })}
+
+    <h2>16.3 — Generating a bit period: the baud tick</h2>
+    <p>Both TX and RX need to know how many system clock cycles make up one bit period. In a real design this is a
+    generic computed as <code>CLKS_PER_BIT = CLK_FREQ_HZ / BAUD_RATE</code> (e.g. 100 MHz / 115200 baud ≈ 868). This
+    module's examples use a small <code>CLKS_PER_BIT</code> generic directly (4, by default) — the same "small
+    numbers, same structure" approach Module 9's CIC decimator used for its decimation factor, so a full frame only
+    takes a few dozen clock edges to simulate and trace by hand.</p>
+
+    <h2>16.4 — Transmitting: a shift-out FSM</h2>
+    <p>The transmitter is a small FSM (IDLE → START_BIT → DATA_BITS → STOP_BIT) plus a bit-period counter — you've
+    built exactly this shape of state machine before, in Module 3. Each state holds the line at the right level for
+    exactly <code>CLKS_PER_BIT</code> cycles, then advances. The 8 data bits are just Module 2's shift register
+    concept again, read out one bit per counter rollover instead of all at once.</p>
+
+    <div class="callout foundation">
+      <span class="callout-label">FOUNDATIONS: WHY LSB FIRST, AND WHY "ASYNCHRONOUS" DOESN'T MEAN "UNTIMED"</span>
+      UART sends the least-significant bit first purely by historical convention (it traces back to how early
+      hardware shift registers were wired) — there's no deeper reason, but it's a fact you have to know, not derive.
+      And "asynchronous" doesn't mean timing doesn't matter — it means there's no shared clock <em>wire</em>. Timing
+      matters enormously: both ends must agree on the baud rate closely enough (typically within a percent or two)
+      that neither side's frame overruns before the other's counter finishes. The lack of a shared clock is exactly
+      why the receiver — not the transmitter — carries almost all of this module's real complexity.
+    </div>
+
+    <h2>16.5 — Receiving: finding the start bit, then sampling at the middle</h2>
+    <p>The receiver has no clock in common with whatever is sending it data, so it can't simply sample on every
+    edge — it has to find the start bit itself (a falling edge while idle), then sample every following bit at its
+    <strong>midpoint</strong>: as far from both surrounding edges as possible, the most timing-tolerant instant in
+    the whole bit period. Concretely: wait half a bit period from the falling edge (confirming, at that midpoint,
+    that it's really a start bit and not a glitch), then every subsequent midpoint is exactly one full bit period
+    later — a plain counter keeps every following sample centred without ever needing to look at the line to
+    resynchronise again.</p>
+    ${codeBlock("rx_midpoint_idea.vhd", `-- after the start bit's midpoint is confirmed, every later bit's
+-- midpoint is just "one more full bit period from here" — no
+-- re-synchronisation needed until the next frame starts
+if clk_count = CLKS_PER_BIT - 1 then
+    clk_count <= 0;
+    shift_reg(bit_index) <= rx;   -- sampled exactly at this bit's midpoint
+    ...`)}
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHY MIDPOINT SAMPLING TOLERATES CLOCK MISMATCH</span>
+      Two independent clocks are never in <em>perfect</em> agreement — a receiver's idea of "one bit period" will
+      always drift slightly from the transmitter's. Sampling at the midpoint is what makes standard UART tolerate
+      this in practice: as long as the two clocks agree closely enough that the accumulated drift across 10 bit
+      periods (start + 8 data + stop) stays well under half a bit period, every sample still lands on the correct
+      side of the bit. This is also exactly why UART frames are kept short (one byte at a time, framed individually)
+      rather than sending, say, a 64-byte block with only one start bit — drift has far less distance to accumulate
+      before the next resynchronising start bit comes along.
+    </div>
+
+    <h2>16.6 — What this module doesn't cover</h2>
+    <p>Real UART peripherals commonly add a <strong>parity bit</strong> (a simple error-detection bit inserted
+    before the stop bit), <strong>hardware flow control</strong> (RTS/CTS lines, letting a receiver signal "pause" —
+    conceptually similar to Module 12's TREADY backpressure, just on dedicated wires instead of inside the same
+    protocol), and a small <strong>FIFO</strong> on each side so software doesn't have to service every single byte
+    the instant it arrives. This module's examples cover the framing and sampling fundamentals underneath all of
+    that — worth knowing the boundary exists before assuming a plain UART core does more than it does.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHERE UART SHOWS UP IN PRACTICE</span>
+      Nearly every microcontroller and FPGA dev board exposes at least one UART, usually wired to a USB-to-serial
+      chip for a debug console — it's very likely the first interface you'll bring up on real hardware, precisely
+      because it needs no protocol negotiation, no addressing, nothing beyond an agreed baud rate. GPS receivers,
+      Bluetooth/Wi-Fi modules, and countless sensors default to a UART interface for exactly this reason: it's the
+      lowest common denominator two arbitrary devices can almost always talk over.
+    </div>
+  `,
+
+  examplesHTML: `
+    <h2>Example 1 — UART Transmitter</h2>
+    <p>Shifts one byte out onto <code>tx</code> as a complete frame: start bit, 8 data bits LSB-first, stop bit.</p>
+    <div class="file-ref">On disk at: <b>modules/16-uart-communication/examples/ex1_uart_tx.vhd</b></div>
+    ${codeBlock("ex1_uart_tx.vhd (core)", `when DATA_BITS =>
+    tx_reg <= shift_reg(bit_index);           -- LSB (bit 0) first
+    if clk_count = CLKS_PER_BIT - 1 then
+        clk_count <= 0;
+        if bit_index = 7 then
+            state <= STOP_BIT;
+        else
+            bit_index <= bit_index + 1;
+        end if;
+    else
+        clk_count <= clk_count + 1;
+    end if;`)}
+
+    ${runCommandsWidget("ex1_uart_tx", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      It sends the byte 0x53 and samples the <code>tx</code> line on every one of the 40 clock edges the frame
+      takes (CLKS_PER_BIT=4 × 10 bit-times), comparing against a sequence worked out by hand in advance — 4 cycles
+      low (start), each data bit for 4 cycles LSB-first, then 4 cycles high (stop).
+    </div>
+
+    <h2>Example 2 — UART Receiver</h2>
+    <p>Recovers a byte from <code>rx</code>: finds the start bit, samples every following bit at its midpoint, and
+    pulses <code>rx_valid</code> for one cycle once a full byte has landed.</p>
+    <div class="file-ref">On disk at: <b>modules/16-uart-communication/examples/ex2_uart_rx.vhd</b></div>
+    ${codeBlock("ex2_uart_rx.vhd (core)", `when START_BIT =>
+    if clk_count = HALF_BIT - 1 then
+        if rx = '0' then                       -- confirmed at the midpoint: real start bit
+            clk_count <= 0; bit_index <= 0; state <= DATA_BITS;
+        else
+            state <= IDLE;                       -- was just a glitch — abandon
+        end if;
+    else
+        clk_count <= clk_count + 1;
+    end if;`)}
+
+    ${runCommandsWidget("ex2_uart_rx", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      It bit-bangs the exact same 40-cycle waveform Example 1's transmitter is independently verified to produce for
+      0x53, straight onto <code>rx</code>, then confirms <code>rx_valid</code> pulses with <code>rx_data</code>
+      exactly 0x53 — proving the receiver correctly reconstructs a transmitter's output without the two ever being
+      connected in this particular test.
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH — TRY THIS YOURSELF</span>
+      Edit Example 2's testbench to flip one bit deep inside the frame (e.g. change one of the data-bit groups) and
+      re-run it. You should still see a clean <code>rx_valid</code> pulse — just with the wrong byte recovered —
+      because this receiver design has no error detection at all (no parity, Section 16.6). Confirming that a
+      corrupted frame is accepted just as readily as a correct one is a good, concrete way to see exactly what a
+      parity bit would buy you.
+    </div>
+  `,
+
+  courseworkHTML: `
+    <h2>Coursework — UART Loopback</h2>
+    <p><strong>Target time: ~25 minutes.</strong> Wire Example 1 directly into Example 2 — the transmitter's
+    <code>tx</code> output IS the receiver's <code>rx</code> input, a genuine single-wire serial loopback. This is
+    exactly how you'd bench-test a real UART core before it ever touches actual hardware.</p>
+
+    <h2>Spec</h2>
+    <ol>
+      <li>Declare one internal signal, <code>serial_line</code> (std_logic).</li>
+      <li>Instantiate <code>uart_tx</code>, with its <code>tx</code> output driving <code>serial_line</code>.</li>
+      <li>Instantiate <code>uart_rx</code>, with its <code>rx</code> input driven FROM the same
+      <code>serial_line</code>.</li>
+    </ol>
+
+    <div class="callout">
+      <span class="callout-label">WHAT SHOULD HAPPEN</span>
+      Whatever byte you send in via <code>tx_start</code>/<code>tx_data</code> should come back out via
+      <code>rx_valid</code>/<code>rx_data</code>, completely unchanged — every bit the transmitter puts on the wire
+      is exactly what the receiver's FSM was designed to decode.
+    </div>
+
+    <div class="file-ref">
+      Skeleton to edit: <b>modules/16-uart-communication/coursework/coursework_skeleton.vhd</b><br>
+      Self-checking testbench (don't edit): <b>modules/16-uart-communication/coursework/coursework_tb.vhd</b><br>
+      Also needed: both example files (compile all four together)
+    </div>
+
+    ${runCommandsWidget("coursework_m16", "Simulate your coursework attempt")}
+
+    <div class="checklist" id="courseworkChecklist">
+      <div class="check-item"><span class="check-box" data-item="signal"></span><span>serial_line signal declared</span></div>
+      <div class="check-item"><span class="check-box" data-item="tx"></span><span>uart_tx instantiated, tx wired to serial_line</span></div>
+      <div class="check-item"><span class="check-box" data-item="rx"></span><span>uart_rx instantiated, rx wired to serial_line</span></div>
+      <div class="check-item"><span class="check-box" data-item="testbench"></span><span>coursework_tb.vhd reports rx_data=0xA5 recovered correctly</span></div>
+    </div>
+
+    <button class="btn-secondary" onclick="toggleSolution()">SHOW / HIDE SOLUTION</button>
+    <div class="reveal-box reveal-hidden" id="solutionBox">
+      <div class="file-ref">Reference solution on disk at: <b>modules/16-uart-communication/solutions/coursework_solution.vhd</b> — try it yourself first.</div>
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH GOAL — OPTIONAL</span>
+      Add a <code>parity</code> generic to your loopback's testbench thinking, without touching the RTL: after
+      confirming loopback works, sketch (on paper, or as a genuine third VHDL file if you want to build it) an
+      <code>even_parity(byte)</code> function, and imagine inserting its result as a 9th shifted bit before the stop
+      bit in <code>uart_tx</code>, with <code>uart_rx</code> recomputing parity over its received 8 bits and
+      comparing. This is the real mechanism Section 16.6 mentions but doesn't implement — genuinely worth building
+      once loopback is solid, as your own follow-on exercise beyond this course's scope.
+    </div>
+  `,
+
+  quiz: [
+    { q: "Why is UART called 'asynchronous'?", options: [
+        "Because it never actually transmits data reliably",
+        "There's no shared clock wire between transmitter and receiver — both sides agree on a baud rate in advance and free-run their own timing from it",
+        "Because it can only send one bit at a time, ever",
+        "Because the data bits are sent in random order"
+      ], correct: 1 },
+    { q: "What is the correct UART frame shape used in this module?", options: [
+        "Stop bit, then data bits MSB-first, then start bit",
+        "Start bit (line low), 8 data bits LSB-first, stop bit (line high)",
+        "8 data bits, then a start bit, then a stop bit",
+        "A shared clock pulse, then 8 data bits MSB-first"
+      ], correct: 1 },
+    { q: "Why does the receiver sample each data bit at its MIDPOINT rather than right at the start of the bit period?", options: [
+        "It doesn't matter where it samples, midpoint is just convention",
+        "The midpoint is the most timing-tolerant instant — furthest from both surrounding edges — which is what lets two independently-clocked devices tolerate small timing drift across a frame",
+        "Sampling at the start would be illegal VHDL syntax",
+        "It only matters for the transmitter, not the receiver"
+      ], correct: 1 },
+    { q: "When the receiver detects a falling edge while idle and waits half a bit period, what is it actually checking at that point?", options: [
+        "Nothing — it always proceeds regardless of what it finds",
+        "Whether the line is still low at the presumed start bit's midpoint — confirming a real start bit rather than a brief glitch, before committing to receive a full frame",
+        "The parity of the incoming byte",
+        "Whether the transmitter's clock frequency matches its own exactly"
+      ], correct: 1 },
+    { q: "This module's examples use a small CLKS_PER_BIT generic (default 4) rather than a real value like 868 (100MHz/115200 baud). Why?", options: [
+        "Small values are required by the VHDL standard",
+        "It keeps a full frame to a few dozen clock edges — easy to simulate and trace by hand — while using exactly the same FSM structure a real baud-rate divisor would use",
+        "It makes the design synthesize faster on real hardware",
+        "UART cannot support baud rates that require larger divisors"
+      ], correct: 1 },
+    { q: "(Stretch) This module's uart_rx has no parity checking. If one data bit is corrupted in transit, what happens?", options: [
+        "The receiver automatically detects and corrects the error",
+        "rx_valid still pulses normally, but with the wrong byte in rx_data — nothing in this design distinguishes a corrupted frame from a correct one without an added parity bit",
+        "The receiver refuses to ever assert rx_valid again",
+        "The stop bit check alone is enough to catch any single-bit data corruption"
+      ], correct: 1 },
+  ],
+};
+
+MODULE_CONTENT.m16 = M16;
+
+// ---------- MODULE 17 CONTENT ----------
+const M17 = {
+  id: "m17",
+  index: "M17",
+  title: "GPIO Interfacing",
+  tagline: "The interface every embedded project touches first — and the one that quietly needs Module 11's synchronizer every single time.",
+
+  theoryHTML: `
+    <h2>17.1 — What a GPIO pin actually is</h2>
+    <p>A <strong>GPIO</strong> (General-Purpose I/O) pin is a physical FPGA/microcontroller pin that software or RTL
+    can configure, per-pin, as either an <strong>output</strong> (the chip drives it) or an <strong>input</strong>
+    (something external drives it, and the chip reads it back). Three pieces make this work: a <strong>direction
+    register</strong> choosing output-or-input per pin, a <strong>data-out register</strong> holding what to drive
+    when configured as output, and — for inputs — a way to read the physical pin's actual level back into the
+    design.</p>
+
+    <h2>17.2 — The tri-state trick, and why it needs a resolved type</h2>
+    <p>A single physical wire can't be driven by two different sources at once without contention — so an output
+    that's currently configured as an input must actively stop driving, not just "drive whatever." VHDL's answer is
+    the <code>'Z'</code> (high-impedance) value:</p>
+    ${codeBlock("tristate.vhd", `pin(i) <= data_out(i) when dir(i) = '1' else 'Z';`)}
+    <p>This only works because <code>std_logic</code> is a <strong>resolved</strong> type — VHDL knows how to
+    combine a <code>'Z'</code> from one driver with a real driven value from somewhere else into one sensible
+    result. That resolution function is exactly what makes a shared, bidirectional <code>inout</code> port possible
+    at all; an unresolved type could never support more than one driver.</p>
+
+    ${viz("debounceFilter", {}, {
+      title: "INTERACTIVE — CLICK TO BOUNCE, WATCH THE FILTER RESYNC",
+      caption: "Click the noisy button rapidly (simulating mechanical bounce). The stability counter resets on every change; only once it's held steady long enough does clean_out actually move."
+    })}
+
+    <h2>17.3 — Every GPIO input needs Module 11's synchronizer</h2>
+    <p>Whatever is physically connected to an input pin — a button, a sensor, another chip — has no relationship to
+    this design's clock whatsoever. That is <em>exactly</em> the clock-domain-crossing problem Module 11 covered,
+    and the fix is identical: every raw input pin goes through a <strong>double-flop synchronizer</strong> before
+    anything downstream is allowed to look at it. This isn't a special GPIO-specific technique — it's Module 11's
+    lesson, applied to the single most common place it actually shows up in a real design.</p>
+
+    <div class="callout foundation">
+      <span class="callout-label">FOUNDATIONS: WHY A DIGITAL PIN NEEDS "DEBOUNCING" AT ALL</span>
+      A mechanical switch or button doesn't transition cleanly the instant you press it — physically, the metal
+      contacts bounce apart and together several times over a few milliseconds before settling. Electrically, that
+      bounce looks exactly like several extremely fast button presses in a row. An edge-triggered design (Section
+      17.4) reacting to every one of those bounces would count one physical press as several — a real, common bug
+      the first time anyone wires a button to an FPGA. Debouncing (Example 2) is simply "wait until it's stopped
+      moving before believing it," implemented as a stability counter that resets on every change.
+    </div>
+
+    <h2>17.4 — Debouncing: waiting for stability, not for time to pass</h2>
+    <p>The debounce filter tracks how many consecutive cycles the input has held the <em>same</em> value. Any
+    change resets that count to zero; only once the count reaches a threshold does the filtered output actually
+    move. Bounces simply keep restarting the count — they never get the chance to accumulate enough stable cycles
+    to matter.</p>
+    ${codeBlock("debounce_filter.vhd (core)", `if noisy_in /= last_sample then
+    counter <= 0;                  -- changed — restart the stability count
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;        -- still stable, keep counting
+else
+    clean_reg <= noisy_in;          -- stable for long enough — accept it
+end if;
+last_sample <= noisy_in;`)}
+
+    <h2>17.5 — Reacting to an edge, not a level</h2>
+    <p>A "press to toggle" button (the pattern this module's coursework builds) shouldn't react to the debounced
+    <em>level</em> — it should react to the debounced <em>rising edge</em>, exactly once per physical press. That
+    needs one more register remembering last cycle's clean value, so the current cycle can compare against it:</p>
+    ${codeBlock("edge_detect.vhd", `if clean_button = '1' and prev_clean = '0' then   -- a genuine 0->1 transition
+    led_reg <= not led_reg;
+end if;
+prev_clean <= clean_button;                          -- always update, for next cycle's comparison`)}
+    <p>Miss the <code>prev_clean</code> update, or get the comparison backwards, and a held-down button either
+    never toggles or toggles every single cycle it's held — a good design to trace through by hand once, since the
+    same edge-detection shape reappears constantly in real RTL.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — REAL DEBOUNCE TIMESCALES, AND WHY THIS MATTERS FOR BUTTONS SPECIFICALLY</span>
+      Real mechanical bounce typically settles within 1–20 ms, depending on the switch. At a 100 MHz clock, that's
+      roughly 100,000–2,000,000 cycles — <code>DEBOUNCE_CYCLES</code> would be set accordingly, nowhere near this
+      module's teaching value of 4. Sensors and other chip-to-chip GPIO connections generally don't need debouncing
+      at all (an electrical signal from another IC doesn't "bounce" the way a mechanical switch does) — debouncing
+      is specifically a human-interface concern, for buttons and switches a person physically operates.
+    </div>
+
+    <h2>17.6 — What this module doesn't cover</h2>
+    <p>Real GPIO controllers add per-pin <strong>interrupt</strong> generation (flagging a CPU the instant a pin
+    changes, rather than requiring it to poll), <strong>pull-up/pull-down</strong> configuration (weak internal
+    resistors defining an input's default level when nothing external is driving it), and often a memory-mapped
+    register interface so software can configure direction and read/write data without custom RTL at all. This
+    module's examples cover the RTL fundamentals underneath all of that.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — GPIO ON A ZYNQ ULTRASCALE+ DEVICE SPECIFICALLY</span>
+      On the Zynq UltraScale+ this course targets, "GPIO" usually means the PS (Processing System) GPIO
+      peripheral, configured and driven largely by software running on the ARM cores, or the PL (Programmable
+      Logic) side's <code>axi_gpio</code> IP core, which wraps essentially this exact direction/data-out/
+      synchronized-data-in structure behind an AXI4-Lite register interface (a simpler, address-based cousin of
+      Module 12's AXI4-Stream). Recognizing that <code>axi_gpio</code>'s internals are just this module's structure,
+      dressed up with a register map, is genuinely useful the first time you open its datasheet.
+    </div>
+  `,
+
+  examplesHTML: `
+    <h2>Example 1 — GPIO Port (direction, tri-state, synchronizer)</h2>
+    <p>A generic-width GPIO port: per-bit direction control, tri-state output driving, and a double-flop
+    synchronizer on every input read-back.</p>
+    <div class="file-ref">On disk at: <b>modules/17-gpio-interfacing/examples/ex1_gpio_port.vhd</b></div>
+    ${codeBlock("ex1_gpio_port.vhd (core)", `gen_tristate: for i in 0 to WIDTH-1 generate
+    pin(i) <= data_out(i) when dir(i) = '1' else 'Z';
+end generate gen_tristate;
+
+-- Module 11's double-flop synchronizer, applied to every GPIO input:
+sync1 <= pin;    -- stage 1: may be metastable if pin just changed
+sync2 <= sync1;  -- stage 2: settled, safe to use`)}
+
+    ${runCommandsWidget("ex1_gpio_port", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      Two independent checks: with every pin an output, the physical pin follows <code>data_out</code> immediately
+      (a plain concurrent assignment, no clock involved); with every pin an input, the testbench drives the pin
+      directly and confirms <code>data_in_sync</code> reflects it exactly 2 clock edges later — the synchronizer's
+      known latency.
+    </div>
+
+    <h2>Example 2 — Debounce Filter</h2>
+    <p>Filters a "bouncy" input down to a clean, stable signal by requiring a value to hold steady for
+    <code>DEBOUNCE_CYCLES</code> consecutive cycles before accepting it.</p>
+    <div class="file-ref">On disk at: <b>modules/17-gpio-interfacing/examples/ex2_debounce.vhd</b></div>
+    ${codeBlock("ex2_debounce.vhd (core)", `if noisy_in /= last_sample then
+    counter <= 0;
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;
+else
+    clean_reg <= noisy_in;
+end if;`)}
+
+    ${runCommandsWidget("ex2_debounce", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      It feeds a hand/Python-verified bouncy sequence (several 0/1 toggles before settling high) and checks
+      <code>clean_out</code> against the exact expected trace, cycle by cycle — it must stay low until the input
+      has been stable for 4 full cycles, then hold high with no further chatter.
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH — TRY THIS YOURSELF</span>
+      Lower <code>DEBOUNCE_CYCLES</code> to 2 and re-run Example 2's testbench unmodified. Trace by hand which
+      specific bounce in the sequence would now falsely register as "stable" that didn't before — a concrete way to
+      see that this generic is a genuine correctness/responsiveness trade-off, not an arbitrary tuning knob.
+    </div>
+  `,
+
+  courseworkHTML: `
+    <h2>Coursework — Debounced Button Toggles an LED</h2>
+    <p><strong>Target time: ~25 minutes.</strong> Example 2's debounce filter is already instantiated for you —
+    your job is the genuinely new piece: detecting the debounced signal's rising <em>edge</em> and toggling an
+    output register exactly once per clean press.</p>
+
+    <h2>Spec</h2>
+    <ol>
+      <li>Declare <code>prev_clean</code> and <code>led_reg</code> signals (both std_logic, default '0').</li>
+      <li>In a clocked process: on reset, clear both to '0'.</li>
+      <li>Otherwise: if <code>clean_button='1' and prev_clean='0'</code> (a genuine rising edge), toggle
+      <code>led_reg</code>.</li>
+      <li>Always update <code>prev_clean <= clean_button</code>, every cycle, so the next comparison has something
+      to check against.</li>
+      <li><code>led_out <= led_reg</code>.</li>
+    </ol>
+
+    <div class="callout">
+      <span class="callout-label">WHAT SHOULD HAPPEN</span>
+      Every clean button press flips the LED exactly once — no matter how many times the raw, bouncy input
+      actually toggled getting there, and regardless of how long the button is then held.
+    </div>
+
+    <div class="file-ref">
+      Skeleton to edit: <b>modules/17-gpio-interfacing/coursework/coursework_skeleton.vhd</b><br>
+      Self-checking testbench (don't edit): <b>modules/17-gpio-interfacing/coursework/coursework_tb.vhd</b><br>
+      Also needed: <b>modules/17-gpio-interfacing/examples/ex2_debounce.vhd</b> (the debounce_filter component)
+    </div>
+
+    ${runCommandsWidget("coursework_m17", "Simulate your coursework attempt")}
+
+    <div class="checklist" id="courseworkChecklist">
+      <div class="check-item"><span class="check-box" data-item="signals"></span><span>prev_clean and led_reg declared</span></div>
+      <div class="check-item"><span class="check-box" data-item="reset"></span><span>reset clears both to '0'</span></div>
+      <div class="check-item"><span class="check-box" data-item="edge"></span><span>toggles led_reg only on a genuine 0-&gt;1 edge of clean_button</span></div>
+      <div class="check-item"><span class="check-box" data-item="update"></span><span>prev_clean updates every cycle, unconditionally</span></div>
+    </div>
+
+    <button class="btn-secondary" onclick="toggleSolution()">SHOW / HIDE SOLUTION</button>
+    <div class="reveal-box reveal-hidden" id="solutionBox">
+      <div class="file-ref">Reference solution on disk at: <b>modules/17-gpio-interfacing/solutions/coursework_solution.vhd</b> — try it yourself first.</div>
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH GOAL — OPTIONAL</span>
+      Extend your toggle logic into a 2-bit counter instead of a single toggle bit (cycling 00 → 01 → 10 → 11 → 00
+      on each clean press instead of just flipping one bit) — a "press to cycle through 4 modes" pattern, common on
+      real hardware (think a device with a single mode button cycling through display modes). The edge-detection
+      half of your logic doesn't need to change at all; only what happens on a detected edge does.
+    </div>
+  `,
+
+  quiz: [
+    { q: "What makes the tri-state trick `pin(i) <= data_out(i) when dir(i)='1' else 'Z';` actually work?", options: [
+        "std_logic_vector always defaults unused pins to 'Z' automatically",
+        "std_logic is a RESOLVED type — VHDL knows how to combine a 'Z' from one driver with a real driven value from another into one sensible result, enabling a shared bidirectional pin",
+        "It only works in testbenches, never in synthesizable RTL",
+        "'Z' is treated identically to '0' by all downstream logic"
+      ], correct: 1 },
+    { q: "Why does every GPIO input need a double-flop synchronizer, per this module's theory?", options: [
+        "It's an FPGA vendor requirement with no functional purpose",
+        "Whatever drives an input pin has no relationship to this design's clock — exactly Module 11's clock-domain-crossing problem, applied to the single most common place it shows up in practice",
+        "It's only needed if the input changes faster than once per second",
+        "Only output pins need synchronization, never inputs"
+      ], correct: 1 },
+    { q: "In the debounce filter, what causes the stability counter to reset to 0?", options: [
+        "A fixed timer, regardless of the input's behaviour",
+        "The input changing value from what was seen last cycle (`noisy_in /= last_sample`) — any change restarts the stability count from scratch",
+        "The counter never resets once started",
+        "Pressing the reset button on the FPGA board"
+      ], correct: 1 },
+    { q: "Why does a 'press to toggle' button need to detect an EDGE rather than just react to the debounced LEVEL?", options: [
+        "Levels can't be read in VHDL, only edges",
+        "Reacting to the level directly would toggle continuously every cycle the button is held down, rather than exactly once per physical press",
+        "There's no difference — level and edge detection produce identical behaviour",
+        "Edge detection is required by the VHDL-2008 standard for all sequential logic"
+      ], correct: 1 },
+    { q: "What does `prev_clean <= clean_button;` (updated every cycle, unconditionally) actually provide?", options: [
+        "It has no functional purpose, just a style convention",
+        "A one-cycle-old copy of the clean signal, so the NEXT cycle's edge check (`clean='1' and prev_clean='0'`) has something valid to compare against",
+        "It resets the debounce counter",
+        "It directly drives the physical output pin"
+      ], correct: 1 },
+    { q: "(Stretch) This module's DEBOUNCE_CYCLES teaching value is 4. Why would a real design targeting a mechanical switch use a much larger value (e.g. 1-2 million, at 100MHz)?", options: [
+        "Larger values are always better with no downside",
+        "Real mechanical bounce settles over 1-20ms, which is on the order of 100,000-2,000,000 cycles at 100MHz — the teaching value of 4 is chosen purely to keep a testbench's sequence short and hand-traceable",
+        "VHDL requires DEBOUNCE_CYCLES to be at least 1 million",
+        "A larger value makes the design use fewer FPGA resources"
+      ], correct: 1 },
+  ],
+};
+
+MODULE_CONTENT.m17 = M17;
+
+// ---------- MODULE 18 CONTENT ----------
+const M18 = {
+  id: "m18",
+  index: "M18",
+  title: "SPI Communication",
+  tagline: "Full-duplex, no framing overhead, and a genuinely new idea UART never needed: agreeing on exactly when the clock ticks.",
+
+  theoryHTML: `
+    <h2>18.1 — What SPI is, and how it differs from UART</h2>
+    <p><strong>SPI</strong> (Serial Peripheral Interface) is a synchronous serial protocol — unlike UART (Module
+    16), there IS a shared clock wire. Four signals: <strong>SCLK</strong> (the shared clock, driven by the
+    master), <strong>MOSI</strong> (Master Out, Slave In), <strong>MISO</strong> (Master In, Slave Out), and
+    <strong>CS_N/SS_N</strong> (Chip Select, active low — the master asserts this to say "this transaction is for
+    you specifically"). Because there's a shared clock, SPI needs no start/stop bits and no baud-rate agreement at
+    all — the clock itself tells both sides exactly when to shift.</p>
+
+    <h2>18.2 — Full duplex: both directions, every clock</h2>
+    <p>The genuinely new idea versus UART: SPI is <strong>full-duplex</strong> — on every single clock edge, a bit
+    shifts OUT on MOSI at the exact same time a bit shifts IN from MISO. There's no "your turn, my turn"; both
+    directions move together, every clock, for as long as CS_N stays asserted. Structurally, a master and a slave
+    are just two shift registers with their inputs and outputs cross-wired through MOSI and MISO — shift one bit out
+    of each, into the other, on every clock.</p>
+
+    <h2>18.3 — CPOL/CPHA: the four "modes"</h2>
+    <p>Two independent bits configure exactly when data changes and when it's sampled:
+    <strong>CPOL</strong> (Clock Polarity) sets whether SCLK idles low (0) or high (1);
+    <strong>CPHA</strong> (Clock Phase) sets whether data is sampled on the clock's first edge after CS_N asserts
+    (0) or its second (1). Four combinations, four "modes" — Mode 0 (CPOL=0, CPHA=0), the one this module's examples
+    implement, is by far the most common default.</p>
+
+    ${viz("spiModes", {}, {
+      title: "INTERACTIVE — TOGGLE CPOL/CPHA, WATCH THE SAMPLING EDGE MOVE",
+      caption: "Flip CPOL and CPHA independently and watch where SCLK idles and exactly which edge MOSI is sampled on. This module's examples are locked to Mode 0 (both off) — the other three modes exist because different peripherals were designed around different conventions, and there's no way to guess which one a given chip expects without reading its datasheet."
+    })}
+
+    <div class="callout foundation">
+      <span class="callout-label">FOUNDATIONS: WHY MODE MATTERS AT ALL</span>
+      Sample on the wrong edge and every bit you read back is either stale (the previous bit) or premature (the
+      next one hasn't settled yet) — SPI has no framing bits to catch this the way a UART's stop bit at least hints
+      something went wrong. Getting CPOL/CPHA wrong for a real peripheral typically doesn't look like an obvious
+      error at all — it looks like plausible-but-wrong data, which is exactly why every SPI peripheral's datasheet
+      states its required mode explicitly, and why checking it first is worth the 30 seconds it takes.
+    </div>
+
+    <h2>18.4 — MSB first (the opposite of UART)</h2>
+    <p>SPI shifts <strong>MSB first</strong> — the opposite convention from UART's LSB-first framing (Module 16).
+    Worth committing to memory precisely, since mixing the two up produces a byte that's bit-reversed rather than
+    simply wrong, a bug that's surprisingly easy to misdiagnose as something else entirely.</p>
+    ${codeBlock("shift_msb_first.vhd", `-- both master and slave: shift LEFT, discarding the old top bit
+-- (already sent), inserting the newly sampled bit at the bottom
+shift_reg <= shift_reg(6 downto 0) & sampled_bit;`)}
+
+    <h2>18.5 — Chip select: framing a transaction, not a bit</h2>
+    <p>Where UART frames every single byte with its own start/stop bits, SPI's CS_N frames an entire
+    <strong>transaction</strong> — one byte, or a whole multi-byte burst, all under one CS_N assertion. This is also
+    how SPI supports multiple peripherals on one shared SCLK/MOSI/MISO bus: give each peripheral its own CS_N line,
+    and only the one currently selected pays any attention to the clock at all.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHY A DESELECTED SLAVE MUST IGNORE THE CLOCK</span>
+      This module's <code>spi_slave_loopback</code> example makes this explicit: its process is sensitive to both
+      <code>sclk</code> AND <code>cs_n</code>, and only actually shifts on a clock edge when <code>cs_n='0'</code>.
+      On a real shared bus, several slaves' SCLK and MOSI lines are all tied together — if a deselected slave shifted
+      on every clock edge regardless of its own CS_N, it would corrupt its own register with data meant for a
+      completely different peripheral. Respecting chip select isn't optional politeness; it's what makes a shared
+      bus with multiple slaves possible at all.
+    </div>
+
+    <h2>18.6 — What this module doesn't cover</h2>
+    <p>Real SPI controllers commonly support all four CPOL/CPHA modes at runtime (a generic or register field, not a
+    fixed choice), <strong>multiple chip selects</strong> from one controller (addressing several peripherals off
+    one shared bus), and variants like <strong>Dual/Quad SPI</strong> (using 2 or 4 data lines simultaneously for
+    higher throughput, common on flash memory chips). This module's examples fix Mode 0 and a single slave — enough
+    to build the full-duplex shift-register mechanism correctly, which is the same mechanism every variant builds
+    on.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHERE SPI SHOWS UP IN PRACTICE</span>
+      SPI's simplicity (just shift registers and a shared clock, no baud-rate negotiation) makes it the default
+      choice for high-speed, short-distance, chip-to-chip links: ADCs, DACs, SD cards, flash memory, and countless
+      sensor ICs all default to SPI specifically because it needs almost no logic to implement and can run
+      considerably faster than a typical UART.
+    </div>
+  `,
+
+  examplesHTML: `
+    <h2>Example 1 — SPI Master (Mode 0)</h2>
+    <p>Generates SCLK, shifts <code>tx_data</code> out on MOSI MSB-first, and simultaneously shifts whatever arrives
+    on MISO into <code>rx_data</code> — full duplex, in the same 8 clocks.</p>
+    <div class="file-ref">On disk at: <b>modules/18-spi-communication/examples/ex1_spi_master.vhd</b></div>
+    ${codeBlock("ex1_spi_master.vhd (core)", `when HIGH_HALF =>
+    sclk_reg <= '1';
+    if phase_count = 0 then
+        -- sample miso right as we enter the high half — CPHA=0's
+        -- "sample on the leading edge" rule
+        shift_reg <= shift_reg(6 downto 0) & miso;
+    end if;
+    if phase_count = HALF_PERIOD - 1 then
+        ...
+        mosi_reg <= shift_reg(7);  -- present next bit for the coming low half`)}
+
+    ${runCommandsWidget("ex1_spi_master", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      A cycle-accurate model of this exact FSM confirms the full 32-cycle transfer in advance: it checks
+      <code>mosi</code> reproduces 0x5A MSB-first across all 32 cycles, <code>cs_n</code> stays low the entire
+      transfer, and <code>rx_data</code> lands exactly 0xC3 (a fixed pattern presented on <code>miso</code>) the
+      instant the transfer completes.
+    </div>
+
+    <h2>Example 2 — SPI Slave (loopback shift register)</h2>
+    <p>Clocked entirely by an external <code>sclk</code> — a real slave has no clock of its own. Preloads a byte to
+    shift out on <code>miso</code> while shifting whatever arrives on <code>mosi</code> into the very same register.</p>
+    <div class="file-ref">On disk at: <b>modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd</b></div>
+    ${codeBlock("ex2_spi_slave_loopback.vhd (core)", `process (sclk, cs_n)
+begin
+    if cs_n = '1' then
+        shift_reg <= preload_data;              -- reload while deselected
+    elsif rising_edge(sclk) then
+        shift_reg <= shift_reg(6 downto 0) & mosi;  -- sample + shift together
+    end if;
+end process;
+miso <= shift_reg(7);`)}
+
+    ${runCommandsWidget("ex2_spi_slave_loopback", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      It hand-drives 8 clock edges directly (this entity has no clock port of its own to free-run), confirming
+      <code>miso</code> reveals the preloaded byte's bits MSB-first as they're shifted, and that after all 8 clocks
+      the register has been entirely displaced by the incoming byte — <code>received_data</code> ends up exactly
+      equal to whatever came in on <code>mosi</code>.
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH — TRY THIS YOURSELF</span>
+      Add a second <code>spi_slave_loopback</code> instance to Example 2's testbench with its own, separate
+      <code>cs_n</code> signal held permanently high (deselected) throughout the whole test, sharing the same
+      <code>sclk</code>/<code>mosi</code> wires as the real one. Confirm its <code>received_data</code> never
+      changes from its own <code>preload_data</code> — direct, hands-on proof of Section 18.5's claim that a
+      deselected slave on a shared bus genuinely ignores the clock.
+    </div>
+  `,
+
+  courseworkHTML: `
+    <h2>Coursework — Connect an SPI Master to an SPI Slave</h2>
+    <p><strong>Target time: ~25 minutes.</strong> Wire Example 1 directly to Example 2. Because SPI is genuinely
+    full-duplex, this single connected transfer moves data both ways at once.</p>
+
+    <h2>Spec</h2>
+    <ol>
+      <li>Declare four internal signals: <code>sclk_w</code>, <code>mosi_w</code>, <code>miso_w</code>,
+      <code>cs_w</code> (all std_logic).</li>
+      <li>Instantiate <code>spi_master</code>, with its <code>sclk</code>/<code>mosi</code>/<code>cs_n</code> outputs
+      driving your three matching internal signals, and its <code>miso</code> input driven FROM
+      <code>miso_w</code>.</li>
+      <li>Instantiate <code>spi_slave_loopback</code>, with its <code>cs_n</code>/<code>sclk</code>/<code>mosi</code>
+      inputs driven FROM the SAME three signals, and its <code>miso</code> output driving
+      <code>miso_w</code> (the "flows backward" connection).</li>
+    </ol>
+
+    <div class="callout">
+      <span class="callout-label">WHAT SHOULD HAPPEN</span>
+      In the same 8 clocks: the master's <code>tx_data</code> ends up in the slave's <code>received_data</code>,
+      AND the slave's <code>preload_data</code> ends up in the master's <code>rx_data</code> — both bytes crossing
+      at once, exactly what "full duplex" means in practice.
+    </div>
+
+    <div class="file-ref">
+      Skeleton to edit: <b>modules/18-spi-communication/coursework/coursework_skeleton.vhd</b><br>
+      Self-checking testbench (don't edit): <b>modules/18-spi-communication/coursework/coursework_tb.vhd</b><br>
+      Also needed: both example files (compile all four together)
+    </div>
+
+    ${runCommandsWidget("coursework_m18", "Simulate your coursework attempt")}
+
+    <div class="checklist" id="courseworkChecklist">
+      <div class="check-item"><span class="check-box" data-item="signals"></span><span>sclk_w, mosi_w, miso_w, cs_w declared</span></div>
+      <div class="check-item"><span class="check-box" data-item="master"></span><span>spi_master instantiated and wired correctly</span></div>
+      <div class="check-item"><span class="check-box" data-item="slave"></span><span>spi_slave_loopback instantiated, miso wired "backward"</span></div>
+      <div class="check-item"><span class="check-box" data-item="testbench"></span><span>coursework_tb.vhd reports both bytes swapped correctly</span></div>
+    </div>
+
+    <button class="btn-secondary" onclick="toggleSolution()">SHOW / HIDE SOLUTION</button>
+    <div class="reveal-box reveal-hidden" id="solutionBox">
+      <div class="file-ref">Reference solution on disk at: <b>modules/18-spi-communication/solutions/coursework_solution.vhd</b> — try it yourself first.</div>
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH GOAL — OPTIONAL</span>
+      Add a <code>NUM_BYTES</code> generic to a copy of the master, sending several bytes back-to-back under one
+      continuous <code>cs_n</code> assertion (only releasing chip select after the LAST byte) instead of one byte
+      per transaction. This is exactly how a real multi-byte SPI burst (e.g. reading several flash memory bytes in
+      one transaction) works, and it only needs an outer byte-counter wrapped around this module's existing
+      per-bit shifting logic.
+    </div>
+  `,
+
+  quiz: [
+    { q: "What is the key structural difference between SPI and UART?", options: [
+        "SPI can only send one bit total, ever",
+        "SPI has a shared clock line (SCLK) — no baud-rate agreement or start/stop framing needed, unlike UART's clockless, framed approach",
+        "SPI is asynchronous and UART is synchronous",
+        "There is no meaningful difference between them"
+      ], correct: 1 },
+    { q: "What does 'full duplex' mean in the context of SPI?", options: [
+        "Data can only travel one direction at a time, alternating",
+        "A bit shifts OUT on MOSI at the exact same time a bit shifts IN on MISO, every single clock edge",
+        "The clock runs at double the normal frequency",
+        "Two separate clock wires are required"
+      ], correct: 1 },
+    { q: "What do CPOL and CPHA together determine?", options: [
+        "The baud rate of the transfer",
+        "Whether SCLK idles high or low (CPOL) and which clock edge data is sampled on (CPHA) — together defining one of SPI's four 'modes'",
+        "Whether the transfer is MSB-first or LSB-first",
+        "The number of chip-select lines available"
+      ], correct: 1 },
+    { q: "SPI shifts data MSB-first. Why does mixing this up with UART's LSB-first convention produce a particularly confusing bug?", options: [
+        "It doesn't — both conventions are actually identical",
+        "The resulting byte is bit-reversed rather than simply wrong, which can look like plausible-but-incorrect data rather than an obvious failure",
+        "It causes an immediate simulation crash, so it's always obvious",
+        "It only affects the clock frequency, not the data"
+      ], correct: 1 },
+    { q: "Why must a DESELECTED SPI slave on a shared bus ignore clock edges entirely, per this module's theory?", options: [
+        "It doesn't need to — CS_N has no effect on the slave's shift register",
+        "Several slaves' SCLK/MOSI lines are tied together on a shared bus; if a deselected slave still shifted on every clock, it would corrupt its own register with data meant for a different peripheral",
+        "Ignoring the clock while deselected saves power but has no correctness purpose",
+        "Only the master needs to check chip select, never the slave"
+      ], correct: 1 },
+    { q: "(Stretch) This module's examples only implement Mode 0 (CPOL=0, CPHA=0). What's the practical consequence of connecting to a real peripheral that requires a different mode?", options: [
+        "Nothing — all four modes are electrically identical",
+        "Data would likely be sampled on the wrong edge, producing stale or premature bit values — plausible-looking but wrong data, with no framing bits (unlike UART) to signal that anything went wrong",
+        "The peripheral would refuse to power on",
+        "SPI automatically detects and adapts to any peripheral's required mode"
+      ], correct: 1 },
+  ],
+};
+
+MODULE_CONTENT.m18 = M18;
+
+// ---------- MODULE 19 CONTENT ----------
+const M19 = {
+  id: "m19",
+  index: "M19",
+  title: "I2C Communication",
+  tagline: "Two wires, several devices, and a physical trick — open-drain — that makes sharing them safe.",
+
+  theoryHTML: `
+    <h2>19.1 — What I2C is, and the physical trick that makes it work</h2>
+    <p><strong>I2C</strong> (Inter-Integrated Circuit) uses just two wires — <strong>SDA</strong> (data) and
+    <strong>SCL</strong> (clock) — shared by potentially many devices at once. That sharing is only safe because of
+    one physical idea neither UART nor SPI needed: every device's connection is <strong>open-drain</strong> — a
+    device can only actively pull a wire <strong>LOW</strong>, or release it and let an external pull-up resistor
+    bring it back HIGH. No device on the bus is ever allowed to actively drive a HIGH. That single rule is what lets
+    an arbitrary number of devices share the same two wires without ever risking two of them fighting over driving
+    opposite levels at once.</p>
+
+    <h2>19.2 — START and STOP: framing via unusual transitions, not dedicated bits</h2>
+    <p>Everywhere else in an I2C transfer, SDA is only allowed to change while SCL is LOW — changing it while SCL is
+    high would look exactly like a data bit changing mid-sample. I2C deliberately uses that exact "forbidden"
+    transition as its framing signal:</p>
+    ${codeBlock("i2c_conditions.txt", `START : SDA falls while SCL is HIGH   (idle -> bus now active)
+STOP  : SDA rises while SCL is HIGH   (bus active -> idle again)`)}
+    <p>This is the same idea as UART's start/stop bits (Module 16) — an unambiguous framing marker — just
+    implemented as two specific SDA transitions instead of two dedicated bit slots.</p>
+
+    ${viz("i2cStartStop", {}, {
+      title: "INTERACTIVE — STEP THROUGH A FULL TRANSACTION",
+      caption: "Step through START, 8 address+R/W bits, the ACK bit, and STOP. Watch specifically where SDA is allowed to move relative to SCL — every transition happens while SCL is low, except the two deliberate exceptions that frame the whole transaction."
+    })}
+
+    <h2>19.3 — The byte format: 7-bit address + R/W, then ACK</h2>
+    <p>After START, the first byte is conventionally a 7-bit slave <strong>address</strong> plus one
+    <strong>R/W bit</strong> (read or write), shifted MSB-first — same bit order as SPI (Module 18), the opposite of
+    UART. After those 8 bits, the <strong>receiver</strong> (not the sender) takes over the wire for exactly one bit
+    time: it pulls SDA low for <strong>ACK</strong> (acknowledged — "I'm here, I got that"), or leaves it alone
+    (which the pull-up brings high) for <strong>NACK</strong> (not acknowledged — nobody answered, or the receiver
+    can't continue).</p>
+
+    <div class="callout foundation">
+      <span class="callout-label">FOUNDATIONS: WHY ACK IS THE SECOND GENUINELY NEW IDEA HERE</span>
+      Neither UART nor SPI has anything like this: a bit in the middle of the byte stream whose <em>direction
+      reverses</em> — the sender releases the wire and the receiver takes over, just for that one bit, then
+      direction reverses back for the next byte. This is only possible at all because of open-drain: the sender
+      simply stops actively driving (releases to 'Z'), and whatever the receiver does (or doesn't do) to the wire is
+      what gets sampled. There's no dedicated "direction" signal anywhere — release-and-listen on a shared,
+      open-drain wire is the entire mechanism.
+    </div>
+
+    <h2>19.4 — Generating the byte and reading the ACK</h2>
+    ${codeBlock("i2c_byte_shift.vhd (core)", `-- 8 data bits, MSB-first, shifted while SCL is low, held while SCL is high
+shift_reg <= shift_reg(6 downto 0) & '0';
+
+-- then: release SDA entirely for one bit-time and just watch the wire
+sda <= shift_reg(7) when drive_en = '1' else 'Z';
+...
+if sda = '0' then
+    ack_received <= '1';   -- ACK: something pulled the line low
+else
+    ack_received <= '0';   -- NACK: nothing did
+end if;`)}
+    <p>Note the explicit <code>if sda = '0' ... else ...</code> rather than <code>not sda</code> — <code>sda</code>
+    may be <code>'Z'</code> during a NACK (nothing pulling it anywhere), and VHDL's <code>not 'Z'</code> evaluates
+    to <code>'X'</code> (unknown), not <code>'0'</code>. A genuine bug this module's own example code originally
+    had, caught by tracing the NACK case by hand — worth remembering as a general open-drain gotcha: always compare
+    explicitly against <code>'0'</code>/<code>'1'</code> rather than negating a signal that might be <code>'Z'</code>.</p>
+
+    <h2>19.5 — This module's simplification: single master, no clock stretching</h2>
+    <p>This module's examples have the master generate SCL itself, unconditionally. Real I2C allows any device —
+    including a slave — to hold SCL low a little longer ("clock stretching," pausing the bus while it's not ready),
+    and allows more than one master to arbitrate for the bus. Both require SCL to <em>also</em> be open-drain
+    (so a slave can hold it low even while the "master" tries to release it), which this module's examples
+    deliberately don't implement, to keep the core START/STOP/ACK mechanism the sole focus.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHY BOTH WIRES ARE OPEN-DRAIN IN A REAL I2C SYSTEM</span>
+      If SCL were push-pull (only the master ever drives it), a slave could never signal "wait, I'm not ready yet."
+      Making SCL open-drain too means ANY device can hold it low, and the master must not treat "SCL didn't rise
+      when I released it" as a fault — it's the bus telling it to wait. This module's fixed-timing examples
+      sidestep that entirely (nobody but the currently-active component ever touches SCL), which is a completely
+      reasonable simplification for learning the core mechanism, but is a genuine limitation worth naming
+      explicitly rather than leaving implicit.
+    </div>
+
+    <h2>19.6 — What this module doesn't cover</h2>
+    <p>Real I2C controllers add <strong>multi-master arbitration</strong> (detecting and resolving two masters
+    starting a transaction simultaneously), <strong>clock stretching</strong> (Section 19.5), <strong>repeated
+    START</strong> (a second START without an intervening STOP, common when switching from a write to a read within
+    one logical transaction), and <strong>10-bit addressing</strong> (an extension beyond the standard 7-bit
+    address space). This module's examples cover the START/STOP/ACK fundamentals every one of those builds on.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHERE I2C SHOWS UP IN PRACTICE</span>
+      I2C's two-wire, multi-device-sharing design makes it the default choice for connecting several low-speed
+      sensors and small peripherals (temperature/humidity sensors, EEPROMs, real-time clocks, many display
+      controllers) to one microcontroller or FPGA with minimal pin count — trading some speed (typically far
+      slower than SPI) for that pin economy and native multi-device support.
+    </div>
+  `,
+
+  examplesHTML: `
+    <h2>Example 1 — START/STOP Condition Generator</h2>
+    <p>Generates the two special bus conditions on demand: SDA falling while SCL is still high (START), and SDA
+    rising while SCL is still high (STOP).</p>
+    <div class="file-ref">On disk at: <b>modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd</b></div>
+    ${codeBlock("ex1_i2c_start_stop_gen.vhd (core)", `when S_START1 =>
+    sda_reg  <= '0';   -- SDA falls; SCL still '1' -- this IS the START condition
+    ...
+when S_STOP2 =>
+    sda_reg <= '1';    -- SDA rises; SCL still '1' -- this IS the STOP condition`)}
+
+    ${runCommandsWidget("ex1_i2c_start_stop_gen", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      A cycle-accurate model of this exact FSM confirms the START condition (sda='0' while scl='1') is visible
+      exactly 1 clock edge after <code>gen_start</code>, and that the STOP condition (sda='1' while scl='1') is
+      visible exactly 3 clock edges after <code>gen_stop</code> — checked at precisely those edges.
+    </div>
+
+    <h2>Example 2 — Byte Shift + ACK</h2>
+    <p>Shifts one byte out MSB-first, synchronized to a self-generated SCL, then releases SDA for one bit-time and
+    reads back whatever it finds — ACK or NACK.</p>
+    <div class="file-ref">On disk at: <b>modules/19-i2c-communication/examples/ex2_i2c_byte_shift.vhd</b></div>
+    ${codeBlock("ex2_i2c_byte_shift.vhd (core)", `if bit_index = 0 then
+    drive_en <= '0';           -- release sda for the ack bit
+    state    <= S_ACK_LOW;
+...
+if sda = '0' then
+    ack_reg <= '1';             -- ACK
+else
+    ack_reg <= '0';             -- NACK`)}
+
+    ${runCommandsWidget("ex2_i2c_byte_shift", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      Two scenarios: with the testbench pulling <code>sda</code> low during the ack window,
+      <code>ack_received</code> correctly reads '1' (ACK); with nothing driving it (left floating at 'Z'),
+      it correctly reads '0' (NACK) — confirming the explicit <code>if sda='0'</code> comparison from Section
+      19.4 handles both cases correctly, unlike the <code>not sda</code> version that doesn't.
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH — TRY THIS YOURSELF</span>
+      Deliberately reintroduce the <code>not sda</code> bug from Section 19.4 into a copy of Example 2, then
+      re-run the NACK scenario. You should see <code>ack_received</code> come back as <code>'X'</code> rather than
+      a clean '0' — a concrete demonstration of exactly why explicit comparison against '0'/'1' matters whenever a
+      signal might be <code>'Z'</code>.
+    </div>
+  `,
+
+  courseworkHTML: `
+    <h2>Coursework — Sequence a Full I2C Transaction</h2>
+    <p><strong>Target time: ~25 minutes.</strong> Example 1 and Example 2 are already instantiated for you — your
+    job is the genuinely new piece: a small FSM that sequences START, a byte-plus-ACK, and STOP into one real
+    transaction, waiting on each sub-component's own handshake along the way.</p>
+
+    <h2>Spec</h2>
+    <p>Fill in the four TODO states in the given process:</p>
+    <ol>
+      <li><code>S_IDLE</code>: on <code>begin_tx='1'</code>, pulse <code>gen_start_p</code>, reset
+      <code>delay_count</code> to 0, move to <code>S_STARTING</code>.</li>
+      <li><code>S_STARTING</code>: count <code>delay_count</code> up each cycle; once it reaches
+      <code>START_DELAY-1</code>, pulse <code>send_byte_p</code>, move to <code>S_SENDING</code>.</li>
+      <li><code>S_SENDING</code>: wait for <code>ex2_done='1'</code> (a real handshake); when it arrives, latch
+      <code>ex2_ack</code> into <code>ack_reg</code>, pulse <code>gen_stop_p</code>, move to
+      <code>S_STOPPING</code>.</li>
+      <li><code>S_STOPPING</code>: wait for <code>ex1_busy='0'</code>; when it drops, pulse <code>done_p</code>,
+      move to <code>S_DONE</code>.</li>
+    </ol>
+
+    <div class="callout">
+      <span class="callout-label">WHAT SHOULD HAPPEN</span>
+      One <code>begin_tx</code> pulse produces a complete, correctly-ordered transaction: START condition, 8 bits
+      of <code>tx_byte</code> shifted out MSB-first, the ACK bit sampled and latched, then STOP — with
+      <code>tx_done</code> pulsing only once everything has genuinely finished.
+    </div>
+
+    <div class="file-ref">
+      Skeleton to edit: <b>modules/19-i2c-communication/coursework/coursework_skeleton.vhd</b><br>
+      Self-checking testbench (don't edit): <b>modules/19-i2c-communication/coursework/coursework_tb.vhd</b><br>
+      Also needed: both example files (compile all four together)
+    </div>
+
+    ${runCommandsWidget("coursework_m19", "Simulate your coursework attempt")}
+
+    <div class="checklist" id="courseworkChecklist">
+      <div class="check-item"><span class="check-box" data-item="idle"></span><span>S_IDLE pulses gen_start_p on begin_tx</span></div>
+      <div class="check-item"><span class="check-box" data-item="starting"></span><span>S_STARTING counts to START_DELAY-1 then pulses send_byte_p</span></div>
+      <div class="check-item"><span class="check-box" data-item="sending"></span><span>S_SENDING waits for ex2_done, latches ack, pulses gen_stop_p</span></div>
+      <div class="check-item"><span class="check-box" data-item="stopping"></span><span>S_STOPPING waits for ex1_busy='0' before pulsing done_p</span></div>
+    </div>
+
+    <button class="btn-secondary" onclick="toggleSolution()">SHOW / HIDE SOLUTION</button>
+    <div class="reveal-box reveal-hidden" id="solutionBox">
+      <div class="file-ref">Reference solution on disk at: <b>modules/19-i2c-communication/solutions/coursework_solution.vhd</b> — try it yourself first.</div>
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH GOAL — OPTIONAL</span>
+      Extend the sequencer with a <code>S_REPEATED_START</code> path: after one transaction's ACK, instead of
+      always going to <code>S_STOPPING</code>, conditionally pulse <code>gen_start_p</code> again directly (a
+      "repeated START," skipping the STOP entirely) when an added <code>repeated_start</code> input is high. This is
+      the real mechanism Section 19.6 names but doesn't implement — genuinely useful for the common real pattern of
+      writing a register address, then immediately reading its value, all within one uninterrupted bus transaction.
+    </div>
+  `,
+
+  quiz: [
+    { q: "What does 'open-drain' mean, and why does I2C require it?", options: [
+        "Every device can drive both HIGH and LOW freely — open-drain is just a marketing term with no real constraint",
+        "A device can only actively pull a wire LOW or release it (a pull-up brings it HIGH) — never drive HIGH itself. This is what lets multiple devices share the same two wires without contention",
+        "It means the bus has no pull-up resistors at all",
+        "It only applies to the SCL line, never SDA"
+      ], correct: 1 },
+    { q: "How does I2C signal a START condition?", options: [
+        "A dedicated start bit, like UART's",
+        "SDA falls while SCL is still HIGH — a transition that's forbidden everywhere else in a transfer, making it an unambiguous framing marker",
+        "SCL rises while SDA is low",
+        "Both SDA and SCL go high simultaneously"
+      ], correct: 1 },
+    { q: "After the 8 address+R/W bits, what happens during the ACK bit specifically?", options: [
+        "The sender continues driving SDA as normal",
+        "The sender releases SDA entirely (drives 'Z'), and the receiver pulls it low for ACK or leaves it alone (NACK) — direction genuinely reverses for just this one bit",
+        "The clock stops entirely until software intervenes",
+        "ACK is a separate wire, not part of SDA at all"
+      ], correct: 1 },
+    { q: "Why is `if sda = '0' then ack<='1' else ack<='0';` correct, while `ack <= not sda;` is a bug?", options: [
+        "There's no real difference — both are equally correct",
+        "sda may be 'Z' during a NACK (nothing driving it), and VHDL's `not 'Z'` evaluates to 'X' (unknown), not '0' — only the explicit comparison correctly treats 'Z' as NACK",
+        "`not` cannot be used on std_logic signals at all",
+        "The explicit form is slower to simulate, not more correct"
+      ], correct: 1 },
+    { q: "Why do this module's examples have the master generate SCL unconditionally, rather than making SCL open-drain too?", options: [
+        "SCL is never open-drain in real I2C either",
+        "It deliberately sidesteps clock stretching and multi-master arbitration (which require an open-drain SCL a slave can also hold low) to keep the core START/STOP/ACK mechanism the sole focus",
+        "Open-drain SCL is impossible to implement in VHDL",
+        "It has no effect on functionality either way"
+      ], correct: 1 },
+    { q: "(Stretch) What would happen if a DESELECTED slave's shift register still updated on every SCL edge in a naive I2C slave implementation, ignoring addressing entirely?", options: [
+        "Nothing — I2C has no concept of addressing multiple slaves",
+        "It would incorrectly shift in bits meant for a completely different device, since multiple slaves' SDA/SCL lines are the same shared wires — exactly the same class of bug Module 18's SPI chip-select discussion warned about",
+        "The bus would automatically detect and disconnect the misbehaving slave",
+        "This is only a concern for the master, never for slaves"
+      ], correct: 1 },
+  ],
+};
+
+MODULE_CONTENT.m19 = M19;
+
+// ---------- MODULE 20 CONTENT ----------
+const M20 = {
+  id: "m20",
+  index: "M20",
+  title: "PWM Generation",
+  tagline: "A counter and a comparator you've already built, doing something genuinely useful — plus one real trade-off and one real timing hazard.",
+
+  theoryHTML: `
+    <h2>20.1 — What PWM is</h2>
+    <p><strong>PWM</strong> (Pulse-Width Modulation) is a fixed-frequency square wave whose <strong>duty
+    cycle</strong> — the fraction of each period spent high — encodes an analog-like value in a purely digital
+    signal. Average an LED's brightness over time, or a motor's speed, or (after a low-pass filter) recover an
+    actual analog voltage, and what matters isn't any single edge — it's that average, set entirely by the duty
+    cycle.</p>
+
+    <h2>20.2 — The core structure: a counter and a comparator</h2>
+    <p>A free-running counter (Module 2) counts <code>0</code> to <code>PERIOD-1</code> and wraps; the output is
+    high whenever the counter is below <code>DUTY</code> (Module 1's comparator), low otherwise:</p>
+    ${codeBlock("pwm_basic.vhd (core)", `pwm_out <= '1' when counter < DUTY else '0';`)}
+    <p>That's the entire mechanism. Everything else in this module is about making <code>DUTY</code> safely
+    changeable while the counter keeps running.</p>
+
+    ${viz("pwmDutyCycle", {}, {
+      title: "INTERACTIVE — DRAG DUTY AND PERIOD, WATCH THE AVERAGE MOVE",
+      caption: "The waveform is the actual PWM output; the bar below it is the resulting average value — exactly what a motor or an LED (or a low-pass filter) would actually respond to."
+    })}
+
+    <h2>20.3 — Frequency vs. resolution: a genuine trade-off</h2>
+    <p>PWM frequency = <code>CLK_FREQ_HZ / PERIOD</code>; the number of distinct duty steps available (the
+    <strong>resolution</strong>) is exactly <code>PERIOD</code>. At a fixed clock frequency, raising the PWM
+    frequency (to push it above the range of human hearing, say, or reduce visible LED flicker) means lowering
+    <code>PERIOD</code> — which directly lowers how many distinct duty levels are available. This isn't a
+    workaround-able implementation detail; it's an actual trade-off you'll hit in real designs.</p>
+
+    <div class="callout foundation">
+      <span class="callout-label">FOUNDATIONS: WHY THIS TRADE-OFF IS REAL, WITH NUMBERS</span>
+      At a 100 MHz clock, <code>PERIOD=1000</code> gives a 100 kHz PWM frequency with 1000 distinct duty
+      levels (fine control). Push the frequency up to 1 MHz (<code>PERIOD=100</code>) and you're down to 100 duty
+      levels — coarser control, in exchange for a PWM frequency comfortably above audible range for a motor
+      driver, or fast enough that an LED's flicker becomes imperceptible. Neither choice is "wrong" — it depends
+      entirely on what the PWM output is actually driving.
+    </div>
+
+    <h2>20.4 — The timing hazard: changing duty while the counter is running</h2>
+    <p>If a "change the duty cycle" request updates the comparator's value the instant it arrives — mid-period,
+    while the counter is already partway through comparing against the OLD value — the current period ends up part
+    old-duty, part new-duty: a <strong>runt pulse</strong>, neither the old value nor the new one. This is a
+    genuinely real hazard, not a hypothetical: any design where duty updates asynchronously to the counter's own
+    period boundary will hit it.</p>
+
+    <h2>20.5 — The fix: double-buffering, applied to a value instead of a bit</h2>
+    <p>The fix is exactly the same shape of idea as Module 17's GPIO synchronizer or Module 18's SPI mode-matching —
+    control precisely <em>when</em> a value is allowed to take effect. Here: latch a new duty value into the
+    register the counter actually compares against <strong>only at the counter's own wraparound</strong>:</p>
+    ${codeBlock("pwm_glitchless.vhd (core)", `elsif counter = PERIOD - 1 then
+    counter  <= 0;
+    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound
+else
+    counter <= counter + 1;
+    -- duty_reg intentionally NOT touched here — holds steady all period`)}
+    <p>A change arriving mid-period simply finishes out the current period completely unaffected, and only takes
+    effect starting the next one — no runt pulse, ever, regardless of exactly when within a period the new value
+    happened to arrive.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — "DOUBLE-BUFFERING" AS A GENERAL PATTERN</span>
+      This module's <code>duty_reg</code> (the value actively used) versus <code>new_duty</code> (the value waiting
+      to take effect) is the same double-buffering idea that shows up constantly in real hardware: video frame
+      buffers (don't display a frame that's still being drawn), configuration registers with a "commit" pulse, and
+      Module 17's GPIO synchronizer are all the same underlying principle — separate "what's in effect now" from
+      "what's been requested," and control precisely when the handoff happens.
+    </div>
+
+    <h2>20.6 — What this module doesn't cover</h2>
+    <p>Real PWM peripherals commonly add <strong>dead-time insertion</strong> (a small gap between complementary
+    outputs driving a half-bridge, so both switches are never on simultaneously — critical for motor drivers and
+    power supplies), <strong>center-aligned</strong> PWM (counting up then down instead of just wrapping, which
+    changes the harmonic content of the output), and hardware fault inputs that immediately force the output safe
+    regardless of the counter. This module's examples cover the counter/comparator/double-buffering fundamentals
+    every one of those builds on.</p>
+
+    <div class="callout stretch">
+      <span class="callout-label">GOING FURTHER — WHERE PWM SHOWS UP IN PRACTICE</span>
+      PWM is everywhere a digital system needs to control something inherently analog cheaply: LED dimming, DC
+      motor speed control, servo positioning (a PWM signal at a fixed ~50 Hz frame rate, with pulse WIDTH — not
+      duty cycle — encoding the commanded angle), and as the output stage of many simple audio/DAC applications
+      once passed through a low-pass filter.
+    </div>
+  `,
+
+  examplesHTML: `
+    <h2>Example 1 — Basic PWM</h2>
+    <p>The minimal counter-and-comparator PWM generator, with a fixed duty cycle set at elaboration time.</p>
+    <div class="file-ref">On disk at: <b>modules/20-pwm-generation/examples/ex1_pwm_basic.vhd</b></div>
+    ${codeBlock("ex1_pwm_basic.vhd (core)", `pwm_out <= '1' when counter < DUTY else '0';`)}
+
+    ${runCommandsWidget("ex1_pwm_basic", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      It runs 3 full periods (PERIOD=8, DUTY=3) and checks <code>pwm_out</code> against
+      <code>counter &lt; DUTY</code> on every single cycle — high for exactly the first 3 of every 8 cycles, low
+      for the rest, repeating identically every period.
+    </div>
+
+    <h2>Example 2 — Glitchless PWM (double-buffered duty)</h2>
+    <p>Adds a runtime-changeable <code>new_duty</code> input, latched into the comparator's actual register only at
+    the counter's own wraparound.</p>
+    <div class="file-ref">On disk at: <b>modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd</b></div>
+    ${codeBlock("ex2_pwm_glitchless.vhd (core)", `elsif counter = PERIOD - 1 then
+    counter  <= 0;
+    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound`)}
+
+    ${runCommandsWidget("ex2_pwm_glitchless", "Simulate this example")}
+
+    <div class="callout">
+      <span class="callout-label">HOW THE TESTBENCH VERIFIES THIS</span>
+      <code>new_duty</code> changes from 2 to 5 at cycle 3 — well before the counter's own wraparound, which (per a
+      cycle-accurate model of this exact design) doesn't happen until cycle 7. The testbench confirms the current
+      period finishes out completely at the OLD duty (unaffected by the change), and only from cycle 7 onward does
+      the new duty actually take effect — exactly the glitchless behaviour Section 20.5 describes, not just
+      claimed.
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH — TRY THIS YOURSELF</span>
+      Remove the double-buffering from a copy of Example 2 (make <code>duty_reg</code> just directly track
+      <code>new_duty</code> combinationally, with no wraparound gating at all) and re-run its testbench unmodified.
+      You should see it FAIL exactly at cycle 3 — the moment <code>new_duty</code> changes mid-period — a direct,
+      hands-on demonstration of the runt-pulse hazard Section 20.4 describes, not just a description of it.
+    </div>
+  `,
+
+  courseworkHTML: `
+    <h2>Coursework — Breathing LED</h2>
+    <p><strong>Target time: ~25 minutes.</strong> Example 2's glitchless PWM core is already instantiated for you —
+    your job is a small FSM that ramps the duty value up to <code>PERIOD</code>, back down to 0, and repeats: the
+    classic "breathing LED" effect.</p>
+
+    <h2>Spec</h2>
+    <ol>
+      <li>Declare <code>ramp_counter</code>, <code>duty_val</code>, <code>direction</code>, and <code>new_duty</code>
+      signals as described in the skeleton's comments.</li>
+      <li>In a clocked process: count <code>ramp_counter</code> 0 to <code>PERIOD-1</code>, wrapping each period —
+      your own independent counter, since this component has no access to <code>pwm_glitchless</code>'s internal
+      one.</li>
+      <li>At each wrap: increment <code>duty_val</code> while <code>direction='1'</code>, UNLESS it's already at
+      <code>PERIOD</code> (flip to counting down instead); symmetric logic decrementing back down to 0, where it
+      flips back to counting up.</li>
+      <li>Drive <code>new_duty</code> (and the exposed <code>duty_out</code>) from <code>duty_val</code>.</li>
+    </ol>
+
+    <div class="callout">
+      <span class="callout-label">WHAT SHOULD HAPPEN</span>
+      <code>duty_out</code> counts 1, 2, 3, ... up to <code>PERIOD</code>, then reverses: <code>PERIOD-1</code>,
+      <code>PERIOD-2</code>, ... down to 0, then back up again — a continuous, glitchless triangle-wave duty cycle,
+      thanks to Example 2's own double-buffering already handling the "safe update" half of the problem for you.
+    </div>
+
+    <div class="file-ref">
+      Skeleton to edit: <b>modules/20-pwm-generation/coursework/coursework_skeleton.vhd</b><br>
+      Self-checking testbench (don't edit): <b>modules/20-pwm-generation/coursework/coursework_tb.vhd</b><br>
+      Also needed: <b>modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd</b> (the pwm_glitchless component)
+    </div>
+
+    ${runCommandsWidget("coursework_m20", "Simulate your coursework attempt")}
+
+    <div class="checklist" id="courseworkChecklist">
+      <div class="check-item"><span class="check-box" data-item="signals"></span><span>ramp_counter, duty_val, direction, new_duty declared</span></div>
+      <div class="check-item"><span class="check-box" data-item="wrap"></span><span>ramp_counter correctly wraps every PERIOD cycles</span></div>
+      <div class="check-item"><span class="check-box" data-item="bounce"></span><span>duty_val increments then correctly reverses at PERIOD and 0</span></div>
+      <div class="check-item"><span class="check-box" data-item="drive"></span><span>new_duty and duty_out both driven from duty_val</span></div>
+    </div>
+
+    <button class="btn-secondary" onclick="toggleSolution()">SHOW / HIDE SOLUTION</button>
+    <div class="reveal-box reveal-hidden" id="solutionBox">
+      <div class="file-ref">Reference solution on disk at: <b>modules/20-pwm-generation/solutions/coursework_solution.vhd</b> — try it yourself first.</div>
+    </div>
+
+    <div class="callout stretch">
+      <span class="callout-label">STRETCH GOAL — OPTIONAL</span>
+      Add a <code>HOLD_PERIODS</code> generic that holds each duty value steady for several full PWM periods before
+      advancing, instead of advancing every single period — slowing the breathing effect down to a genuinely
+      visible rate on real hardware, where a raw 100 MHz-derived PWM period is far too fast for a human eye to
+      perceive any transition at all.
+    </div>
+  `,
+
+  quiz: [
+    { q: "What determines PWM's average output value?", options: [
+        "The exact voltage level of the high state alone",
+        "The duty cycle — the fraction of each fixed period spent high",
+        "The total number of periods elapsed since reset",
+        "Whether the counter counts up or down"
+      ], correct: 1 },
+    { q: "What is the core structure of a basic PWM generator?", options: [
+        "A shift register and a multiplexer",
+        "A free-running counter (0 to PERIOD-1) and a comparator: output high while the counter is below DUTY",
+        "An FSM with 8 states, one per bit",
+        "A FIR filter applied to a clock signal"
+      ], correct: 1 },
+    { q: "At a fixed clock frequency, what happens to PWM resolution (distinct duty steps available) if you raise the PWM frequency?", options: [
+        "Nothing — frequency and resolution are completely independent",
+        "Resolution goes DOWN — raising frequency means lowering PERIOD, and resolution equals PERIOD exactly, a genuine trade-off",
+        "Resolution always goes up along with frequency",
+        "Resolution becomes undefined at high frequencies"
+      ], correct: 1 },
+    { q: "What is a 'runt pulse' in the context of changing PWM duty cycle?", options: [
+        "A deliberately shortened pulse used for calibration",
+        "The result of updating the comparator's duty value mid-period — the current period ends up part old-duty, part new-duty, matching neither value correctly",
+        "A pulse that's too long rather than too short",
+        "An error that only occurs at DUTY=0"
+      ], correct: 1 },
+    { q: "How does the glitchless design (Example 2) prevent a runt pulse?", options: [
+        "It ignores any duty change request entirely",
+        "It latches a new duty value into the register the counter compares against ONLY at the counter's own wraparound — a change mid-period simply waits until the next period boundary to take effect",
+        "It resets the counter to 0 immediately whenever duty changes",
+        "It runs the counter twice as fast to average out the change"
+      ], correct: 1 },
+    { q: "(Stretch) The coursework's ramp generator uses its OWN independent counter rather than reading pwm_glitchless's internal one. Why does this still stay glitchless?", options: [
+        "It doesn't — the coursework's design has a hidden glitch bug",
+        "Both counters share the same clock, reset, and PERIOD, so they wrap in lockstep; pwm_glitchless's own wraparound-gated latch (already proven glitchless by Example 2's testbench) is what actually protects against runt pulses, regardless of which component tracks the period boundary",
+        "Glitches are only possible if a design has a single counter total",
+        "The ramp generator's counter runs at a different frequency specifically to avoid glitches"
+      ], correct: 1 },
+  ],
+};
+
+MODULE_CONTENT.m20 = M20;
+
 // ---------- GLOSSARY ----------
 // VHDL syntax + DSP terms referenced across the course, compiled into one searchable reference.
 // "module" is where each term is introduced/most relevant, used to link back via goToModuleTheory().
@@ -4759,6 +6118,17 @@ const GLOSSARY = [
   { term: "pulse shaping / Nyquist ISI criterion", module: "m14", def: "Lowpass-filtering I/Q streams before transmission to avoid spreading energy across frequencies; the Nyquist criterion requires a pulse shape that's zero at every OTHER symbol's sampling instant to avoid intersymbol interference." },
   { term: "resource sharing / time-multiplexing", module: "m15", def: "Reusing one multiplier for many taps by feeding it a different (data, coefficient) pair each cycle via a mux, trading throughput (more cycles per result) for far fewer resources." },
   { term: "DSP48 slice", module: "m06", def: "Dedicated hard silicon on AMD/Xilinx FPGAs (including the Zynq UltraScale+) purpose-built for fast multiply-accumulate, including a pre-adder and internal pipeline registers." },
+  { term: "UART frame (start/data/stop bits)", module: "m16", def: "Asynchronous serial framing: a start bit (line low) signals a byte begins, 8 data bits follow LSB-first, then a stop bit (line high) confirms a clean end — no shared clock wire needed." },
+  { term: "midpoint sampling", module: "m16", def: "Sampling a bit at the centre of its period — the point furthest from either surrounding edge — so two independently-clocked devices can tolerate small timing drift across a frame." },
+  { term: "tri-state / 'Z' (high-impedance)", module: "m17", def: "A driver actively releasing a signal rather than driving 0 or 1, letting another driver (or a pull-up resistor) determine the line's value. Requires a resolved type like std_logic to combine correctly with other drivers." },
+  { term: "debounce", module: "m17", def: "Filtering a mechanical switch's rapid spurious transitions ('bounce') by requiring a value to hold stable for N consecutive cycles before accepting it." },
+  { term: "CPOL / CPHA (SPI modes)", module: "m18", def: "Clock Polarity (whether SCLK idles high or low) and Clock Phase (whether data is sampled on the first or second edge per bit) — together defining one of SPI's four numbered modes; Mode 0 (both 0) is the common default." },
+  { term: "full duplex", module: "m18", def: "Data moving in both directions at once — in SPI, a bit shifts out on MOSI at the same instant a bit shifts in on MISO, every single clock." },
+  { term: "open-drain", module: "m19", def: "A bus discipline where a device may only actively pull a wire LOW or release it (a pull-up brings it HIGH) — never drive HIGH itself. What lets multiple I2C devices safely share the same two wires." },
+  { term: "I2C START/STOP condition", module: "m19", def: "SDA falling (START) or rising (STOP) while SCL is held HIGH — the one pair of transitions forbidden everywhere else in a transfer, making them unambiguous framing markers." },
+  { term: "ACK / NACK", module: "m19", def: "A receiver-driven handshake bit after each I2C byte: the receiver pulls SDA low to acknowledge (ACK) or leaves it released, read as high, to decline (NACK)." },
+  { term: "duty cycle", module: "m20", def: "The fraction of each fixed PWM period spent high — the value that actually determines the signal's average, and therefore what a motor, LED, or filter downstream responds to." },
+  { term: "double-buffering (glitchless update)", module: "m20", def: "Latching a new control value into the register actually used by logic ONLY at a safe boundary (e.g. a counter's wraparound), so a change arriving mid-cycle can't produce a corrupted, in-between output." },
 ];
 
 // ---------- RENDERING ----------

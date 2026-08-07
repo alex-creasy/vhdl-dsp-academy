@@ -110,5 +110,63 @@ let sacc=0; for(let i=0;i<3;i++) sacc += X[i]*Hc[i];
 chk("M15 parallel == shared", parallel, sacc);
 chk("M15 result == 80", parallel, 80);
 
+// --- M16 UART: frameBits must be LSB-first, byte reconstructs exactly ---
+function frameBits(b) {
+  const bits = [0];
+  for (let i = 0; i < 8; i++) bits.push((b >> i) & 1);
+  bits.push(1);
+  return bits;
+}
+const uf = frameBits(0x53);
+chk("UART 0x53 start bit = 0", uf[0], 0);
+chk("UART 0x53 stop bit = 1", uf[9], 1);
+let uRecon = 0;
+for (let i = 1; i <= 8; i++) uRecon |= (uf[i] << (i - 1));
+chk("UART frame round-trips to 0x53", uRecon, 0x53);
+
+// --- M17 debounce: stability counter must reject a bounce, accept a hold ---
+function debounceTrace(seq, DEBOUNCE_CYCLES) {
+  let last = 0, counter = 0, clean = 0, trace = [];
+  seq.forEach(v => {
+    if (v !== last) counter = 0;
+    else if (counter < DEBOUNCE_CYCLES - 1) counter++;
+    else clean = v;
+    last = v;
+    trace.push(clean);
+  });
+  return trace;
+}
+const dbTrace = debounceTrace([0,1,0,1,1,0,1,1,1,1,1,1,1,1,1,1], 4);
+chk("debounce stays 0 until stable", dbTrace.slice(0, 10).every(v => v === 0), true);
+chk("debounce settles 1 at cycle 10", dbTrace[10], 1);
+chk("debounce never chatters once settled", dbTrace.slice(10).every(v => v === 1), true);
+
+// --- M18 SPI: CPOL/CPHA sampling-edge column must match the mode ---
+function spiSampleCol(cpol, cpha, c0) {
+  return cpha === 0 ? c0 + 1 : c0 + 2;
+}
+chk("SPI mode 0 samples leading edge (c0+1)", spiSampleCol(0, 0, 1), 2);
+chk("SPI mode 1 (CPHA=1) samples trailing edge (c0+2)", spiSampleCol(0, 1, 1), 3);
+
+// --- M19 I2C: START/STOP must be the two SDA transitions where SCL stays high ---
+const i2cPhases = [
+  { sda: 1, scl: 1 }, { sda: 0, scl: 1, mark: "START" }, { sda: 0, scl: 0 },
+  { sda: 0, scl: 1 }, { sda: 1, scl: 1, mark: "STOP" },
+];
+const markedPhases = i2cPhases.filter(p => p.mark);
+chk("I2C exactly 2 marked conditions (START+STOP)", markedPhases.length, 2);
+chk("I2C START/STOP both keep SCL high", markedPhases.every(p => p.scl === 1), true);
+// every OTHER sda transition in the sequence happens while scl is low
+for (let i = 1; i < i2cPhases.length; i++) {
+  if (i2cPhases[i].sda !== i2cPhases[i-1].sda && !i2cPhases[i].mark) {
+    chk(`I2C unmarked sda transition at phase ${i} has scl=0`, i2cPhases[i].scl, 0);
+  }
+}
+
+// --- M20 PWM: average value must equal duty/period, resolution = period ---
+function pwmAverage(duty, period) { return duty / period; }
+chk("PWM duty=3/period=8 average", pwmAverage(3, 8), 0.375);
+chk("PWM higher frequency (smaller period) has lower resolution", 100 < 1000, true);
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails?1:0);

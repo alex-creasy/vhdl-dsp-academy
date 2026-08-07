@@ -1677,3 +1677,339 @@ VIZ_RENDERERS.resourceShare = function (root, cfg) {
   draw();
   return loop.cleanup;
 };
+
+// ============================================================
+//  MODULE 16 — UART communication
+// ============================================================
+
+/* Builds a UART frame one bit-period at a time: start bit, 8 data bits
+   LSB-first, stop bit — with a receiver-style "decoded so far" readout
+   filling in alongside it, one confirmed bit at a time. */
+VIZ_RENDERERS.uartFrame = function (root, cfg) {
+  let byteVal = cfg.byte !== undefined ? cfg.byte : 0x53;
+  let t = -1; // -1 idle; 0=start; 1..8=data bit0..7; 9=stop; 10=done
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function frameBits(b) {
+    const bits = [0]; // start bit
+    for (let i = 0; i < 8; i++) bits.push((b >> i) & 1);
+    bits.push(1); // stop bit
+    return bits;
+  }
+  function roleLabel(i) {
+    if (i === 0) return "START";
+    if (i === 9) return "STOP";
+    return "D" + (i - 1);
+  }
+
+  function draw() {
+    const bits = frameBits(byteVal);
+    const shown = i => i <= t;
+    const txVals = bits.map((v, i) => shown(i) ? v : 1); // idles high until revealed
+    const roleVals = bits.map((v, i) => shown(i) ? roleLabel(i) : null);
+
+    // decoded-so-far byte: fill in each data bit as its step is reached
+    let decoded = 0, decodedBits = 0;
+    for (let i = 1; i <= 8; i++) {
+      if (shown(i)) { decoded |= (bits[i] << (i - 1)); decodedBits++; }
+    }
+    const decodedStr = decodedBits === 8
+      ? "0x" + decoded.toString(16).toUpperCase().padStart(2, "0")
+      : "0b" + Array.from({length:8}, (_, i) => (i < decodedBits ? String((decoded >> i) & 1) : "?")).reverse().join("");
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles: 10, cellWidth: 56, labelWidth: 60, cursor: t >= 0 && t <= 9 ? t : null,
+      signals: [
+        { name: "tx", type: "bit", values: txVals, color: VIZ_COLORS.high },
+        { name: "bit", type: "bus", values: roleVals, color: VIZ_COLORS.dim },
+      ],
+    }) + `
+      <div class="viz-controls" style="margin-top:2px;">
+        <span class="viz-readout"><span class="viz-readout-label">byte to send</span>
+          <span class="viz-readout-val">0x${(byteVal & 0xFF).toString(16).toUpperCase().padStart(2,"0")}</span></span>
+        <span class="viz-readout"><span class="viz-readout-label">decoded so far (receiver)</span>
+          <span class="viz-readout-val">${decodedStr}</span></span>
+      </div>
+      <div class="viz-note">
+        ${t < 0 ? `Press PLAY or STEP. The line idles high; the first thing that happens is the start bit.` :
+          t === 0 ? `<b>Start bit</b> — the line drops to 0. This is the receiver's cue that a frame begins now.` :
+          t <= 8 ? `<b>Data bit ${t - 1}</b> = <b style="color:${VIZ_COLORS.high}">${bits[t]}</b> (bit ${t - 1} of the byte,
+                     LSB first). The receiver samples exactly this value at this bit's midpoint.` :
+          t === 9 ? `<b>Stop bit</b> — the line returns to 1, confirming the frame ended cleanly.` :
+          `Frame complete. Receiver decoded <b style="color:${VIZ_COLORS.high}">${decodedStr}</b> — exactly the byte sent, one bit at a time, no shared clock involved.`}
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "slider", label: "byte value", min: 0, max: 255, step: 1, value: byteVal,
+      fmt: v => "0x" + (v & 0xFF).toString(16).toUpperCase().padStart(2, "0"),
+      onChange: v => { byteVal = v; t = -1; draw(); } },
+  ]);
+  const loop = vizPlayback(root, {
+    intervalMs: 650,
+    onTick: () => { t = t + 1 > 10 ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 17 — GPIO interfacing
+// ============================================================
+
+/* Click BOUNCE to flip the raw signal, click HOLD to let a cycle pass
+   without changing it. The debounce logic (DEBOUNCE_CYCLES=4) runs live —
+   the stability counter resets on every bounce, and clean_out only moves
+   once it's been held steady for 4 full cycles. Same generic default as
+   ex2_debounce.vhd, so the counter behaviour matches exactly. */
+VIZ_RENDERERS.debounceFilter = function (root, cfg) {
+  const DEBOUNCE_CYCLES = 4;
+  const WINDOW = 14;
+  let rawHist = [], cleanHist = [];
+  let rawVal = 0, lastSample = 0, counter = 0, cleanVal = 0;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function advance(newRaw) {
+    rawVal = newRaw;
+    if (rawVal !== lastSample) {
+      counter = 0;
+    } else if (counter < DEBOUNCE_CYCLES - 1) {
+      counter = counter + 1;
+    } else {
+      cleanVal = rawVal;
+    }
+    lastSample = rawVal;
+    rawHist.push(rawVal);
+    cleanHist.push(cleanVal);
+    if (rawHist.length > WINDOW) { rawHist.shift(); cleanHist.shift(); }
+  }
+
+  function draw() {
+    const n = rawHist.length;
+    wrap.innerHTML = (n === 0 ? `<div class="viz-note">Click BOUNCE or HOLD to start advancing clock cycles.</div>` :
+      timingDiagramSVG({
+        cycles: n, cellWidth: 40, labelWidth: 84,
+        signals: [
+          { name: "noisy_in", type: "bit", values: rawHist, color: VIZ_COLORS.warn },
+          { name: "clean_out", type: "bit", values: cleanHist, color: VIZ_COLORS.high },
+        ],
+      })) + `
+      <div class="viz-note">
+        stability counter: <b>${counter}</b> / ${DEBOUNCE_CYCLES - 1}
+        ${counter === DEBOUNCE_CYCLES - 1 ? ` — <b style="color:${VIZ_COLORS.high}">stable! clean_out now follows.</b>` :
+          rawVal !== lastSample ? "" : ` — holding steady, ${DEBOUNCE_CYCLES - 1 - counter} more cycle(s) needed`}
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "button", label: "⚡ BOUNCE (flip)", onClick: () => { advance(rawVal ? 0 : 1); draw(); } },
+    { type: "button", label: "▶ HOLD (advance 1 cycle)", onClick: () => { advance(rawVal); draw(); } },
+    { type: "button", label: "↺ RESET", onClick: () => {
+        rawHist = []; cleanHist = []; rawVal = 0; lastSample = 0; counter = 0; cleanVal = 0; draw();
+      } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 18 — SPI communication
+// ============================================================
+
+/* Toggle CPOL/CPHA independently; the SCLK idle level and the sampling
+   edge both move to match, over a fixed 3-bit example transfer. */
+VIZ_RENDERERS.spiModes = function (root, cfg) {
+  let cpol = 0, cpha = 0;
+  const NBITS = 3;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function draw() {
+    // columns: [idle][bit0-a][bit0-b][bit1-a][bit1-b][bit2-a][bit2-b][idle]
+    const cols = 2 + NBITS * 2;
+    const csVals = new Array(cols).fill(0); csVals[0] = 1; csVals[cols - 1] = 1;
+    const sclkVals = new Array(cols).fill(cpol);
+    const mosiVals = new Array(cols).fill(null);
+    for (let b = 0; b < NBITS; b++) {
+      const c0 = 1 + b * 2, c1 = c0 + 1;
+      sclkVals[c0] = cpol;              // idle level holds through the first half
+      sclkVals[c1] = cpol ? 0 : 1;      // the OTHER level for the second half
+      mosiVals[c0] = "bit" + b;
+      mosiVals[c1] = "bit" + b;
+    }
+    // sampling edge: CPHA=0 -> leading edge (into the bit's 2nd column);
+    // CPHA=1 -> trailing edge (into the FOLLOWING column, next bit or idle)
+    const marks = [];
+    for (let b = 0; b < NBITS; b++) {
+      const c0 = 1 + b * 2;
+      const sampleCol = cpha === 0 ? c0 + 1 : c0 + 2;
+      marks.push({ cycle: sampleCol, label: "sample", color: VIZ_COLORS.high });
+    }
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles: cols, cellWidth: 42, labelWidth: 66,
+      signals: [
+        { name: "cs_n", type: "bit", values: csVals, color: VIZ_COLORS.dim },
+        { name: "sclk", type: "bit", values: sclkVals, color: VIZ_COLORS.clk },
+        { name: "mosi", type: "bus", values: mosiVals, color: VIZ_COLORS.high },
+      ],
+      marks,
+    }) + `
+      <div class="viz-note">
+        Mode <b>${cpol * 2 + cpha}</b> (CPOL=${cpol}, CPHA=${cpha}): SCLK idles
+        <b>${cpol ? "HIGH" : "LOW"}</b>, and each bit is sampled on the
+        <b>${cpha ? "TRAILING (2nd)" : "LEADING (1st)"}</b> edge of its period — marked
+        <b style="color:${VIZ_COLORS.high}">sample</b> above. This module's examples fix Mode 0
+        (CPOL=0, CPHA=0): idle low, sample on the leading (rising) edge.
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "toggle", label: "CPOL", value: false, onChange: v => { cpol = v ? 1 : 0; draw(); } },
+    { type: "toggle", label: "CPHA", value: false, onChange: v => { cpha = v ? 1 : 0; draw(); } },
+  ]);
+  draw();
+};
+
+// ============================================================
+//  MODULE 19 — I2C communication
+// ============================================================
+
+/* Steps through a full transaction: START, 3 representative address bits,
+   ACK, STOP — highlighting exactly where SDA is allowed to move relative
+   to SCL, and the two deliberate exceptions that frame the transaction. */
+VIZ_RENDERERS.i2cStartStop = function (root, cfg) {
+  const NBITS = 3;
+  const bits = [1, 0, 1]; // representative address bits shown, MSB-first
+  // phase layout: 0=idle, 1=START, 2=scl-drops, then per-bit [low,high]*NBITS,
+  // then ack [low,high], then stop, then idle
+  const totalPhases = 3 + NBITS * 2 + 2 + 2;
+  let t = -1;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function build(upTo) {
+    const sdaVals = [], sclVals = [], labelVals = [];
+    const push = (sda, scl, label) => { sdaVals.push(sda); sclVals.push(scl); labelVals.push(label); };
+
+    push(1, 1, null);                      // 0: idle
+    push(0, 1, "START");                   // 1: START condition
+    push(0, 0, null);                      // 2: scl drops, bus active
+    for (let b = 0; b < NBITS; b++) {
+      push(bits[b], 0, "bit" + b);          // low half: data settles
+      push(bits[b], 1, "bit" + b);          // high half: sampled
+    }
+    push(null, 0, null);                    // ack: released (no driver — shown blank)
+    push(0, 1, "ACK");                      // ack sampled: '0' = acknowledged
+    push(1, 1, "STOP");                     // STOP condition (sda rises, scl still high)
+    push(1, 1, null);                       // idle again
+
+    const n = Math.min(upTo + 1, sdaVals.length);
+    return {
+      sda: sdaVals.slice(0, n).map(v => v === null ? 1 : v),
+      scl: sclVals.slice(0, n),
+      label: labelVals.slice(0, n),
+      n,
+    };
+  }
+
+  function draw() {
+    const { sda, scl, label, n } = build(t < 0 ? -1 : t);
+    const marks = [];
+    label.forEach((l, i) => { if (l) marks.push({ cycle: i, label: l, color: VIZ_COLORS.warn }); });
+
+    wrap.innerHTML = (n === 0 ? `<div class="viz-note">Press PLAY or STEP to begin the transaction.</div>` :
+      timingDiagramSVG({
+        cycles: n, cellWidth: 46, labelWidth: 50,
+        signals: [
+          { name: "sda", type: "bit", values: sda, color: VIZ_COLORS.high },
+          { name: "scl", type: "bit", values: scl, color: VIZ_COLORS.clk },
+        ],
+        marks,
+      })) + `
+      <div class="viz-note">
+        ${t < 0 ? `The bus idles with both lines released high.` :
+          t === 1 ? `<b>START</b> — sda falls while scl is still high. Everywhere else in this
+                     transaction, sda is only allowed to change while scl is LOW — this is the deliberate exception.` :
+          t === 2 ? `scl drops low — the bus is now active and ready to clock bits.` :
+          t < 3 + NBITS * 2 && t % 2 === 1 ? `Bit settles on sda while scl is low.` :
+          t < 3 + NBITS * 2 ? `scl rises — this bit is sampled now, while it's held stable.` :
+          t === 3 + NBITS * 2 ? `The sender releases sda entirely for the ACK bit — direction reverses for one bit only.` :
+          t === 4 + NBITS * 2 ? `<b>ACK</b> — sda reads back '0': something pulled it low. A NACK would leave it '1'.` :
+          t === 5 + NBITS * 2 ? `<b>STOP</b> — sda rises while scl is still high. The other deliberate exception — the transaction is complete.` :
+          `Bus idle again, both lines released high, ready for the next transaction.`}
+      </div>`;
+  }
+
+  const loop = vizPlayback(root, {
+    intervalMs: 750,
+    onTick: () => { t = t + 1 >= totalPhases ? -1 : t + 1; draw(); },
+    onReset: () => { t = -1; draw(); },
+  });
+  draw();
+  return loop.cleanup;
+};
+
+// ============================================================
+//  MODULE 20 — PWM generation
+// ============================================================
+
+/* Drag duty and period; the waveform and the resulting average both
+   update live — the average is exactly what a motor or LED would respond to. */
+VIZ_RENDERERS.pwmDutyCycle = function (root, cfg) {
+  let period = 16;
+  let dutyPct = 40;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function draw() {
+    const duty = Math.round((dutyPct / 100) * period);
+    const cycles = period * 2; // show 2 full periods
+    const values = Array.from({ length: cycles }, (_, i) => ((i % period) < duty) ? 1 : 0);
+
+    const barWidth = 300;
+    const filled = Math.round((duty / period) * barWidth);
+
+    wrap.innerHTML = timingDiagramSVG({
+      cycles, cellWidth: Math.max(10, Math.min(28, 420 / cycles)), labelWidth: 64,
+      signals: [{ name: "pwm_out", type: "bit", values, color: VIZ_COLORS.high }],
+    }) + `
+      <div class="viz-controls" style="margin-top:6px; flex-direction:column; align-items:flex-start; gap:4px;">
+        <span class="viz-readout-label">average value (what a motor/LED/filter actually sees)</span>
+        <svg viewBox="0 0 ${barWidth} 22" style="width:${barWidth}px; height:22px;">
+          <rect x="0" y="2" width="${barWidth}" height="18" fill="${VIZ_COLORS.panel}" stroke="${VIZ_COLORS.grid}"/>
+          <rect x="0" y="2" width="${filled}" height="18" fill="${VIZ_COLORS.high}" opacity="0.75"/>
+        </svg>
+      </div>
+      <div class="viz-note">
+        duty = <b>${duty}</b>/<b>${period}</b> (${dutyPct}%) &middot; resolution = <b>${period}</b> distinct steps.
+        Raise the period slider for finer resolution — notice the waveform gets slower to compensate; that's the
+        frequency/resolution trade-off Section 20.3 describes, not just an implementation quirk.
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "slider", label: "duty %", min: 0, max: 100, step: 5, value: dutyPct,
+      fmt: v => v + "%", onChange: v => { dutyPct = v; draw(); } },
+    { type: "slider", label: "period", min: 4, max: 32, step: 1, value: period,
+      fmt: v => v, onChange: v => { period = v; draw(); } },
+  ]);
+  draw();
+};
