@@ -135,7 +135,18 @@ def build_sim_script(entry, settings, gui=False, wave_tcl=None):
     top = entry["top"]
     snap = entry["snapshot"]
     run_flag = "-gui" if gui else "-runall"
-    tcl_flag = ' -t "%s"' % wave_tcl if wave_tcl else ""
+
+    # Forward slashes, always. xsim takes the -t path and interpolates it
+    # into a Tcl `source {...}` command, and Tcl eats backslashes as escape
+    # sequences even inside braces-by-the-time-it-gets-there. A Windows path
+    # like
+    #     C:\Users\User\OneDrive\Documents\vhdl-dsp-academy\.sim_work\tmp.tcl
+    # arrives at the simulator as
+    #     C:UsersUserOneDriveDocumentshdl-dsp-academy.sim_work<TAB>mp.tcl
+    # -- \t became a tab, \v ate the "v" of vhdl, \U started a unicode
+    # escape. Tcl accepts forward slashes on Windows perfectly well, so
+    # sidestep the whole escaping problem rather than trying to quote it.
+    tcl_flag = ' -t "%s"' % wave_tcl.replace("\\", "/") if wave_tcl else ""
 
     if IS_WINDOWS:
         lines = ["@echo off"]
