@@ -59,9 +59,14 @@ function parseTimescale(body: string): { magnitude: number; unit: string } {
   return { magnitude: Number(m[1]), unit: m[2]! };
 }
 
+/** Trim binary-float noise: 0.6000000000000001 -> 0.6, 15 -> 15. */
+function tidy(n: number): number {
+  return Number.parseFloat(n.toPrecision(12));
+}
+
 /** Human-readable time, e.g. 15000 ps -> "15 ns". */
 export function formatTime(t: number, ts: { magnitude: number; unit: string }): string {
-  let value = t * ts.magnitude;
+  let value = tidy(t * ts.magnitude);
   let idx = TIME_UNITS.indexOf(ts.unit);
   if (idx === -1) return `${value} ${ts.unit}`;
   // Promote to larger units while it divides cleanly.
@@ -69,7 +74,23 @@ export function formatTime(t: number, ts: { magnitude: number; unit: string }): 
     value /= 1000;
     idx--;
   }
-  return `${value} ${TIME_UNITS[idx]}`;
+  // Axis ticks can land on fractions of the base unit; three decimals is
+  // plenty and stops 0.6000000000000001 reaching the screen.
+  const shown = Number.isInteger(value) ? value : tidy(Number(value.toFixed(3)));
+  return `${shown} ${TIME_UNITS[idx]}`;
+}
+
+/**
+ * True when the simulation produced no time progression at all.
+ *
+ * This is the shape of a testbench that aborted on its first check: the
+ * VCD has initial values at t=0 and nothing after. Drawing an axis for
+ * it produces a plausible-looking flat diagram over an invented time
+ * range, which actively misleads -- it reads as "these signals never
+ * changed" when the truth is "the simulation stopped immediately".
+ */
+export function hasNoTransitions(vcd: Vcd): boolean {
+  return vcd.endTime <= 0;
 }
 
 export function parseVcd(text: string): Vcd {

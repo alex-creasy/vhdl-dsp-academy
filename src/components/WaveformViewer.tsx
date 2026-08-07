@@ -14,7 +14,8 @@
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import {
-  parseVcd, valueAt, formatTime, formatValue, displayEnd, type VcdSignal,
+  parseVcd, valueAt, formatTime, formatValue, displayEnd, hasNoTransitions,
+  type VcdSignal,
 } from "~/lib/vcd";
 
 interface Props {
@@ -59,6 +60,41 @@ export default function WaveformViewer({ text, initialCount = 12 }: Props) {
 
   if (vcd.signals.length === 0) {
     return <div class="viz-error">No signals found in this VCD.</div>;
+  }
+
+  // Nothing ever changed. Almost always a testbench that failed its first
+  // assertion and stopped. Say that, rather than drawing a flat diagram
+  // over an invented time range — which reads as "these signals are
+  // constant" when the truth is "the simulation never got going".
+  if (hasNoTransitions(vcd)) {
+    return (
+      <div class="wave-viewer">
+        <div class="wave-toolbar">
+          <span class="wave-meta">{vcd.signals.length} signals · no time elapsed</span>
+        </div>
+        <div class="wave-empty">
+          <p>
+            The simulation stopped at time 0, so there is no waveform to draw.
+            That usually means the testbench failed its very first check and
+            halted — look at the transcript below for the failing assertion.
+          </p>
+          <p class="wave-empty-sub">Signal values at time 0:</p>
+          <table class="wave-t0">
+            <tbody>
+              {vcd.signals.map((s) => (
+                <tr key={s.id}>
+                  <th title={s.path}>
+                    {s.name}
+                    {s.range ?? ""}
+                  </th>
+                  <td>{formatValue(valueAt(s, 0) ?? "?", s.width)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -149,8 +185,10 @@ function TimeAxis({
   const raw = end / 8;
   const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
   const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? mag * 10;
+  // Multiply rather than accumulate: repeated += of a fractional step
+  // drifts, which is how 0.6000000000000001 ps reached the axis.
   const ticks: number[] = [];
-  for (let t = 0; t <= end; t += step) ticks.push(t);
+  for (let i = 0; i * step <= end; i++) ticks.push(i * step);
 
   return (
     <g class="wave-axis">

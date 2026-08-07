@@ -457,3 +457,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.wave-empty { padding: 16px 18px; font-size: 13px; line-height: 1.6; color: #c9d3d6; }
+.wave-empty p { margin: 0 0 10px; }
+.wave-empty-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.wave-t0 { border-collapse: collapse; font-family: var(--font-mono); font-size: 11.5px; }
+.wave-t0 th {
+  text-align: right;
+  padding: 3px 12px 3px 0;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.wave-t0 td { padding: 3px 0; color: var(--signal-clk); }
