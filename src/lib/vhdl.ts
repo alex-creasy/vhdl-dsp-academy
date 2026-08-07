@@ -18,11 +18,31 @@
    which is exactly how this file failed to parse the first time.)
    ============================================================ */
 
-const RAW = import.meta.glob("/modules/**/*.vhd", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+// The try/catch is what makes this module importable outside Vite.
+//
+// import.meta.glob is a Vite compile-time transform, not a real function:
+// Vite replaces the whole call expression with an object literal, so in
+// the built app the try always succeeds and costs nothing. Under plain
+// Node -- a test harness, a script -- `import.meta.glob` is simply
+// undefined and calling it throws, which took down the render smoke test
+// before it could mount a single component.
+//
+// Written as a bare `try` around the literal call on purpose. Feature-
+// detecting it first (`typeof import.meta.glob === "function" ? ... : {}`)
+// looks tidier and is wrong: after Vite's substitution the property
+// still doesn't exist, so the check would be false in the browser too and
+// every code listing would silently come back empty.
+let RAW: Record<string, string> = {};
+try {
+  RAW = import.meta.glob("/modules/**/*.vhd", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>;
+} catch {
+  // No bundler. Callers get MissingVhdlError, which says what's absent.
+  RAW = {};
+}
 
 /** Keys are repo-relative with no leading slash: modules/01-.../ex1.vhd */
 const SOURCES: Record<string, string> = Object.fromEntries(
