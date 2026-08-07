@@ -6,77 +6,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 
-<div class="app">
+<!--
+  visuals.js is a classic script rather than a module: its top-level
+  `const VIZ_RENDERERS` lands in the global lexical environment, which the
+  module code below can read (see src/components/Viz.tsx). It must load
+  first so renderers are registered before anything mounts.
 
-  <!-- SIDEBAR: the syllabus rendered as a timing diagram -->
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-mark">
-        <svg viewBox="0 0 40 24" class="brand-wave">
-          <polyline points="0,18 6,18 6,6 14,6 14,18 22,18 22,6 30,6 30,18 40,18" />
-        </svg>
-      </div>
-      <div class="brand-text">
-        <div class="brand-title">WAVEFORM</div>
-        <div class="brand-sub">VHDL &amp; DSP Academy</div>
-      </div>
-    </div>
+  It stays this way deliberately — it's 92 KB of working, twice-tested
+  renderers, and converting it would be churn for no gain.
+-->
+<script src="/visuals.js"></script>
 
-    <div class="clock-status">
-      <span class="clock-label">COURSE_CLOCK</span>
-      <span class="clock-value" id="overallProgress">0 / 0 MODULES HIGH</span>
-    </div>
+<div id="root"></div>
 
-    <nav class="lanes" id="lanes"><!-- populated by app.js --></nav>
-
-    <div class="nav-tools">
-      <button class="nav-tool-btn" id="navReviewBtn" onclick="selectView('review')">
-        <span class="nav-tool-icon">&#8635;</span> Review Weak Spots
-        <span class="nav-tool-badge" id="weakSpotBadge" hidden>0</span>
-      </button>
-      <button class="nav-tool-btn" id="navGlossaryBtn" onclick="selectView('glossary')">
-        <span class="nav-tool-icon">&#9678;</span> Glossary
-      </button>
-    </div>
-
-    <div class="sidebar-footer">
-      <div class="target-chip">
-        <span class="chip-dot"></span> TARGET: Zynq UltraScale+ &middot; sim-only
-      </div>
-      <div class="std-chip">VHDL-2008</div>
-    </div>
-  </aside>
-
-  <!-- MAIN PANEL -->
-  <main class="main">
-    <header class="tabbar" id="tabbar">
-      <button class="tab active" data-tab="theory">01 THEORY</button>
-      <button class="tab" data-tab="examples">02 EXAMPLES</button>
-      <button class="tab" data-tab="coursework">03 COURSEWORK</button>
-      <button class="tab" data-tab="quiz">04 CHECK</button>
-    </header>
-
-    <div class="module-heading" id="moduleHeading">
-      <span class="module-index" id="moduleIndex">M01</span>
-      <h1 id="moduleTitle">Loading…</h1>
-      <p id="moduleTagline"></p>
-    </div>
-
-    <section class="panel" id="panel-theory"></section>
-    <section class="panel" id="panel-examples" hidden></section>
-    <section class="panel" id="panel-coursework" hidden></section>
-    <section class="panel" id="panel-quiz" hidden></section>
-    <section class="panel view-panel" id="panel-review" hidden></section>
-    <section class="panel view-panel" id="panel-glossary" hidden></section>
-  </main>
-</div>
-
-<!-- visuals.js must load first: app.js's module content calls viz() at definition time -->
-<script src="visuals.js"></script>
-<script src="app.js"></script>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -1,9 +1,8 @@
-# Waveform v2 — Stage 1 scaffold
+# Waveform — setup and architecture
 
-The new app lives alongside the old one. Nothing about the existing app has
-changed: `index.html` still opens straight from disk and still has all 20
-modules. The v2 app is a separate entry point (`app.html`) with Module 1
-migrated as a proof of shape.
+One app. `index.html` + `src/`, served by Vite, with a Python helper for
+simulation. The legacy `app.js` build was retired once the new app had
+everything it did.
 
 ---
 
@@ -14,7 +13,7 @@ You need Node 18+ (check with `node --version`).
 ```
 cd C:\Users\User\OneDrive\Documents\vhdl-dsp-academy
 npm install
-npm run dev        # opens http://localhost:5173/app.html
+npm run dev        # opens http://localhost:5173/
 ```
 
 **One command, one window.** `npm run dev` starts both halves — the Vite dev
@@ -30,7 +29,7 @@ helper no longer opens its own browser tab either.
 | `npm run dev` | both halves (what you want) |
 | `npm run dev:web` | Vite only — no simulation |
 | `npm run dev:sim` | helper only |
-| `start_waveform.bat` | legacy app, double-clickable, no Node needed |
+| `run_test.bat` | run any exercise with no Node and no browser |
 
 Then `npm run check` in another window for typecheck + validation + tests.
 
@@ -50,26 +49,34 @@ Then `npm run check` in another window for typecheck + validation + tests.
 ## 2. What's here
 
 ```
-app.html                 v2 entry point (old app stays on index.html)
-vite.config.ts           root = repo root, so /modules/**/*.vhd resolve
+index.html               the app
+visuals.js               27 teaching visuals (classic script, see the note in index.html)
+styles.css               design language; app.css layers on top
+exercises.json           SOURCE OF TRUTH for what a runnable exercise is
+run_test.bat             generated from exercises.json; no-Node fallback runner
 src/
   schema.ts              Zod schema — the shape of a module
   model.ts               queries over content, zero runtime deps
   app.tsx                shell, routing, state
   content/
-    index.ts             registry: migrated modules + stubs for the rest
-    m01.ts               Module 1, migrated
-  components/            Blocks, CodeBlock, RunPanel, Quiz, Checklist, …
+    index.ts             registry of all 20 modules
+    m01.ts … m20.ts      the course content, typed
+    glossary.ts          54 reference terms
+  components/            Blocks, CodeBlock, Editor, RunPanel, WaveformViewer, …
   lib/
-    vhdl.ts              reads modules/**/*.vhd — single source of truth
+    vhdl.ts              reads the .vhd files on disk — single source of truth
+    vcd.ts               Value Change Dump parser
     progress.ts          persistence + derived completion
     api.ts               typed client for the Python helper
     exercises.ts         typed view of exercises.json
     highlight.ts         VHDL tokeniser
-  styles/app.css         layers on the existing /styles.css
+  styles/app.css         layers on the shared styles.css
 tools/
+  dev.mjs                starts both halves (npm run dev)
+  waveform_server.py     the simulation helper
   validate_content.ts    schema + cross-reference checks
-  test_model.ts          tests for the completion logic
+  verify_exercises.py    manifest checks; --write-runner regenerates run_test.bat
+  test_*.{ts,mjs,py}     the suites
 ```
 
 ---
@@ -121,7 +128,7 @@ schema without handling it in `components/Blocks.tsx` is a compile error.
 
 Confirmed working on the real machine (Node 24.19, Vivado 2025.2, Windows 11):
 
-- Dev server serves the v2 app; both apps run side by side.
+- Dev server serves the app at http://localhost:5173/.
 - Code listings render from the on-disk `.vhd` files.
 - Helper detected through the Vite proxy — real RUN buttons appear.
 - **RUN SIMULATION** and **RUN + WAVEFORM** both work end to end, with the
@@ -130,10 +137,12 @@ Confirmed working on the real machine (Node 24.19, Vivado 2025.2, Windows 11):
 Automated suites, all green:
 
 - `tools/test_model.ts` — 18 assertions on the completion logic.
-- `tools/lint_content.js` — 7 checks, including two regression guards added
-  after real bugs (hardcoded checklist items; glob patterns in block comments).
-- `test_visuals_render.js` (27/27), `test_visuals_math.js`, `test_server.py`,
-  `sync_exercises.py --check`.
+- `tools/test_vcd.ts` — 83 checks on the VCD parser and viewer geometry.
+- `tools/test_server.py` — including 21 on the /api/save allowlist.
+- `tools/validate_content.ts` — 7 checks, including the glob-in-block-comment
+  guard inherited from the retired lint_content.js.
+- `test_visuals_render.js` (27/27), `test_visuals_math.js`,
+  `test_glossary.mjs`, `verify_exercises.py`.
 
 ### Bugs this shook out
 
@@ -143,12 +152,12 @@ npm registry access, so `vite` and `tsc` never ran there:
 1. **`src/lib/vhdl.ts` wouldn't parse.** A header comment described the glob
    the file uses; the `*/` inside that pattern closed the block comment early
    and turned prose into code. The dev server refused to start.
-   → Guarded by `lint_content.js` check 7.
+   → Guarded by `validate_content.ts` check 7.
 
 2. **`<=` rendered as `≤`.** JetBrains Mono ligatures were fusing it. In VHDL
    `<=` is signal assignment, so this was teaching something false inside the
    example code. **Pre-existing in v1 too** — not introduced by the migration.
-   Fixed in the shared `styles.css`, so both apps are corrected.
+   Fixed in the shared `styles.css`.
 
 3. **Windows path mangling in the xsim `-t` argument.** xsim interpolates the
    path into a Tcl `source {...}`, and Tcl ate the backslashes as escapes:
@@ -190,10 +199,9 @@ Vivado if found → GHDL if found. The helper prints which it chose at startup,
 
 ### VCD capture
 
-Both backends now write a VCD of every signal into `.sim_work/`, reported in
-the run result as `vcd` and `vcdBytes`. Nothing consumes it yet — it's the
-input to the in-app waveform viewer (Stage 3), which is what will finally
-retire the 40-second Vivado GUI launch for routine work.
+Both backends write a VCD of every signal into `.sim_work/`, reported in the
+run result as `vcd` and `vcdBytes`. The in-app waveform viewer reads it, which
+is what retires the 40-second Vivado GUI launch for routine work.
 
 GHDL gets this from `--vcd=`. xsim needs `open_vcd` / `log_vcd /*` before the
 run and `close_vcd` after, via the same `-t` Tcl mechanism the GUI mode uses —

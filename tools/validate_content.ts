@@ -3,17 +3,14 @@
 
    Run: npm run validate
 
-   The v1 equivalent (tools/lint_content.js) counted <div> tags and
-   guessed, because content was HTML strings with no structure to check.
-   Here the schema does the shape checking and this script does what a
-   schema can't: verify that every path, exercise key and visual name the
-   content refers to actually exists.
-
-   The legacy lint_content.js stays useful until app.js is retired — it
-   still guards the modules that haven't been migrated.
+   The v1 equivalent (tools/lint_content.js, now deleted) counted <div>
+   tags and guessed, because content was HTML strings with no structure
+   to check. Here the schema does the shape checking and this script does
+   what a schema can't: verify that every path, exercise key and visual
+   name the content refers to actually exists.
    ============================================================ */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve, join } from "node:path";
 
@@ -60,7 +57,7 @@ console.log("\n[3] referenced exercises exist in exercises.json");
 {
   const exPath = join(ROOT, "exercises.json");
   if (!existsSync(exPath)) {
-    fail("exercises.json missing — run: python tools/sync_exercises.py");
+    fail("exercises.json is missing.");
   } else {
     const ex = JSON.parse(readFileSync(exPath, "utf8")) as Record<string, unknown>;
     let checked = 0;
@@ -131,6 +128,44 @@ console.log("\n[6] ids and indices unique");
     if (m.id !== expected) fail(`${m.id} has index ${m.index} (expected id ${expected})`);
   }
   if (!dupId && !dupIx) pass(`${MODULES.length} modules, ids and indices consistent`);
+}
+
+/* ---- 7. no glob pattern written inside a block comment ---- */
+// Carried over from the retired lint_content.js. src/lib/vhdl.ts once had
+// a header comment describing the glob it uses; the "*/" inside "**/"
+// closed the block comment early and turned the rest of the sentence into
+// code. The dev server refused to start, and the error pointed at a
+// comment, which reads as impossible.
+console.log("\n[7] no glob patterns inside block comments");
+{
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const full = join(dir, d.name);
+      if (d.isDirectory()) return walk(full);
+      return /\.(ts|tsx)$/.test(d.name) ? [full] : [];
+    });
+
+  const offenders: string[] = [];
+  for (const file of walk(join(ROOT, "src"))) {
+    readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      if (line.trim().startsWith("//")) return; // line comment: safe
+      const withoutStrings = line
+        .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+        .replace(/'(?:[^'\\]|\\.)*'/g, "''")
+        .replace(/`(?:[^`\\]|\\.)*`/g, "``");
+      if (withoutStrings.includes("**/")) {
+        offenders.push(`${file.replace(ROOT + "/", "")}:${i + 1}`);
+      }
+    });
+  }
+  if (offenders.length) {
+    fail(
+      `glob pattern inside a block comment (the "*/" in "**/" ends the comment ` +
+        `early): ${offenders.join(", ")}`,
+    );
+  } else {
+    pass("no glob patterns written into block comments");
+  }
 }
 
 /* ------------------------------------------------------------------ */

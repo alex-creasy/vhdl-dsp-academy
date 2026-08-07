@@ -13,13 +13,12 @@
     "typecheck": "tsc --noEmit",
     "validate": "tsx tools/validate_content.ts",
     "test:model": "node --experimental-strip-types tools/test_model.ts",
-    "migrate": "python tools/migrate_module.py",
-    "verify:migration": "python tools/verify_migration.py --all",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
-    "lint:legacy": "node tools/lint_content.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:glossary && npm run test:visuals && npm run lint:legacy",
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:glossary && npm run test:visuals",
     "test:vcd": "node --experimental-strip-types tools/test_vcd.ts",
-    "test:glossary": "node tools/test_glossary.mjs"
+    "test:glossary": "node tools/test_glossary.mjs",
+    "verify:exercises": "python tools/verify_exercises.py",
+    "test:server": "python tools/test_server.py"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",

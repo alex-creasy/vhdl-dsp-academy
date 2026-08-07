@@ -192,7 +192,7 @@ def test_save_endpoint():
               "file": "modules/02-sequential-logic/coursework/coursework_tb.vhd",
               "content": "-- x"}),
             ("a real file the exercise doesn't list",
-             {"key": "ex2_mux4to1", "file": "app.js", "content": "x"}),
+             {"key": "ex2_mux4to1", "file": "visuals.js", "content": "x"}),
             ("non-.vhd inside the project",
              {"key": "ex2_mux4to1", "file": "exercises.json", "content": "{}"}),
             ("missing content", {"key": "ex2_mux4to1", "file": target}),
@@ -431,7 +431,7 @@ def main():
             return 1
 
         print("[1] static serving")
-        for path in ["/", "/app.js", "/visuals.js", "/styles.css", "/exercises.json"]:
+        for path in ["/", "/visuals.js", "/styles.css", "/exercises.json"]:
             check("serves %s" % path, get_status(path) == 200)
         check("404 for missing file", get_status("/definitely-not-here.txt") == 404)
         check("survives a 404", get_status("/api/ping") == 200)

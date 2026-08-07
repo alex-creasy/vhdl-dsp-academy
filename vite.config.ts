@@ -7,10 +7,8 @@ import { fileURLToPath } from "node:url";
 // does not exist. Derive it instead.
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-// The new app deliberately lives alongside the old one rather than replacing
-// it. Entry point is app.html (the legacy app keeps index.html) so both can
-// run during the migration, and the old one stays the fallback until the new
-// one is demonstrably ahead.
+// The legacy app has been retired; this is now the only app, served from
+// index.html at the root.
 //
 // Root is the repo root, not a subfolder, so that /modules/**/*.vhd,
 // /styles.css and /visuals.js all resolve by their real paths. That's what
@@ -25,7 +23,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    open: "/app.html",
+    open: "/",
     // The Python helper owns simulation. Proxying keeps the browser on one
     // origin so there's no CORS setup and no second URL to remember.
     proxy: {
@@ -54,7 +52,7 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     rollupOptions: {
-      input: resolve(HERE, "app.html"),
+      input: resolve(HERE, "index.html"),
     },
   },
 });
