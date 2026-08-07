@@ -329,6 +329,36 @@ def test_backend_selection_and_scripts():
     finally:
         ws.IS_WINDOWS = orig_win
 
+    print("\n[9] VCD capture is opt-in")
+    # Regression: VCD used to be written on EVERY run. Module 7's FIR
+    # testbench then produced a 202 MB file on a plain pass/fail run,
+    # which filled .sim_work and -- because that folder sits in a synced
+    # OneDrive directory -- left the next elaboration unable to open its
+    # own output ("Could not open xsim.dir/<snap>/xsim.type for writing").
+    import glob as _glob, tempfile as _tf, shutil as _sh
+    entry7 = json.load(open(os.path.join(ROOT, "exercises.json"),
+                            encoding="utf-8"))["ex2_fir_generic"]
+    for label, gui, want_vcd in (("plain run", False, False), ("waveform run", True, True)):
+        saved_dir, ws.WORK_DIR = ws.WORK_DIR, _tf.mkdtemp()
+        saved_win, ws.IS_WINDOWS = ws.IS_WINDOWS, False
+        real_remove = os.remove
+        os.remove = lambda p, *a, **k: None
+        try:
+            ws.run_exercise(entry7, None, gui=gui, backend="vivado", vcd=True)
+        except Exception:
+            pass
+        os.remove = real_remove
+        tcls = _glob.glob(os.path.join(ws.WORK_DIR, "*.tcl"))
+        body = open(tcls[0]).read() if tcls else ""
+        check("%s: VCD %s" % (label, "captured" if want_vcd else "not captured"),
+              ("open_vcd" in body) == want_vcd, body[:80])
+        if want_vcd:
+            check("%s: logs before running" % label,
+                  body.index("log_vcd") < body.index("run all"), body)
+            check("%s: closes the VCD" % label, "close_vcd" in body)
+        _sh.rmtree(ws.WORK_DIR, ignore_errors=True)
+        ws.WORK_DIR, ws.IS_WINDOWS = saved_dir, saved_win
+
     print("\n[9] tcl path helper")
     check("backslashes converted",
           ws.tcl_path("C:\\a\\b\\c.tcl") == "C:/a/b/c.tcl", ws.tcl_path("C:\\a\\b\\c.tcl"))

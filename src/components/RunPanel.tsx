@@ -30,7 +30,22 @@ export default function RunPanel({ exercise, label, helper }: Props) {
   const [loadingWaves, setLoadingWaves] = useState(false);
   const [wavesError, setWavesError] = useState("");
 
-  const loadWaves = async (path: string) => {
+  // Above this, parsing in the browser costs more than it's worth and the
+  // tab visibly stalls. A long testbench logging every signal reaches
+  // hundreds of megabytes — Module 7's FIR managed 202 MB — so refuse
+  // with an explanation rather than freezing on a spinner.
+  const MAX_VCD_BYTES = 24 * 1024 * 1024;
+
+  const loadWaves = async (path: string, bytes?: number) => {
+    if (bytes && bytes > MAX_VCD_BYTES) {
+      setWavesError(
+        `That waveform is ${Math.round(bytes / 1024 / 1024)} MB — too large to open ` +
+          `in the browser. It's on disk at ${path} if you want it in GTKWave, or ` +
+          `use RUN + WAVEFORM to open it in Vivado. Shortening the testbench, or ` +
+          `logging fewer signals, keeps it small enough to view here.`,
+      );
+      return;
+    }
     setLoadingWaves(true);
     setWavesError("");
     try {
@@ -49,7 +64,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
     return (
       <div class="run-panel run-panel-error">
         Unknown exercise "{exercise}". It isn't in exercises.json — run{" "}
-        <code>python tools/sync_exercises.py</code>.
+        <code>python tools/verify_exercises.py</code>.
       </div>
     );
   }
@@ -170,7 +185,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
               <button
                 class="btn-secondary"
                 type="button"
-                onClick={() => (waves ? setWaves(null) : loadWaves(result.vcd!))}
+                onClick={() => (waves ? setWaves(null) : loadWaves(result.vcd!, result.vcdBytes))}
                 disabled={loadingWaves}
               >
                 {loadingWaves ? "LOADING…" : waves ? "HIDE WAVEFORM" : "◳ SHOW WAVEFORM"}

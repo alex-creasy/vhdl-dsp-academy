@@ -308,17 +308,81 @@ def summarise(transcript, returncode):
     return {"verdict": "unknown", "passes": passes, "fails": fails}
 
 
-def run_exercise(entry, settings, gui=False, backend="vivado", ghdl=None, vcd=True):
-    os.makedirs(WORK_DIR, exist_ok=True)
+def prune_work_dir(limit_bytes=200 * 1024 * 1024):
+    """Keep .sim_work from growing without bound.
 
-    vcd_path = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd") if vcd else None
-    if vcd_path and os.path.exists(vcd_path):
-        # Stale file from a previous run would otherwise be returned as if
-        # it belonged to this one.
+    Simulator artifacts (.vcd, .wdb, xsim.dir) are large and disposable,
+    and this folder frequently sits inside a synced OneDrive directory
+    where hundreds of megabytes of churn is actively harmful -- the sync
+    holds file handles, and the next elaboration then fails to open its
+    own output. Oldest-first until back under the limit.
+    """
+    if not os.path.isdir(WORK_DIR):
+        return
+    entries = []
+    total = 0
+    for name in os.listdir(WORK_DIR):
+        p = os.path.join(WORK_DIR, name)
         try:
-            os.remove(vcd_path)
+            size = (os.path.getsize(p) if os.path.isfile(p) else
+                    sum(os.path.getsize(os.path.join(r, f))
+                        for r, _, fs in os.walk(p) for f in fs))
+            entries.append((os.path.getmtime(p), size, p))
+            total += size
         except OSError:
             pass
+    if total <= limit_bytes:
+        return
+    for _, size, p in sorted(entries):
+        if total <= limit_bytes:
+            break
+        try:
+            if os.path.isdir(p):
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                os.remove(p)
+            total -= size
+            sys.stderr.write("  pruned %s (%.0f MB)\n" % (os.path.basename(p), size / 1e6))
+        except OSError:
+            pass
+
+
+def run_exercise(entry, settings, gui=False, backend="vivado", ghdl=None, vcd=True):
+    os.makedirs(WORK_DIR, exist_ok=True)
+    prune_work_dir()
+
+    # Capture waveforms only when they were asked for.
+    #
+    # This used to be on for every run, which was a mistake with real
+    # consequences: Module 7's FIR testbench runs long enough that logging
+    # every signal produced a 202 MB VCD on a plain pass/fail run. That
+    # filled .sim_work, and because .sim_work sits inside a synced
+    # OneDrive folder, the sync then held the directory long enough that
+    # the NEXT elaboration failed with
+    #     Could not open file xsim.dir/<snap>/xsim.type for writing
+    # -- a locking failure with no obvious connection to its cause.
+    #
+    # RUN SIMULATION wants a verdict and should be fast and small.
+    # RUN + WAVEFORM is the button that means "I want to look at signals".
+    want_vcd = vcd and gui
+
+    vcd_path = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd") if want_vcd else None
+
+    # Clear the previous VCD whether or not this run writes one, so a stale
+    # file can never be reported as belonging to this run.
+    stale = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd")
+    if os.path.exists(stale):
+        try:
+            os.remove(stale)
+        except OSError:
+            pass
+
+    # Elaboration writes into xsim.dir/<snapshot>/. If a previous run left
+    # it behind and anything still holds a handle, xelab fails rather than
+    # overwriting. Clearing it first makes runs independent of each other.
+    snap_dir = os.path.join(WORK_DIR, "xsim.dir", entry["snapshot"])
+    if os.path.isdir(snap_dir):
+        shutil.rmtree(snap_dir, ignore_errors=True)
 
     wave_tcl_path = None
 
