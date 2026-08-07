@@ -62,8 +62,16 @@ for (const k of kinds) {
     if (so !== sc) bad.push(`svg tags unbalanced (${so} open, ${sc} close)`);
     const dopen = (html.match(/<div/g)||[]).length, dclose = (html.match(/<\/div>/g)||[]).length;
     if (dopen !== dclose) bad.push(`div unbalanced (${dopen}/${dclose})`);
+    // A visual that renders nothing but a "click me" prompt technically
+    // passes every check above while showing the reader an empty box.
+    // Require an actual diagram on arrival: either an <svg>, or enough
+    // markup that it's clearly drawing something.
+    if (so === 0 && html.length < 400) {
+      bad.push(`renders no <svg> and only ${html.length} chars — probably an ` +
+               `empty "press a button to start" state; give it a sensible initial view`);
+    }
     if (bad.length) { console.log(`FAIL ${k}: ${bad.join("; ")}`); fails++; }
-    else console.log(`ok   ${k}  (${html.length} chars)`);
+    else console.log(`ok   ${k}  (${html.length} chars${so ? `, ${so} svg` : ""})`);
     if (typeof cleanup === 'function') cleanup();
   } catch(e) {
     console.log(`ERROR ${k}: ${e.message}`);

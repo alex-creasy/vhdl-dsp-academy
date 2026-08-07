@@ -1813,10 +1813,19 @@ VIZ_RENDERERS.debounceFilter = function (root, cfg) {
   vizControls(ctrlWrap, [
     { type: "button", label: "⚡ BOUNCE (flip)", onClick: () => { advance(rawVal ? 0 : 1); draw(); } },
     { type: "button", label: "▶ HOLD (advance 1 cycle)", onClick: () => { advance(rawVal); draw(); } },
-    { type: "button", label: "↺ RESET", onClick: () => {
-        rawHist = []; cleanHist = []; rawVal = 0; lastSample = 0; counter = 0; cleanVal = 0; draw();
-      } },
+    { type: "button", label: "↺ RESET", onClick: () => { seed(); draw(); } },
   ]);
+
+  // Seed with a representative contact bounce so the panel is meaningful on
+  // arrival instead of an empty box saying "click something". This is the
+  // classic pattern: a few fast flips as the contacts settle, then a steady
+  // level long enough for the filter to accept it -- i.e. exactly the thing
+  // the module is teaching, visible before you touch anything.
+  function seed() {
+    rawHist = []; cleanHist = []; rawVal = 0; lastSample = 0; counter = 0; cleanVal = 0;
+    [0, 1, 0, 1, 1, 1, 1, 1].forEach(advance);
+  }
+  seed();
   draw();
 };
 
@@ -1960,6 +1969,12 @@ VIZ_RENDERERS.i2cStartStop = function (root, cfg) {
     onTick: () => { t = t + 1 >= totalPhases ? -1 : t + 1; draw(); },
     onReset: () => { t = -1; draw(); },
   });
+  // Open on the completed transaction rather than an empty box. Every other
+  // visual in this file shows something on arrival; this one used to start
+  // at t = -1 and render nothing but "press PLAY", so a reader scrolling
+  // through the module saw a blank panel and no reason to press anything.
+  // PLAY still steps from the start, since onTick wraps back round to -1.
+  t = totalPhases - 1;
   draw();
   return loop.cleanup;
 };
