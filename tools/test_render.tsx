@@ -21,9 +21,10 @@
    pretending otherwise would be the more dangerous mistake — a green
    suite that implies the display has been checked when it hasn't.
 
-   Kept OUT of `npm run check` until it has been run green on a real
-   machine, because it was written in an environment with no npm registry
-   and therefore never executed.
+   Part of `npm run check`. It was held out until it had run green on a
+   real machine, because it was written where jsdom could not be
+   installed and so was never executed. Its first real run reported three
+   failures, all of them defects in this file rather than in the app.
    ============================================================ */
 
 import { JSDOM } from "jsdom";
