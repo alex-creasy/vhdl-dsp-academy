@@ -9,6 +9,8 @@ import { probe, type HelperStatus } from "~/lib/api";
 import Sidebar from "~/components/Sidebar";
 import Blocks from "~/components/Blocks";
 import Quiz from "~/components/Quiz";
+import GlossaryView from "~/components/GlossaryView";
+import ReviewView from "~/components/ReviewView";
 
 type Tab = "theory" | "examples" | "coursework" | "quiz";
 
@@ -21,14 +23,22 @@ const TABS: [Tab, string][] = [
 
 const FIRST_BUILT = MODULES.find((m) => m.state === "built")?.id ?? "m01";
 
-function readHash(): { id: string; tab: Tab } {
+type View = "module" | "glossary" | "review";
+
+function readHash(): { view: View; id: string; tab: Tab } {
+  if (/^#\/glossary/.test(location.hash)) {
+    return { view: "glossary", id: FIRST_BUILT, tab: "theory" };
+  }
+  if (/^#\/review/.test(location.hash)) {
+    return { view: "review", id: FIRST_BUILT, tab: "theory" };
+  }
   const m = /^#\/(m\d{2})(?:\/(\w+))?/.exec(location.hash);
   const rawId = m?.[1];
   const rawTab = m?.[2];
   const id =
     rawId !== undefined && MODULE_BY_ID[rawId]?.state === "built" ? rawId : FIRST_BUILT;
   const tab: Tab = TABS.some(([t]) => t === rawTab) ? (rawTab as Tab) : "theory";
-  return { id, tab };
+  return { view: "module", id, tab };
 }
 
 export default function App() {
@@ -37,6 +47,8 @@ export default function App() {
   const [helper, setHelper] = useState<HelperStatus>({
     available: false,
     vivado: false,
+    ghdl: false,
+    backend: null,
     exercises: 0,
   });
 
@@ -49,6 +61,9 @@ export default function App() {
 
   const go = (id: string, tab: Tab = "theory") => {
     location.hash = `#/${id}/${tab}`;
+  };
+  const goView = (v: Exclude<View, "module">) => {
+    location.hash = `#/${v}`;
   };
 
   /* --- helper probe ---
@@ -143,15 +158,39 @@ export default function App() {
   const blocksFor = (tab: Tab) =>
     tab === "theory" ? mod.theory : tab === "examples" ? mod.examples : mod.coursework;
 
+  const sidebar = (
+    <Sidebar
+      progress={progress}
+      currentId={route.view === "module" ? mod.id : ""}
+      onSelect={(id) => go(id, "theory")}
+      builtCount={builtModules.length}
+      completeCount={completeCount}
+      view={route.view}
+      onSelectView={goView}
+      weakCount={P.weakModules(progress, builtModules).length}
+    />
+  );
+
+  if (route.view !== "module") {
+    return (
+      <div class="app">
+        {sidebar}
+        <main class="main">
+          <section class="panel view-panel">
+            {route.view === "glossary" ? (
+              <GlossaryView onGoToModule={(id) => go(id, "theory")} />
+            ) : (
+              <ReviewView progress={progress} onGoToModule={go} />
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div class="app">
-      <Sidebar
-        progress={progress}
-        currentId={mod.id}
-        onSelect={(id) => go(id, "theory")}
-        builtCount={builtModules.length}
-        completeCount={completeCount}
-      />
+      {sidebar}
 
       <main class="main">
         <header class="tabbar">

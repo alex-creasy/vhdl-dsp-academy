@@ -475,3 +475,35 @@
   font-weight: 500;
 }
 .wave-t0 td { padding: 3px 0; color: var(--signal-clk); }
+
+/* ---------- sidebar nav tools ---------- */
+
+.nav-tool-btn.active {
+  color: var(--signal-clk);
+  border-left-color: var(--signal-clk);
+  background: var(--bg-panel-raised);
+}
+.nav-tool-badge { margin-left: auto; }
+
+/* ---------- glossary / review views ---------- */
+
+.view-panel { max-width: 900px; }
+.glossary-item { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid var(--grid-line-soft); }
+.glossary-item dt.glossary-term { flex: 0 0 190px; }
+.glossary-item dd { margin: 0; flex: 1; }
+.glossary-tag { cursor: pointer; border: 1px solid var(--grid-line); background: transparent; }
+.glossary-tag:hover { color: var(--signal-clk); border-color: var(--signal-clk); }
+.weak-spot-why {
+  margin-top: 7px;
+  padding: 8px 11px;
+  border-left: 2px solid var(--signal-clk);
+  background: var(--bg-panel-raised);
+  border-radius: 0 4px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #c9d3d6;
+}
+.weak-spot-answer { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12.5px; }
+.weak-spot-answer .wrong { color: var(--signal-warn); }
+.weak-spot-answer .right { color: var(--signal-high); }
+.weak-spot-module { cursor: pointer; background: transparent; border: 0; padding: 0; }

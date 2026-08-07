@@ -14,10 +14,15 @@ import { modulesByGroup } from "~/content";
 
 interface Props {
   progress: ProgressMap;
+  /** Empty when a non-module view is showing. */
   currentId: string;
   onSelect: (id: string) => void;
   builtCount: number;
   completeCount: number;
+  view: "module" | "glossary" | "review";
+  onSelectView: (v: "glossary" | "review") => void;
+  /** Modules with an attempted-but-not-passed quiz. */
+  weakCount: number;
 }
 
 /** Vertical position of the lane trace for each state. */
@@ -45,6 +50,9 @@ export default function Sidebar({
   onSelect,
   builtCount,
   completeCount,
+  view,
+  onSelectView,
+  weakCount,
 }: Props) {
   return (
     <aside class="sidebar">
@@ -93,6 +101,24 @@ export default function Sidebar({
           </div>
         ))}
       </nav>
+
+      <div class="nav-tools">
+        <button
+          class={`nav-tool-btn${view === "review" ? " active" : ""}`}
+          type="button"
+          onClick={() => onSelectView("review")}
+        >
+          <span class="nav-tool-icon">&#8635;</span> Review Weak Spots
+          {weakCount > 0 && <span class="nav-tool-badge">{weakCount}</span>}
+        </button>
+        <button
+          class={`nav-tool-btn${view === "glossary" ? " active" : ""}`}
+          type="button"
+          onClick={() => onSelectView("glossary")}
+        >
+          <span class="nav-tool-icon">&#9678;</span> Glossary
+        </button>
+      </div>
 
       <div class="sidebar-footer">
         <div class="target-chip">

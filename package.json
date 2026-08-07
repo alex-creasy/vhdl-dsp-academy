@@ -17,8 +17,9 @@
     "verify:migration": "python tools/verify_migration.py --all",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
     "lint:legacy": "node tools/lint_content.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:visuals && npm run lint:legacy",
-    "test:vcd": "node --experimental-strip-types tools/test_vcd.ts"
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:glossary && npm run test:visuals && npm run lint:legacy",
+    "test:vcd": "node --experimental-strip-types tools/test_vcd.ts",
+    "test:glossary": "node tools/test_glossary.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",
