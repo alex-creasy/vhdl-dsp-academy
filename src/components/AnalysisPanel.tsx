@@ -288,8 +288,13 @@ export default function AnalysisPanel(props: Props) {
             {yBot <= 0 && yTop >= 0 && (
               <line class="sigplot-zero" x1={L} y1={y(0)} x2={W - R} y2={y(0)} />
             )}
-            <path class="analysis-ideal" d={path((p) => p.r)} />
+            {/* Measured first, ideal (dashed) ON TOP. When the two
+                coincide exactly -- the good case -- a solid line drawn
+                last would hide the reference completely, leaving one
+                green trace and no way to tell the ideal was ever
+                plotted. Dashes over solid shows both. */}
             <path class="analysis-measured" d={path((p) => p.m)} />
+            <path class="analysis-ideal" d={path((p) => p.r)} />
             <text class="sigplot-tick" x={L - 6} y={T + 4} text-anchor="end">
               {yTop.toPrecision(3)}
             </text>
