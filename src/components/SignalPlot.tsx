@@ -31,7 +31,13 @@ const T = 12;
 const B = 28;
 
 export default function SignalPlot({ sig, timescale, end }: Props) {
-  const [fracBits, setFracBits] = useState(Math.max(0, sig.width - 1));
+  // Integer by default. A bit vector carries no binary point, and in this
+  // course most buses genuinely are integers -- counters, sample indices,
+  // and filter outputs sized by DATA_WIDTH+COEFF_WIDTH+NUM_TAPS. Opening
+  // at Q0.<w-1> showed Module 7's y_out (values 0..6) as 0.000..0.001,
+  // which is technically a valid reading and useless as a default. Slide
+  // right when you know the signal IS fractional.
+  const [fracBits, setFracBits] = useState(0);
   const [signed, setSigned] = useState(true);
   const [fullScale, setFullScale] = useState(false);
 
@@ -79,6 +85,12 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
 
   const zeroY = lo <= 0 && hi >= 0 ? y(0) : null;
 
+  // Label to the format's precision: an integer format showing "6.60" is
+  // noise, and a Q1.15 signal shown as "0.00" is worse -- it hides the
+  // value entirely.
+  const decimals = fracBits === 0 ? 0 : Math.min(6, Math.ceil(fracBits / 3) + 1);
+  const axisLabel = (v: number) => v.toFixed(decimals);
+
   return (
     <div class="sigplot">
       <div class="sigplot-controls">
@@ -109,7 +121,7 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
           full scale
         </label>
         <span class="sigplot-meta">
-          data {dataLo.toFixed(3)} … {dataHi.toFixed(3)} · uses{" "}
+          data {axisLabel(dataLo)} … {axisLabel(dataHi)} · uses{" "}
           {usedPct < 0.01 ? "<0.01" : usedPct.toFixed(usedPct < 1 ? 2 : 0)}% of the{" "}
           {sig.width}-bit range · step {resolution(q).toExponential(2)}
           {unknown > 0 && ` · ${unknown} unknown skipped`}
@@ -126,7 +138,7 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
 
         {/* y labels: top, zero, bottom */}
         <text class="sigplot-tick" x={L - 6} y={T + 4} text-anchor="end">
-          {hi.toFixed(2)}
+          {axisLabel(hi)}
         </text>
         {zeroY !== null && (
           <text class="sigplot-tick" x={L - 6} y={zeroY + 3} text-anchor="end">
@@ -134,7 +146,7 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
           </text>
         )}
         <text class="sigplot-tick" x={L - 6} y={H - B} text-anchor="end">
-          {lo.toFixed(2)}
+          {axisLabel(lo)}
         </text>
 
         {/* x labels */}
