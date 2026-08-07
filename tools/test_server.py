@@ -136,6 +136,104 @@ def raw_get(path):
     return data.decode(errors="replace")
 
 
+def post_to(path, body, timeout=15):
+    """POST returning (status, parsed-json-or-None)."""
+    req = urllib.request.Request(
+        BASE + path, data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"})
+    try:
+        r = urllib.request.urlopen(req, timeout=timeout)
+        return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.load(e)
+        except Exception:
+            return e.code, None
+
+
+def test_save_endpoint():
+    """/api/save is the only endpoint that MODIFIES the user's files.
+
+    Everything here is about the allowlist. A page that can write an
+    arbitrary path through a localhost helper is an arbitrary-file-write
+    hole reachable from any browser tab, so these are the tests that
+    matter most in this file.
+    """
+    print("\n[11] /api/save allowlist")
+
+    target = "modules/01-combinational-logic/examples/ex2_mux4to1.vhd"
+    full = os.path.join(ROOT, target)
+    original = open(full, encoding="utf-8").read()
+
+    try:
+        # --- refusals ---
+        for name, body in [
+            ("unknown exercise key",
+             {"key": "nope", "file": target, "content": "-- x"}),
+            ("path traversal in file",
+             {"key": "ex2_mux4to1", "file": "../../../etc/passwd", "content": "x"}),
+            ("absolute path",
+             {"key": "ex2_mux4to1", "file": "/etc/passwd", "content": "x"}),
+            ("file from a different exercise",
+             {"key": "ex2_mux4to1",
+              "file": "modules/02-sequential-logic/coursework/coursework_tb.vhd",
+              "content": "-- x"}),
+            ("a real file the exercise doesn't list",
+             {"key": "ex2_mux4to1", "file": "app.js", "content": "x"}),
+            ("non-.vhd inside the project",
+             {"key": "ex2_mux4to1", "file": "exercises.json", "content": "{}"}),
+            ("missing content", {"key": "ex2_mux4to1", "file": target}),
+            ("content not a string",
+             {"key": "ex2_mux4to1", "file": target, "content": 42}),
+            ("file not a string",
+             {"key": "ex2_mux4to1", "file": ["a"], "content": "x"}),
+            ("oversized content",
+             {"key": "ex2_mux4to1", "file": target, "content": "-" * (1024 * 1024 + 10)}),
+        ]:
+            status, _ = post_to("/api/save", body)
+            check("refuses: " + name, status == 400, "got %s" % status)
+
+        # Nothing above should have touched the file.
+        check("file untouched by refused writes",
+              open(full, encoding="utf-8").read() == original)
+
+        # --- the happy path ---
+        edited = original + "\n-- edited by test_server.py\n"
+        status, res = post_to("/api/save",
+                              {"key": "ex2_mux4to1", "file": target, "content": edited})
+        check("accepts a listed file", status == 200, "got %s" % status)
+        check("reports the path back", (res or {}).get("file") == target, res)
+        check("write landed on disk", open(full, encoding="utf-8").read() == edited)
+        check("pristine copy kept", os.path.exists(full + ".orig"))
+        check("pristine copy is the original",
+              open(full + ".orig", encoding="utf-8").read() == original)
+
+        # Backslashes are what a Windows client will send.
+        status, _ = post_to("/api/save",
+                            {"key": "ex2_mux4to1", "file": target.replace("/", "\\"),
+                             "content": edited})
+        check("accepts windows-style separators", status == 200, "got %s" % status)
+
+        # --- revert ---
+        status, res = post_to("/api/revert", {"key": "ex2_mux4to1", "file": target})
+        check("revert succeeds", status == 200, "got %s" % status)
+        check("revert restores the original",
+              open(full, encoding="utf-8").read() == original)
+        check("revert returns the content", (res or {}).get("content") == original)
+
+        status, _ = post_to("/api/revert",
+                            {"key": "ex2_mux4to1", "file": "../../etc/passwd"})
+        check("revert refuses traversal too", status == 400, "got %s" % status)
+    finally:
+        # Never leave the user's source modified by a test run.
+        with open(full, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(original)
+        try:
+            os.remove(full + ".orig")
+        except OSError:
+            pass
+
+
 def test_backend_selection_and_scripts():
     """Unit checks on backend choice and generated command sequences.
 
@@ -345,6 +443,10 @@ def main():
               all("modules/" in f for f in (r.get("files") or ["x"])),
               "got %r" % r.get("files"))
         check("no leak in transcript", "passwd" not in (r.get("transcript") or ""))
+
+        # Needs the live server, so it runs here rather than with the
+        # unit-level checks after shutdown.
+        test_save_endpoint()
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m01"})

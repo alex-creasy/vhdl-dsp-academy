@@ -65,6 +65,10 @@ WORK_DIR = os.path.join(ROOT, ".sim_work")
 
 IS_WINDOWS = os.name == "nt"
 SIM_TIMEOUT_SEC = 180
+# Generous for a VHDL file, small enough that a runaway request can't
+# exhaust memory before the JSON parser even sees it.
+MAX_BODY_BYTES = 4 * 1024 * 1024
+MAX_SOURCE_BYTES = 1024 * 1024
 
 
 # ----------------------------------------------------------------------------
@@ -492,16 +496,126 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _do_save(self):
+        """Write an edited VHDL file back to disk.
+
+        THIS IS THE ONE ENDPOINT THAT MODIFIES THE USER'S FILES, so the
+        allowlist is tighter than /api/run's, not looser. A path is never
+        taken on trust: the request names an exercise key, and the file
+        must be one of the files THAT EXERCISE ALREADY DECLARES in
+        exercises.json. Anything else is refused.
+
+        That means the set of writable paths is fixed by a generated
+        manifest, not by the request. A page cannot invent a path,
+        traverse out of the tree, or reach a file belonging to a
+        different exercise -- the checks below are belt and braces on top
+        of a membership test that has already settled it.
+        """
+        payload, err = self._read_payload()
+        if err:
+            return self._send_json({"error": err}, 400)
+
+        content = payload.get("content")
+        if not isinstance(content, str):
+            return self._send_json({"error": "`content` must be a string."}, 400)
+        if len(content.encode("utf-8")) > MAX_SOURCE_BYTES:
+            return self._send_json(
+                {"error": "File too large (limit %d KB)." % (MAX_SOURCE_BYTES // 1024)}, 400)
+
+        full, want, bad = self._resolve_editable(payload)
+        if bad:
+            return self._send_json(bad, 400)
+        if not os.path.isfile(full):
+            return self._send_json({"error": "No such file: %s" % want}, 400)
+
+        # Keep a one-time pristine copy the first time a file is edited, so
+        # "revert to original" works even for someone not using git.
+        backup = full + ".orig"
+        try:
+            if not os.path.exists(backup):
+                shutil.copy2(full, backup)
+            with open(full, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(content)
+        except OSError as e:
+            return self._send_json({"error": "Could not write %s: %s" % (want, e)}, 500)
+
+        sys.stderr.write("  saved %s (%d bytes)\n" % (want, len(content)))
+        return self._send_json({
+            "ok": True,
+            "file": want.replace("\\", "/"),
+            "bytes": len(content.encode("utf-8")),
+            "hasBackup": os.path.exists(backup),
+        })
+
+    def _resolve_editable(self, payload):
+        """Shared allowlist for the two endpoints that touch source files.
+
+        Returns (full_path, rel_path, None) or (None, None, error_dict).
+        """
+        key = payload.get("key")
+        rel = payload.get("file")
+        if not isinstance(key, str) or key not in self.exercises:
+            return None, None, {"error": "Unknown exercise key."}
+        if not isinstance(rel, str):
+            return None, None, {"error": "`file` must be a string."}
+
+        allowed = {os.path.normpath(f) for f in self.exercises[key]["files"]}
+        want = os.path.normpath(rel.replace("\\", "/"))
+        if want not in allowed:
+            return None, None, {
+                "error": "That file is not part of exercise '%s'. Editable files: %s"
+                         % (key, ", ".join(sorted(allowed)))}
+
+        full = os.path.normpath(os.path.join(ROOT, want))
+        if not full.startswith(ROOT + os.sep):
+            return None, None, {"error": "Refusing to touch a file outside the project."}
+        if os.path.splitext(full)[1].lower() != ".vhd":
+            return None, None, {"error": "Only .vhd files are editable."}
+        return full, want, None
+
+    def _do_revert(self):
+        """Restore the pristine copy taken before the first edit."""
+        payload, err = self._read_payload()
+        if err:
+            return self._send_json({"error": err}, 400)
+        full, want, bad = self._resolve_editable(payload)
+        if bad:
+            return self._send_json(bad, 400)
+
+        backup = full + ".orig"
+        if not os.path.exists(backup):
+            return self._send_json(
+                {"error": "No original on file for %s — it hasn't been edited here." % want}, 400)
+        try:
+            shutil.copy2(backup, full)
+            content = open(full, encoding="utf-8").read()
+        except OSError as e:
+            return self._send_json({"error": "Could not restore %s: %s" % (want, e)}, 500)
+
+        sys.stderr.write("  reverted %s\n" % want)
+        return self._send_json({"ok": True, "file": want.replace("\\", "/"), "content": content})
+
+    def _read_payload(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY_BYTES:
+            return None, "Request body too large."
+        try:
+            return json.loads(self.rfile.read(length) or b"{}"), None
+        except ValueError:
+            return None, "Malformed JSON body."
+
     def do_POST(self):
+        if self.path.startswith("/api/save"):
+            return self._do_save()
+        if self.path.startswith("/api/revert"):
+            return self._do_revert()
         if not self.path.startswith("/api/run"):
             self.send_error(404, "Not found")
             return
 
-        length = int(self.headers.get("Content-Length") or 0)
-        try:
-            payload = json.loads(self.rfile.read(length) or b"{}")
-        except ValueError:
-            return self._send_json({"error": "Malformed JSON body."}, 400)
+        payload, err = self._read_payload()
+        if err:
+            return self._send_json({"error": err}, 400)
 
         key = payload.get("key")
         gui = bool(payload.get("gui"))

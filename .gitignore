@@ -18,6 +18,9 @@ waveform_config.json
 __pycache__/
 *.pyc
 
+# Pristine copies kept by the in-app editor's "revert" (see /api/save)
+*.vhd.orig
+
 # Node / Vite (v2 app)
 node_modules/
 dist/
