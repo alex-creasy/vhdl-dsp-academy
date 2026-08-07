@@ -77,9 +77,20 @@ pause
 exit /b 1
 
 :found
-echo Starting the Waveform helper using: %PYEXE%
+REM  waveform_server.py starts with a #!/usr/bin/env python3 shebang (for
+REM  Mac/Linux users who run it directly). The Windows "py" launcher --
+REM  unlike plain python.exe -- actually reads that line when running a
+REM  script and goes looking for a command literally named "python3" on
+REM  PATH. On machines where that name is the Microsoft Store stub, this
+REM  breaks even though "py" itself is a perfectly real, working Python.
+REM  Passing -3 explicitly overrides shebang-based resolution, so we do
+REM  that whenever PYEXE is the bare launcher.
+set "PYARGS="
+if /i "%PYEXE%"=="py" set "PYARGS=-3"
+
+echo Starting the Waveform helper using: %PYEXE% %PYARGS%
 echo.
-%PYEXE% "tools\waveform_server.py"
+%PYEXE% %PYARGS% "tools\waveform_server.py"
 set RC=%errorlevel%
 if not "%RC%"=="0" (
   echo.
