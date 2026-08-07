@@ -30,10 +30,13 @@ export function checklistItems(mod: Module): string[] {
     .flatMap((b) => b.items.map((i) => i.id));
 }
 
-/** Every exercise key referenced by a module. */
+/** Every exercise key referenced by a module, from run AND analysis blocks. */
 export function referencedExercises(mod: Module): string[] {
   return allBlocks(mod)
-    .filter((b): b is Extract<Block, { kind: "run" }> => b.kind === "run")
+    .filter(
+      (b): b is Extract<Block, { kind: "run" | "analysis" }> =>
+        b.kind === "run" || b.kind === "analysis",
+    )
     .map((b) => b.exercise);
 }
 

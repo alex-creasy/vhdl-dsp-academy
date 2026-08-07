@@ -189,6 +189,23 @@ end process sum_proc;`,
     },
     { kind: "run", exercise: "ex2_fir_generic", label: "Simulate this example" },
     {
+      kind: "analysis",
+      exercise: "ex2_fir_generic",
+      clock: "clk",
+      input: "x_in",
+      output: "y_out",
+      model: { fn: "fir", coefficients: [1, 2, 1] },
+      title: "Your filter vs the convolution it implements",
+      caption:
+        "The testbench checks ten hand-picked values. This runs the SAME stimulus the " +
+        "simulation used through an ideal floating-point convolution and compares every " +
+        "sample \u2014 which is the question a design review asks: not \u201cdid the vectors " +
+        "match\u201d but \u201chow far does the implementation sit from the arithmetic it " +
+        "approximates\u201d. For this integer FIR the answer should be exactly zero; the " +
+        "moment coefficients become fractional, it won't be, and the size of the gap is " +
+        "the thing worth understanding.",
+    },
+    {
       kind: "callout",
       tone: "note",
       label: "HOW THE TESTBENCH VERIFIES THIS",

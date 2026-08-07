@@ -15,6 +15,7 @@ import RunPanel from "./RunPanel";
 import Viz from "./Viz";
 import Checklist from "./Checklist";
 import Solution from "./Solution";
+import AnalysisPanel from "./AnalysisPanel";
 
 interface Props {
   blocks: Block[];
@@ -122,6 +123,23 @@ function BlockView({
 
     case "checklist":
       return <Checklist items={b.items} checks={checks} onToggle={onToggleCheck} />;
+
+    case "analysis":
+      return (
+        <AnalysisPanel
+          exercise={b.exercise}
+          clock={b.clock}
+          input={b.input}
+          output={b.output}
+          inputFracBits={b.inputFracBits}
+          outputFracBits={b.outputFracBits}
+          model={b.model}
+          latency={b.latency}
+          skew={b.skew}
+          title={b.title}
+          caption={b.caption}
+        />
+      );
 
     case "solution":
       // Reference solutions stay read-only: editing the answer you were

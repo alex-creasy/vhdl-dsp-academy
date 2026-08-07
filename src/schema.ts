@@ -135,6 +135,42 @@ const ChecklistBlock = z.object({
     }),
 });
 
+/**
+ * Compare a simulated signal against an ideal model.
+ *
+ * Everything the comparison needs that the VCD can't supply: which
+ * signal is the clock, which the stimulus, which the output, how to read
+ * their bits as numbers, and which model they should match. The stimulus
+ * VALUES are not declared -- they're read from the simulation, so this
+ * can't drift from what the testbench actually drives.
+ */
+const AnalysisBlock = z.object({
+  kind: z.literal("analysis"),
+  /** Exercise whose VCD this analyses. Must be run with waveforms on. */
+  exercise: Slug,
+  clock: z.string().min(1).default("clk"),
+  input: z.string().min(1),
+  output: z.string().min(1),
+  /** Fractional bits; width and signedness come from the VCD. */
+  inputFracBits: z.number().int().min(0).default(0),
+  outputFracBits: z.number().int().min(0).default(0),
+  /**
+   * Which reference model, and its parameters. Keyed rather than a
+   * function so content stays plain data.
+   */
+  model: z.discriminatedUnion("fn", [
+    z.object({ fn: z.literal("fir"), coefficients: z.array(z.number()).min(1) }),
+    z.object({ fn: z.literal("iirLeaky"), alpha: z.number().positive().max(1) }),
+    z.object({ fn: z.literal("cicDecimate"), rate: z.number().int().min(2) }),
+  ]),
+  /** Output lag in samples, for a pipelined design. */
+  latency: z.number().int().min(0).default(0),
+  /** Sampling offset past the clock edge, in VCD time units. */
+  skew: z.number().int().min(0).default(1000),
+  title: z.string().optional(),
+  caption: z.string().optional(),
+});
+
 const SolutionBlock = z.object({
   kind: z.literal("solution"),
   html: z.string().min(1),
@@ -155,6 +191,7 @@ export const Block = z.discriminatedUnion("kind", [
   RunBlock,
   ChecklistBlock,
   SolutionBlock,
+  AnalysisBlock,
 ]);
 export type Block = z.infer<typeof Block>;
 

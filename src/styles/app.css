@@ -568,3 +568,86 @@
   font-size: 9px;
 }
 .sigplot-line { stroke: var(--signal-high); stroke-width: 1.5; fill: none; }
+
+/* ---------- measured vs ideal ---------- */
+
+.analysis {
+  margin: 18px 0;
+  border: 1px solid var(--grid-line);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+.analysis-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--bg-panel-raised);
+  border-bottom: 1px solid var(--grid-line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.analysis-model { margin-left: auto; text-transform: none; color: var(--text-faint); }
+.analysis-empty { padding: 14px; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+.analysis-verdict {
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  border-bottom: 1px solid var(--grid-line);
+}
+.analysis-verdict.exact { color: var(--signal-high); }
+.analysis-verdict.approx { color: var(--text-primary); }
+.analysis-note { color: var(--signal-warn); }
+.analysis-warn {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--grid-line);
+  border-left: 3px solid var(--signal-warn);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #c9d3d6;
+}
+.analysis-svg { display: block; width: 100%; }
+.analysis-ideal {
+  stroke: var(--signal-clk);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+  fill: none;
+}
+.analysis-measured { stroke: var(--signal-high); stroke-width: 1.8; fill: none; }
+.analysis-err { stroke: var(--signal-warn); stroke-width: 1.6; fill: none; }
+.analysis-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--grid-line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.analysis-legend .key::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.analysis-legend .key.measured::before { background: var(--signal-high); }
+.analysis-legend .key.ideal::before {
+  background: repeating-linear-gradient(90deg, var(--signal-clk) 0 5px, transparent 5px 8px);
+}
+.analysis-legend .btn-secondary { padding: 3px 10px; font-size: 10px; }
+.analysis-meta { margin-left: auto; color: var(--text-faint); }
+.analysis-caption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--grid-line);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
