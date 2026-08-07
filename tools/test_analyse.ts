@@ -14,7 +14,7 @@ import { parseVcd } from "../src/lib/vcd.ts";
 import { Q } from "../src/lib/fixed.ts";
 import { fir, cicDecimate, runningSum, iirLeaky } from "../src/lib/reference.ts";
 import {
-  clockEdges, sampleAt, compare, estimateLatency, likelyClock,
+  clockEdges, sampleAt, compare, estimateLatency, latencyHint, likelyClock,
 } from "../src/lib/analyse.ts";
 import { errorSeries } from "../src/lib/plot.ts";
 
@@ -383,6 +383,36 @@ const shifted = compare({
 });
 chk("declaring a latency that isn't there creates error",
   shifted.error.maxAbs > 0, true);
+
+// A growing signal must not be "explained" by a lag that shifts the
+// reference off the end. Module 8's accumulator produced exactly this:
+// measured 5,10,15,-12,-7 against an ideal climbing to 30, and the old
+// zero-padding estimator reported latency 6 with a lower rms than the
+// truthful lag of 0 -- because at lag 6 it was comparing against nothing.
+const divergent = [5, 10, 15, -12, -7, -7];
+const climbing = runningSum([5, 5, 5, 5, 5, 5]);
+// Some shift always scores lower for a diverging design -- sliding the
+// traces changes which large errors line up. That is arithmetic, not a
+// pipeline stage, so the HINT must stay silent even though the estimate
+// itself finds a minimum.
+const divergentRms = Math.sqrt(
+  divergent.reduce((a, m, i) => a + (m - climbing[i]!) ** 2, 0) / divergent.length);
+chk("a diverging design gets no latency explanation",
+  latencyHint(divergent, climbing, 0, divergentRms), null);
+chk("...even though a lower-scoring shift exists",
+  estimateLatency(divergent, climbing).rms < divergentRms, true);
+chk("...and lag never exceeds half the samples",
+  estimateLatency([1, 2, 3, 4], [0, 0, 0, 0], 8).lag <= 2, true);
+// Genuine latency must still be found, so the guard can't just disable it.
+chk("real latency is still detected within the overlap",
+  estimateLatency([0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).lag, 1);
+// A genuine lag collapses the error to nothing, so it IS reported.
+chk("a real one-sample lag is still explained",
+  latencyHint([0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], 0, 1)?.lag, 1);
+chk("an already-exact comparison is never second-guessed",
+  latencyHint([1, 2, 3], [1, 2, 3], 0, 0), null);
+chk("...with zero error at that lag",
+  estimateLatency([0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).rms, 0);
 
 /* ------------------------------------------------------------ x/z inputs */
 

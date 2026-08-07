@@ -244,13 +244,71 @@ export function estimateLatency(
   reference: number[],
   maxLag = 8,
 ): { lag: number; rms: number } {
+  // Score only where the two series genuinely OVERLAP.
+  //
+  // The previous version padded the reference with `lag` zeros and scored
+  // the padding as if it were data. For a signal that grows, comparing
+  // against zeros can look BETTER than comparing against the truth, so
+  // large lags win by having less real reference left. Module 8's
+  // accumulator hit this exactly: measured 5,10,15,-12,-7 against an
+  // ideal climbing to 30, and the estimator confidently reported "the
+  // error drops to 9.55 at latency 6" -- a lag at which it was comparing
+  // against nothing at all.
+  //
+  // y[n] = model(x)[n - lag], so measured[i] pairs with reference[i-lag]
+  // and indices below `lag` simply have no counterpart.
+  const n = measured.length;
+  // A lag that leaves only a couple of overlapping samples can win on
+  // noise alone, so never consider shifting away more than half the data.
+  const limit = Math.min(maxLag, Math.floor(n / 2));
   let best = { lag: 0, rms: Infinity };
-  for (let lag = 0; lag <= maxLag; lag++) {
-    const shifted = [...Array<number>(lag).fill(0), ...reference].slice(0, measured.length);
-    const { rms } = errorStats(measured, shifted);
+  for (let lag = 0; lag <= limit; lag++) {
+    const m = measured.slice(lag);
+    const r = reference.slice(0, n - lag);
+    const { rms, n: counted } = errorStats(m, r);
+    if (counted === 0) continue;
     if (rms < best.rms) best = { lag, rms };
   }
-  return best;
+  return best.rms === Infinity ? { lag: 0, rms: 0 } : best;
+}
+
+/**
+ * How much better a lag must score before it is worth mentioning.
+ *
+ * Merely "better" is not evidence. A design that diverges from its model
+ * -- Module 8's wrapping accumulator, say -- has some shift that happens
+ * to score lower, because sliding the traces past each other changes
+ * which large errors line up. That is arithmetic, not a pipeline stage.
+ *
+ * A REAL undeclared latency collapses the error almost to nothing: the
+ * design is computing the right thing, just later. So require a fourfold
+ * improvement. The accumulator's best shift improves rms by about 20%
+ * and is correctly ignored; a genuine one-sample lag improves it to
+ * zero and is reported.
+ */
+const HINT_RATIO = 0.25;
+
+/**
+ * A latency worth telling the user about, or null.
+ *
+ * Separated from estimateLatency so the JUDGEMENT is testable, not just
+ * the arithmetic. Reporting a confident, wrong explanation for an error
+ * is the failure mode this whole feature exists to avoid -- it already
+ * happened once, when a sampling bug of mine was dutifully explained as
+ * "a pipeline stage the declared latency doesn't account for".
+ */
+export function latencyHint(
+  measured: (number | null)[],
+  reference: number[],
+  declaredLatency: number,
+  currentRms: number,
+  maxLag = 8,
+): { lag: number; rms: number } | null {
+  const guess = estimateLatency(measured, reference, maxLag);
+  if (guess.lag === declaredLatency) return null;
+  if (currentRms === 0) return null;         // already exact; nothing to explain
+  if (guess.rms >= currentRms * HINT_RATIO) return null;
+  return guess;
 }
 
 /** Signals that look like a clock: 1 bit, and toggling a lot. */

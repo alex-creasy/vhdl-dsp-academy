@@ -34,7 +34,7 @@ import type { Block, Module } from "../src/schema.ts";
 import { parseVcd, type VcdSignal } from "../src/lib/vcd.ts";
 import { Q, maxValue, resolution } from "../src/lib/fixed.ts";
 import { fir, iirLeaky, cicDecimate, runningSum } from "../src/lib/reference.ts";
-import { compare, estimateLatency } from "../src/lib/analyse.ts";
+import { compare, latencyHint } from "../src/lib/analyse.ts";
 import { verdictOf } from "../src/lib/plot.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,11 +134,29 @@ function verify(mod: Module, b: AnalysisBlock) {
   const verdict = verdictOf(c.error.n, c.error.maxAbs);
 
   // Zero samples is the dangerous one: maxAbs reads 0, which by number
-  // alone is a perfect match. In the app it renders as "nothing was
-  // compared"; here it must be a hard failure, because it means the
-  // block is misconfigured rather than the design being right.
+  // alone is a perfect match. It must never be reported as success.
   if (verdict === "empty") {
-    fail("no samples compared — check the clock, reset and valid names");
+    // Two very different situations look identical by sample count, and
+    // telling them apart matters: one is my configuration being wrong,
+    // the other is the exercise not being done yet. Blaming the signal
+    // names when the real answer is "the coursework skeleton is still a
+    // list of TODOs" sends you debugging the wrong thing entirely.
+    //
+    // The discriminator is whether the DUT drove its output at all. A
+    // design that never moves y_out produced nothing to compare; a
+    // design that DOES move it while the strobe stays low is genuinely
+    // mis-wired -- or mis-declared here.
+    const idle = yout.changes.length <= 1;
+    if (idle) {
+      note(
+        `the design never drives ${b.output} — coursework not implemented yet?`,
+      );
+    } else {
+      fail(
+        `${b.output} moves but no samples were selected — ` +
+        `check the reset and valid declarations`,
+      );
+    }
     return;
   }
 
@@ -154,11 +172,13 @@ function verify(mod: Module, b: AnalysisBlock) {
 
   // Not a failure: a real design may legitimately have latency the
   // content hasn't declared. But it changes what the panel claims, so
-  // it should never pass unremarked.
-  const guess = estimateLatency(c.measured, c.reference);
-  if (guess.lag !== b.latency && guess.rms < c.error.rms) {
+  // it should never pass unremarked. latencyHint only speaks when the
+  // improvement is dramatic -- a merely-lower shift is arithmetic, not a
+  // pipeline stage.
+  const hint = latencyHint(c.measured, c.reference, b.latency, c.error.rms);
+  if (hint) {
     note(
-      `error would drop to ${guess.rms.toPrecision(3)} at latency ${guess.lag} ` +
+      `error would drop to ${hint.rms.toPrecision(3)} at latency ${hint.lag} ` +
       `(declared ${b.latency})`,
     );
   }

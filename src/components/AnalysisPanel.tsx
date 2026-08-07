@@ -19,7 +19,7 @@ import { getExercise } from "~/lib/exercises";
 import { parseVcd, formatTime, type Vcd } from "~/lib/vcd";
 import { Q, resolution, maxValue } from "~/lib/fixed";
 import { fir, iirLeaky, cicDecimate, runningSum } from "~/lib/reference";
-import { compare, estimateLatency, type Comparison } from "~/lib/analyse";
+import { compare, latencyHint, type Comparison } from "~/lib/analyse";
 import {
   extentOf, buildPath, errorSeries, errorPeak, verdictOf, headroomPercent,
 } from "~/lib/plot";
@@ -221,7 +221,8 @@ export default function AnalysisPanel(props: Props) {
 
   const used = headroomPercent(Math.max(Math.abs(ext.hi), Math.abs(ext.lo)),
                                maxValue(outFormat));
-  const guess = estimateLatency(c.measured, c.reference);
+  const hint = latencyHint(c.measured, c.reference, props.latency, c.error.rms);
+  const outIdle = (result.vcd.signals.find((s) => s.name === props.output)?.changes.length ?? 0) <= 1;
 
   return (
     <div class="analysis">
@@ -232,9 +233,19 @@ export default function AnalysisPanel(props: Props) {
         // indistinguishable from a perfect match. Saying so plainly
         // beats announcing a success that never happened.
         <div class="analysis-verdict approx">
-          <b>Nothing was compared.</b> No output samples survived the clock,
-          reset and valid conditions — so this is not a match, it's an
-          absence of data. Check the signal names and the valid strobe.
+          {outIdle ? (
+            <>
+              <b>Nothing to compare yet.</b> <code>{props.output}</code> never
+              changes in this run — the design isn't driving an output. If this
+              is coursework, that's expected until you've written it.
+            </>
+          ) : (
+            <>
+              <b>Nothing was compared.</b> <code>{props.output}</code> does
+              change, but no samples were selected — so this is not a match,
+              it's an absence of data. Check the reset and valid conditions.
+            </>
+          )}
         </div>
       ) : verdict === "exact" ? (
         <div class="analysis-verdict exact">
@@ -256,10 +267,10 @@ export default function AnalysisPanel(props: Props) {
         </div>
       )}
 
-      {verdict !== "empty" && guess.lag !== props.latency && guess.rms < c.error.rms && (
+      {verdict !== "empty" && hint && (
         <div class="analysis-warn">
-          The error drops to {guess.rms.toPrecision(3)} if the output is treated as{" "}
-          <b>{guess.lag} sample(s) late</b>. That usually means a pipeline stage the
+          The error drops to {hint.rms.toPrecision(3)} if the output is treated as{" "}
+          <b>{hint.lag} sample(s) late</b>. That usually means a pipeline stage the
           declared latency ({props.latency}) doesn't account for — worth checking
           before assuming the design is wrong.
         </div>
