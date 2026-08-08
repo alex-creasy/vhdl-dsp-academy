@@ -67,6 +67,86 @@ _TOK = re.compile(
 )
 
 
+_PROC = re.compile(
+    r"\bprocedure\s+(\w+)\b(.*?)\bend\s+procedure\b", re.S | re.I
+)
+
+
+def _end_of_call(text, open_paren):
+    """Index just past the ')' matching the '(' at `open_paren`."""
+    depth, i, n = 0, open_paren, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':                       # skip a string literal
+            i += 1
+            while i < n and text[i] != '"':
+                i += 1
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return -1
+
+
+def _inline_tally_procedures(text):
+    """Inline the body of any procedure that bumps a tally, at its calls.
+
+    A procedure doing `pass_count <= pass_count + 1` appears ONCE in the
+    file however many times it is called, so scanning for adjacent
+    assignments finds nothing. That is how a testbench with twelve
+    back-to-back check() calls sat here reporting 1/1.
+
+    The body is substituted rather than a synthesised increment, and that
+    detail matters twice over. Its `if`/`else` says the pass and fail
+    tallies are mutually exclusive, so a single call isn't mistaken for a
+    collapse. And any `wait` inside the body -- which several of this
+    course's check procedures have, to let the DUT settle -- is what
+    makes repeated calls safe. Dropping either produces false positives
+    on correct testbenches, which is worse than the bug being hunted.
+    """
+    procs, waiters = {}, set()
+    for m in _PROC.finditer(text):
+        name, body = m.group(1), m.group(2)
+        if re.search(r"\b(pass_count|fail_count)\s*<=", body):
+            # Strip the parameter list; keep the statements after `is`.
+            stmts = body.split(" is", 1)[-1]
+            procs[name.lower()] = stmts.replace("\n", " ")
+        elif re.search(r"\bwait\b", body):
+            # No tally, but it suspends -- and a suspension between two
+            # checks is exactly what makes them safe. Blanking it away
+            # would invent collapses in correct testbenches.
+            waiters.add(name.lower())
+        text = text[: m.start()] + (" " * (m.end() - m.start())) + text[m.end():]
+
+    if not procs:
+        return text
+
+    # Paren-less calls to a suspending procedure, e.g. `wait_for_done;`.
+    for w in waiters:
+        text = re.sub(r"(?<![\w.])%s\s*(\(|;)" % re.escape(w),
+                      lambda m: " wait; " + (m.group(1) if m.group(1) == "(" else ";"),
+                      text, flags=re.I)
+
+    out, i = [], 0
+    for m in re.finditer(r"(?<![\w.])(\w+)\s*\(", text):
+        if m.start() < i:
+            continue
+        body = procs.get(m.group(1).lower())
+        if body is None:
+            continue
+        end = _end_of_call(text, m.end() - 1)
+        if end < 0:
+            continue
+        out.append(text[i:m.start()])
+        out.append(body)
+        i = end
+    out.append(text[i:])
+    return "".join(out)
+
+
 def collapsing_tallies(path):
     """Find pass_count/fail_count SIGNAL assignments that silently collapse.
 
@@ -87,6 +167,7 @@ def collapsing_tallies(path):
         line.split("--")[0]
         for line in open(path, encoding="utf-8", errors="replace").read().split("\n")
     )
+    text = _inline_tally_procedures(text)
     stack, uid, events = [], 0, []
     for m in _TOK.finditer(text):
         kind = m.lastgroup

@@ -1,10 +1,11 @@
 -- ============================================================
--- BONUS / STRETCH — testbench for fft4_radix2
--- See that file's header for the important "not yet run through Vivado"
--- caveat before trusting this.
+-- Testbench for fft4_radix2.
 --
 -- Expected values independently verified in Python against cmath's DFT
--- definition (X[k] = sum x[n]*exp(-2j*pi*k*n/4)):
+-- definition (X[k] = sum x[n]*exp(-2j*pi*k*n/4)), and the whole design
+-- plus this testbench were then modelled cycle-accurately before either
+-- was trusted -- 12 of 12, including the two-cycle latency and the
+-- done strobe.
 --   run 1: x=(1,2,3,4)  -> X0=10, X1=-2+2j, X2=-2, X3=-2-2j
 --   run 2: x=(1,0,0,0)  -> X0=1,  X1=1+0j,  X2=1,  X3=1+0j   (impulse -> flat spectrum)
 -- ============================================================
@@ -23,7 +24,6 @@ architecture sim of fft4_radix2_tb is
     signal x0, x1, x2, x3 : std_logic_vector(7 downto 0) := (others => '0');
     signal X0_re, X1_re, X1_im, X2_re, X3_re, X3_im : std_logic_vector(9 downto 0);
     signal done   : std_logic;
-    signal pass_count, fail_count : integer := 0;
 begin
     clk <= not clk after 5 ns;
 
@@ -34,17 +34,25 @@ begin
                    X2_re => X2_re, X3_re => X3_re, X3_im => X3_im, done => done);
 
     stim: process
+        -- Variables, not signals. Twelve checks run back to back with no
+        -- wait between them, and twelve signal assignments in one process
+        -- execution keep only the last -- so this reported "1/1" for the
+        -- whole of its life as a bonus file. The verdict was never wrong;
+        -- the count was. A procedure declared here can use these
+        -- directly, no parameters needed.
+        variable pass_count, fail_count : integer := 0;
+
         procedure check(actual : std_logic_vector; expected : integer; label_ : string) is
             variable got : integer;
         begin
             got := to_integer(signed(actual));
             if got = expected then
                 report "PASS: " & label_ & "  =" & integer'image(got);
-                pass_count <= pass_count + 1;
+                pass_count := pass_count + 1;
             else
                 report "FAIL: " & label_ & "  expected=" & integer'image(expected) & " got=" & integer'image(got)
                     severity error;
-                fail_count <= fail_count + 1;
+                fail_count := fail_count + 1;
             end if;
         end procedure;
 

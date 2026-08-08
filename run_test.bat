@@ -115,6 +115,8 @@ echo      69^) ex1_lut4                             lut4_tb
 echo      70^) coursework_m26                       full_adder_lut_tb
 echo      71^) ex1_enabled_counter                  enabled_counter_tb
 echo      72^) coursework_m27                       tick_gen_tb
+echo      73^) ex1_fft4                             fft4_radix2_tb
+echo      74^) coursework_m28                       fft4_stage2_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -190,6 +192,8 @@ if "%CHOICE%"=="69" set KEY=ex1_lut4
 if "%CHOICE%"=="70" set KEY=coursework_m26
 if "%CHOICE%"=="71" set KEY=ex1_enabled_counter
 if "%CHOICE%"=="72" set KEY=coursework_m27
+if "%CHOICE%"=="73" set KEY=ex1_fft4
+if "%CHOICE%"=="74" set KEY=coursework_m28
 if not defined KEY exit /b 0
 
 :run
@@ -552,6 +556,16 @@ if "%KEY%"=="coursework_m27" (
   call xvhdl --2008 "modules\27-build-flow\coursework\coursework_skeleton.vhd" "modules\27-build-flow\coursework\coursework_tb.vhd"
   call xelab --debug typical tick_gen_tb -s tick_sim
   call xsim tick_sim -runall
+)
+if "%KEY%"=="ex1_fft4" (
+  call xvhdl --2008 "modules\28-fft\examples\ex1_fft4.vhd" "modules\28-fft\examples\ex1_fft4_tb.vhd"
+  call xelab --debug typical fft4_radix2_tb -s fft4_sim
+  call xsim fft4_sim -runall
+)
+if "%KEY%"=="coursework_m28" (
+  call xvhdl --2008 "modules\28-fft\coursework\coursework_skeleton.vhd" "modules\28-fft\coursework\coursework_tb.vhd"
+  call xelab --debug typical fft4_stage2_tb -s fft4_s2_sim
+  call xsim fft4_s2_sim -runall
 )
 
 echo.

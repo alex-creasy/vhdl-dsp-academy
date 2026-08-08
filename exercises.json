@@ -739,5 +739,25 @@
     ],
     "top": "tick_gen_tb",
     "snapshot": "tick_sim"
+  },
+  "ex1_fft4": {
+    "module": "28",
+    "label": "ex1 fft4",
+    "files": [
+      "modules/28-fft/examples/ex1_fft4.vhd",
+      "modules/28-fft/examples/ex1_fft4_tb.vhd"
+    ],
+    "top": "fft4_radix2_tb",
+    "snapshot": "fft4_sim"
+  },
+  "coursework_m28": {
+    "module": "28",
+    "label": "coursework m28",
+    "files": [
+      "modules/28-fft/coursework/coursework_skeleton.vhd",
+      "modules/28-fft/coursework/coursework_tb.vhd"
+    ],
+    "top": "fft4_stage2_tb",
+    "snapshot": "fft4_s2_sim"
   }
 }

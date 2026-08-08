@@ -315,3 +315,22 @@ so it needs the model written and tested against the design's actual
 edge behaviour rather than bolted on.
 
 Both are worth doing. Neither is worth doing quickly.
+
+**M10 split.** Done. The module was "CORDIC & FFT Concepts" and covered
+both badly: CORDIC had four sections and a full coursework, the FFT had
+two sections and an apology for having no exercise. M10 is now
+"CORDIC: Trigonometry Without a Multiplier" and M28 is "The FFT", with
+the worked example, a coursework and the butterfly diagram.
+
+The FFT module's scope is stated inside it rather than apologised for. A
+general N-point core is production work; a fixed 4-point one needs only
+the twiddles 1 and -j, which means it needs no multiplier at all -- and
+that turns out to be the most interesting thing in the module rather
+than a limitation of it. The coursework is the output stage, where
+multiplying by -j has to be derived as a swap and a negate.
+
+**Numbering.** Also done, and it is what made the ordering problem
+visible. Position in the course is now computed from group order; the id
+stays as an on-disk tag. The moment real positions appeared on screen,
+CAPSTONE was obviously sitting at 20-21 with six interface modules after
+it -- exactly what section 5 flagged. Moving it was one line.

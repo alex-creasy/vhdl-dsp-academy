@@ -159,14 +159,9 @@ const RAW: GlossaryEntry[] = [
     def: `COordinate Rotation DIgital Computer — computes rotations, sin/cos, magnitude and phase using only shifts and adds, no multiplier.`,
   },
   {
-    term: "FFT / DFT / butterfly",
-    module: "m10",
-    def: `The Fast Fourier Transform computes the exact same result as the direct Discrete Fourier Transform in O(N log N) instead of O(N&sup2;), built from simple 2-in/2-out 'butterfly' combine operations.`,
-  },
-  {
-    term: "twiddle factor",
-    module: "m10",
-    def: `One of the complex e^(-j&middot;2&pi;&middot;k/N) constants an FFT butterfly multiplies by — the value Euler's formula reduces to a cos/sin pair.`,
+    term: "DFT",
+    module: "m28",
+    def: `The Discrete Fourier Transform: <code>N</code> samples in, <code>N</code> frequency values out. Computed as written it is <code>O(N&sup2;)</code> \u2014 over a million complex multiplies at 1024 points, which is what the FFT exists to avoid.`,
   },
   {
     term: "metastability",
@@ -366,6 +361,21 @@ const RAW: GlossaryEntry[] = [
     term: "source-synchronous",
     module: "m24",
     def: `Forwarding a clock alongside the data it belongs to, so both suffer the same trace delay. What replaces "sample in the middle of the bit" once a bit is only a nanosecond wide.`,
+  },
+  {
+    term: "twiddle factor",
+    module: "m28",
+    def: `The complex constants <code>e^(-j·2π·k/N)</code> an FFT multiplies by. At <code>N=4</code> they are only <code>1</code> and <code>-j</code>, so a 4-point FFT needs no multiplier at all; at 8 they include <code>0.7071</code> and it stops being free.`,
+  },
+  {
+    term: "butterfly",
+    module: "m28",
+    def: `The 2-in, 2-out combine <code>A+W·B</code>, <code>A−W·B</code> a radix-2 FFT is built from. <code>log2(N)</code> layers of these replace the <code>O(N²)</code> direct sum with <code>O(N log N)</code> — exactly, not approximately.`,
+  },
+  {
+    term: "bit-reversed addressing",
+    module: "m28",
+    def: `Why an FFT's inputs appear as 0, 4, 2, 6, 1, 5, 3, 7. Splitting by parity repeatedly sorts indices by their least significant bit first, so each lands at the position given by reversing its index bits. Costs wiring, not logic.`,
   },
   {
     term: "restoring division",

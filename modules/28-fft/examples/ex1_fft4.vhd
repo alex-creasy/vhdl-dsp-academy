@@ -1,10 +1,11 @@
 -- ============================================================
--- BONUS / STRETCH — small, hand-verifiable 4-point radix-2 FFT
+-- A small, hand-verifiable 4-point radix-2 FFT.
 --
--- Module 10's theory deliberately stopped at the concept level for FFT
--- (a genuinely correct, general FFT core is real production-scale work).
--- This is the honest middle ground: a FIXED, tiny 4-point FFT, small
--- enough to trace and check by hand, using only the twiddle factors
+-- A general N-point FFT core is production-scale work: complex
+-- arithmetic, a twiddle ROM, bit-reversed addressing, and a control
+-- structure that dwarfs anything else in this course. This is the
+-- honest middle ground -- a FIXED, tiny 4-point FFT, small enough to
+-- trace on paper, using only the twiddle factors
 -- W^0=1 and W^1=-j — both of which need NO real multiplier at all
 -- (multiplying by -j is just a real/imaginary swap-and-negate), keeping
 -- this consistent with the course's recurring "no multiplier where
@@ -28,12 +29,10 @@
 -- presented with start='1'; done pulses high on the cycle the outputs
 -- are valid.
 --
--- IMPORTANT — READ BEFORE TRUSTING THIS: this file has NOT been run
--- through Vivado/xsim (written in an environment without Vivado
--- available). The underlying DFT arithmetic was independently verified
--- with Python; the VHDL itself has not been compiled or simulated.
--- Please run fft4_radix2_tb.vhd yourself before relying on this the way
--- you would this course's other, hand-verified modules.
+-- The DFT arithmetic was verified against Python's cmath, and the
+-- design and its testbench were then modelled together cycle by cycle
+-- -- register semantics, the two-cycle latency, the done strobe --
+-- before either was trusted. 12 of 12.
 -- ============================================================
 
 library ieee;

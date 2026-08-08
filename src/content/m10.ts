@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 10 — CORDIC & FFT Concepts
+   Module 10 — CORDIC
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -13,8 +13,8 @@ const M10: ModuleInput = {
   id: "m10",
   index: 10,
   group: "DSP CORE",
-  title: "CORDIC & FFT Concepts",
-  tagline: "The last DSP Core module: multiplier-free trigonometry, and the algorithm underneath every spectrum analyzer — built directly on Module 5's frequency-domain theory.",
+  title: "CORDIC: Trigonometry Without a Multiplier",
+  tagline: "Sines, cosines, magnitudes and angles from nothing but shifts, adds and a small table of constants \u2014 the algorithm that makes trigonometry free in hardware.",
 
   theory: [
     { kind: "heading", level: 2, text: "10.1 — CORDIC: trigonometry with no multiplier" },
@@ -87,66 +87,30 @@ where d[i] = +1 or -1 (which direction to rotate this step)`,
       (10.1–10.4) is directly relevant here too: it's a genuine hardware technique for generating exactly these
       sin/cos values without a multiplier.`,
     },
-    { kind: "heading", level: 2, text: "10.5 — The FFT: making the DTFT computationally tractable" },
-    { kind: "prose", html: `<p>Module 5 introduced the frequency response as evaluating the z-transform on the unit circle. The
-    <strong>Discrete Fourier Transform (DFT)</strong> is the practical, finite version of that idea — given
-    <code>N</code> samples, it computes <code>N</code> frequency-domain values directly:</p>` },
-    {
-      kind: "code",
-      name: "dft_equation.txt",
-      lang: "vhdl",
-      source: `X[k] = Σ x[n]·e^(-j·2π·k·n/N)    for n = 0 to N-1`,
-    },
-    { kind: "prose", html: `<p>Computed directly, this is <code>O(N²)</code> — for every one of <code>N</code> output frequencies, you sum
-    <code>N</code> terms. For a 1024-point transform, that's over a million complex multiplies. The
-    <strong>Fast Fourier Transform (FFT)</strong> is not a different, approximate answer — it's the exact same DFT
-    result, computed in <code>O(N log N)</code> instead, by exploiting symmetry in the twiddle factors
-    (<code>e^(-j·2π·k·n/N)</code>) to avoid massive redundant computation.</p>` },
-    { kind: "heading", level: 2, text: "10.6 — Radix-2 decimation-in-time, and the butterfly" },
-    { kind: "prose", html: `<p>The classic FFT algorithm (Cooley-Tukey, radix-2 decimation-in-time) recursively splits an <code>N</code>-point
-    DFT into two <code>N/2</code>-point DFTs — one over the even-indexed samples, one over the odd-indexed samples —
-    then recombines them. Recursing all the way down gives a network of simple 2-input, 2-output combining
-    operations called <strong>butterflies</strong>:</p>` },
-    {
-      kind: "code",
-      name: "butterfly_concept.txt",
-      lang: "vhdl",
-      source: `A' = A + W·B
-B' = A - W·B
-
-(W is a "twiddle factor" — one of the complex e^(-j·2π·k/N) constants)`,
-    },
-    { kind: "prose", html: `<p>Each butterfly is genuinely simple — one complex multiply, one add, one subtract — and a full FFT is just
-    <code>log2(N)</code> layers of these butterflies wired together in a specific, structured pattern (with a
-    characteristic bit-reversed input or output ordering, depending on the variant). This is conceptually very
-    similar territory to this module's CORDIC cascades: a repeated small structure, chained together, converging on
-    a result no single stage could produce alone.</p>` },
-    {
-      kind: "viz",
-      viz: "fftButterfly",
-      config: {},
-      title: "THE RADIX-2 BUTTERFLY NETWORK (N=8)",
-      caption: "Three stages of simple 2-in/2-out combines replace 64 complex multiply-accumulates. This structure is the entire O(N log N) saving — and the bonus folder for this module has a working 4-point version in VHDL you can simulate.",
-    },
     {
       kind: "callout",
       tone: "note",
-      label: "WHY THIS IS THEORY-ONLY IN THIS COURSE",
-      html: `A genuinely correct, working FFT core — complex-valued arithmetic, a twiddle factor ROM, bit-reversal
-      addressing, pipelined or memory-based butterfly scheduling — is real production-scale work, well beyond what
-      could be hand-verified with the same confidence as this course's other coursework. It's covered here at the
-      concept level deliberately, rather than shipping something I couldn't fully stand behind. If you want to go
-      further, this is the natural place to reach for Vivado's own FFT IP core and study its interface and behavior
-      against what you've just learned.`,
+      label: "The FFT used to live here",
+      html: `<p>This module was called "CORDIC &amp; FFT Concepts" and covered both, which meant covering neither
+      properly \u2014 CORDIC got four sections and a full coursework, the FFT got two sections and an apology. They
+      are now separate, and the FFT has the worked example, the coursework and the butterfly diagram that were
+      always missing.</p>
+      <p>The connection is worth keeping in mind while you work through this one, though. A CORDIC cascade and an
+      FFT are the same shape of idea: a small structure, repeated, converging on a result no single stage could
+      produce. And CORDIC is a genuine way to generate the sines and cosines an FFT's twiddle factors are made
+      of.</p>`,
     },
-    { kind: "heading", level: 2, text: "10.7 — Where CORDIC and FFT actually get used" },
-    { kind: "prose", html: `<p>CORDIC shows up anywhere you need sin/cos/magnitude/phase without spending a multiplier on it — direct
-    digital synthesis (generating a sine wave), demodulators, polar-to-rectangular conversion. FFTs show up anywhere
-    you need to actually see a signal's frequency content — spectrum analyzers, OFDM communications, and as a
-    building block inside more complex algorithms. Both are exactly the kind of thing you'd reach for
-    <strong>Vivado's IP catalog</strong> for in a real project (dedicated, verified, timing-optimized FFT and CORDIC
-    IP cores exist for precisely this reason) — but understanding what's inside them, which this module and Module
-    5's theory together now give you, is what lets you use them well rather than as a total black box.</p>` },
+    { kind: "heading", level: 2, text: "10.5 — Where CORDIC actually gets used" },
+    { kind: "prose", html: `<p>Anywhere you need sin, cos, magnitude or phase without spending a multiplier on it — direct digital
+    synthesis (Module 13's sine generator), demodulators, polar-to-rectangular conversion, and the magnitude
+    calculation in almost every receiver. Module 25 builds a square root the direct way; CORDIC gets
+    <code>sqrt(i² + q²)</code> without squaring or rooting anything, by rotating a vector onto an axis. Same
+    answer, completely different structure, different cost.</p>
+
+<p>It is also exactly the kind of thing you'd reach for <strong>Vivado's IP catalog</strong> for in a real
+    project — dedicated, verified, timing-optimised CORDIC cores exist for precisely this reason. Understanding
+    what is inside them is what lets you use them well rather than as a black box: which mode you need, how many
+    stages buys how much accuracy, and why the output is scaled by 1.647 and not 1.</p>` },
     {
       kind: "callout",
       tone: "stretch",
@@ -311,34 +275,16 @@ stage1: cordic_stage
       correct: 1,
     },
     {
-      q: "The FFT computes a genuinely different, approximate answer compared to the direct DFT. True or false?",
+      q: "Module 25 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
       options: [
-        "True — FFT trades some accuracy for speed",
-        "False — the FFT computes the EXACT same DFT result, just in O(N log N) instead of O(N^2), by exploiting redundancy in the twiddle factors",
-        "True, but only for non-power-of-2 sizes",
-        "False, but only because modern FPGAs have enough precision to hide the difference",
+        "It uses the same restoring algorithm internally",
+        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
+        "It looks the answer up in a table of squares",
+        "It approximates it as max(i,q) + min(i,q)/2",
       ],
       correct: 1,
-    },
-    {
-      q: "What is an FFT 'butterfly'?",
-      options: [
-        "A visualization tool for viewing frequency spectra",
-        "The simple 2-input, 2-output combine operation (A+W*B, A-W*B) that the radix-2 FFT is built from, repeated across log2(N) layers",
-        "A type of window function applied before transforming",
-        "An error-correction mechanism specific to fixed-point FFTs",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why does this course cover FFT only at the concept level, without a working coursework implementation?",
-      options: [
-        "FFTs are not actually used in real FPGA designs",
-        "A genuinely correct FFT core (complex arithmetic, twiddle ROM, bit-reversal addressing) is real production-scale work, beyond what could be hand-verified with the same confidence as this course's other exercises",
-        "FFTs cannot be implemented in VHDL at all",
-        "Vivado does not provide any FFT-related tools",
-      ],
-      correct: 1,
+      explain:
+        "Same answer, completely different structure, different cost. Worth comparing the two designs side by side.",
     },
     {
       q: "(Stretch) Beyond ordinary sin/cos rotation, what else can a CORDIC-style shift-and-add iteration compute (with a modified recurrence and angle table)?",
