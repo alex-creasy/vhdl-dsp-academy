@@ -136,6 +136,36 @@ end generate gen_mults;`,
       the RTL structure that executes a coefficient set correctly, not the numerical design of the coefficients
       themselves — worth knowing that boundary exists if you go looking for filter design tools later.</p>`,
     },
+    { kind: "heading", level: 2, text: "7.9 \u2014 How much headroom does a filter actually need?" },
+    {
+      kind: "prose",
+      html: `<p>The accumulator has to hold the largest output the filter can produce, and there are two different
+      answers to what that is. Choosing between them is a system decision rather than an arithmetic one.</p>
+      <p>The <strong>worst case</strong> is the sum of the absolute coefficients \u2014 the L1 norm. It happens
+      when every tap lines up with a full-scale input of the matching sign, which for <code>[1, 2, 1]</code> is a
+      gain of 4. Budget for that and nothing can ever overflow.</p>
+      <p>The <strong>RMS gain</strong> is <code>sqrt(&Sigma;h&sup2;)</code> \u2014 the L2 norm, and what a
+      noise-like signal actually sees. For <code>[1, 2, 1]</code> that is 2.449.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "The gap is bits you either spend or save",
+      html: `<table style="width:100%;border-collapse:collapse;font-size:13.5px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">Filter</th><th style="padding:4px 8px">peak (L1)</th>
+          <th style="padding:4px 8px">RMS (L2)</th><th style="padding:4px 8px">gap</th></tr>
+        <tr><td style="padding:4px 8px"><code>[1, 2, 1]</code></td><td>4.00</td><td>2.45</td><td>4.26 dB</td></tr>
+        <tr><td style="padding:4px 8px"><code>[1, 2, 3, 2, 1]</code></td><td>9.00</td><td>4.36</td><td>6.30 dB</td></tr>
+        <tr><td style="padding:4px 8px">Module 31's 9-tap lowpass</td><td>1.09</td><td>0.63</td><td>4.75 dB</td></tr>
+        <tr><td style="padding:4px 8px">Module 33's Barker-7</td><td>7.00</td><td>2.65</td><td>8.45 dB</td></tr>
+      </table>
+      <p style="margin-top:10px">Design to L1 and you are guaranteed safe while throwing away four to eight dB
+      for any signal that is not adversarial. Design to L2 and you use the range, at the price of a rare clip
+      when the input conspires.</p>
+      <p style="margin-bottom:0">Neither is right in general. What is <em>wrong</em> is not knowing which you
+      chose \u2014 and most designs are budgeted by picking a comfortable-looking width and hoping.</p>`,
+    },
   ],
 
   examples: [
@@ -390,6 +420,16 @@ end process sum_proc;`,
         "It doubles the required clock frequency",
       ],
       correct: 0,
+    },
+    {
+      q: "What's the difference between a filter's L1 and L2 norm, and why does it matter?",
+      options: [
+        "They're two names for the same quantity",
+        "L1 (sum of |h|) is the worst-case gain, when every tap lines up with a full-scale input; L2 (sqrt of sum h^2) is what a noise-like signal actually sees. The gap — 4 to 8 dB — is headroom you either spend or save",
+        "L1 applies to FIR filters and L2 to IIR",
+        "L2 is the gain at DC and L1 at Nyquist",
+      ],
+      correct: 1,
     },
   ],
 };

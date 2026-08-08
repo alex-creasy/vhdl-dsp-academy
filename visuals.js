@@ -3836,3 +3836,107 @@ VIZ_RENDERERS.filterDesign = function (root, cfg) {
   ]);
   draw();
 };
+
+/* A dynamic-range budget through a signal chain. Every number is
+   computed from the stage settings rather than quoted, because the
+   whole point of a budget is that it is arithmetic you can check. */
+VIZ_RENDERERS.noiseBudget = function (root, cfg) {
+  let bits = 16;
+  let taps = 32;
+  let roundEach = false;
+  let headroom = "l1";     // l1 = design for worst case, l2 = for RMS
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    // Input quantisation, the floor everything else is measured against.
+    const adcSnr = 6.02 * bits + 1.76;
+
+    // Rounding once at the output costs nothing extra; rounding every
+    // product multiplies the noise power by the tap count.
+    const roundPenalty = roundEach ? 10 * Math.log10(taps) : 0;
+
+    // Headroom. A filter's worst-case gain is the sum of |h| (L1); its
+    // gain on noise-like input is sqrt(sum h^2) (L2). Guaranteeing no
+    // overflow means budgeting L1; budgeting L2 uses the bits and
+    // accepts a rare clip.
+    //
+    // Model a lowpass-ish tap set so the two norms differ realistically.
+    const h = [];
+    for (let n = 0; n < taps; n++) {
+      const x = (n - (taps - 1) / 2) / (taps / 6);
+      h.push(Math.exp(-x * x));
+    }
+    const l1 = h.reduce((a, b) => a + Math.abs(b), 0);
+    const l2 = Math.sqrt(h.reduce((a, b) => a + b * b, 0));
+    const guardBits = Math.ceil(Math.log2(headroom === "l1" ? l1 : l2));
+    const wasted = headroom === "l1" ? 20 * Math.log10(l1 / l2) : 0;
+
+    const outSnr = adcSnr - roundPenalty - wasted;
+
+    const W = 620, H = 150, padL = 120;
+    const bar = (y, label, db, colour, note) => {
+      const w = Math.max(0, (db / 120) * (W - padL - 90));
+      return `
+        <text x="${padL - 8}" y="${y + 4}" class="viz-tick" text-anchor="end"
+              fill="${VIZ_COLORS.dim}">${label}</text>
+        <rect x="${padL}" y="${y - 8}" width="${w.toFixed(1)}" height="14"
+              fill="${colour}" opacity="0.8"/>
+        <text x="${padL + w + 8}" y="${y + 4}" class="viz-tick"
+              fill="${VIZ_COLORS.text}">${db.toFixed(1)} dB</text>
+        ${note ? `<text x="${padL + w + 78}" y="${y + 4}" class="viz-tick"
+                        fill="${VIZ_COLORS.faint}">${note}</text>` : ""}`;
+    };
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="${padL}" y="18" class="viz-tick" fill="${VIZ_COLORS.faint}">
+          usable dynamic range through the chain
+        </text>
+        ${bar(44, "ADC / input", adcSnr, VIZ_COLORS.high, `${bits}-bit`)}
+        ${bar(76, "after rounding", adcSnr - roundPenalty, VIZ_COLORS.clk,
+              roundEach ? `-${roundPenalty.toFixed(1)} dB` : "no loss")}
+        ${bar(108, "after headroom", outSnr, VIZ_COLORS.warn,
+              wasted > 0 ? `-${wasted.toFixed(1)} dB` : "fully used")}
+      </svg>
+      <div class="viz-note">
+        <div style="margin-bottom:8px">
+          ${roundEach
+            ? `<b style="color:${VIZ_COLORS.bad}">Rounding every product</b> adds ${taps} independent
+               roundings instead of one, so the noise power is ${taps} times larger
+               &mdash; <b>${roundPenalty.toFixed(1)} dB</b> thrown away for nothing. Accumulate at full
+               width and round once at the end; the accumulator costs a few bits and the DSP block has them.`
+            : `<b style="color:${VIZ_COLORS.high}">Rounding once at the output</b> is free: one rounding
+               however many taps. This is the single cheapest dB you will ever recover in a DSP design.`}
+        </div>
+        <div>
+          ${headroom === "l1"
+            ? `<b>Budgeting for the worst case</b> means ${guardBits} guard bits, enough that
+               <em>no</em> input can overflow &mdash; because the peak gain is the sum of |h| and it needs every
+               tap to line up with the signal at once. Safe, and it leaves <b>${wasted.toFixed(1)} dB</b>
+               unused for any realistic input.`
+            : `<b>Budgeting for RMS</b> uses sqrt(sum h&sup2;) instead, which is the gain a noise-like signal
+               actually sees. ${guardBits} guard bits, the full range used &mdash; and a rare clip when the
+               input conspires. That is a system decision, not an arithmetic one.`}
+        </div>
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Peak gain (L1) = ${l1.toFixed(2)} &nbsp;&middot;&nbsp; RMS gain (L2) = ${l2.toFixed(2)}
+          &nbsp;&middot;&nbsp; ratio ${(20 * Math.log10(l1 / l2)).toFixed(2)} dB. The gap widens with tap
+          count, which is why long filters are where headroom decisions start costing real bits.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "input bits", min: 8, max: 24, step: 2, value: bits,
+      onChange: (v) => { bits = v; draw(); } },
+    { type: "slider", label: "taps", min: 4, max: 128, step: 4, value: taps,
+      onChange: (v) => { taps = v; draw(); } },
+    { type: "toggle", label: "round every product", value: roundEach,
+      onChange: (v) => { roundEach = v; draw(); } },
+    { type: "button", label: "WORST CASE", onClick: () => { headroom = "l1"; draw(); } },
+    { type: "button", label: "RMS", onClick: () => { headroom = "l2"; draw(); } },
+  ]);
+  draw();
+};

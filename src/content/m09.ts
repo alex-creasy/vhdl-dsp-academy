@@ -90,6 +90,42 @@ const M09: ModuleInput = {
       a standard pairing (CIC for the heavy rate change, a short FIR for cleanup) even though this module's
       coursework stops at the bare CIC stage itself.`,
     },
+    { kind: "heading", level: 2, text: "9.6 \u2014 Sizing the integrators, exactly" },
+    {
+      kind: "prose",
+      html: `<p>Section 9.5 gives Hogenauer's formula and this module's examples then use "generously wide"
+      accumulators instead. Worth being precise, because the consequence of getting it wrong is unusual.</p>
+      <p>A CIC's integrators have no leak. They accumulate without bound, and the only reason the design works is
+      that the comb stages subtract off what the integrators added \u2014 <em>provided the arithmetic wraps rather
+      than saturates</em>.</p>
+      <p>Which is the most counter-intuitive thing about a CIC: overflow is not merely tolerated, it is
+      <strong>required</strong>. Two's complement wraparound is exactly the modular arithmetic that makes
+      integrator-then-comb cancel. Put a saturating adder in an integrator \u2014 Module 5's coursework, applied
+      with the best of intentions \u2014 and the filter stops working.</p>
+      <p>The width is not a guess either. An <code>N</code>-stage CIC decimating by <code>R</code> has a gain of
+      <code>R^N</code>, so it needs <code>N&middot;log2(R)</code> extra bits:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">stages</th><th style="padding:4px 8px">rate</th>
+          <th style="padding:4px 8px">gain</th><th style="padding:4px 8px">extra bits</th></tr>
+        <tr><td style="padding:4px 8px">1</td><td>4</td><td>4</td><td>2</td></tr>
+        <tr><td style="padding:4px 8px">1</td><td>8</td><td>8</td><td>3</td></tr>
+        <tr><td style="padding:4px 8px">2</td><td>8</td><td>64</td><td>6</td></tr>
+        <tr><td style="padding:4px 8px">3</td><td>32</td><td>32,768</td><td>15</td></tr>
+        <tr><td style="padding:4px 8px">4</td><td>64</td><td>16,777,216</td><td>24</td></tr>
+      </table>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "One bit short is not slightly wrong",
+      html: `<p>Size the accumulator from the formula, not by experiment. One bit short and the wraparound stops
+      cancelling \u2014 and what comes out is not a slightly degraded signal but a sequence of large jumps
+      wherever an integrator crossed a boundary the comb could not undo.</p>
+      <p style="margin-bottom:0">A 4-stage decimate-by-64 needs <strong>24</strong> extra bits, which is why big
+      CICs are followed by a truncation and a compensating FIR (Module 32) rather than carrying 40-bit values
+      through the rest of the design.</p>`,
+    },
   ],
 
   examples: [
@@ -365,6 +401,28 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "Compensation filters are only needed for interpolation, never decimation",
       ],
       correct: 0,
+    },
+    {
+      q: "Why must a CIC integrator use wrapping arithmetic rather than a saturating adder?",
+      options: [
+        "Saturation is slower in hardware",
+        "The comb stages cancel the integrators' growth by modular arithmetic — two's complement wraparound IS that cancellation. Saturate instead and the filter stops working",
+        "Because CIC filters never overflow in practice",
+        "It doesn't matter; either works",
+      ],
+      correct: 1,
+      explain:
+        "Overflow here isn't tolerated, it's required — which makes M05's saturating adder exactly the wrong thing to reach for.",
+    },
+    {
+      q: "A 4-stage CIC decimating by 64 needs how many bits beyond the input width?",
+      options: [
+        "6 — one per stage plus a couple for safety",
+        "24. The gain is R^N = 64^4, so N*log2(R) = 4*6 extra bits — which is why big CICs are followed by a truncation and a compensating FIR rather than carrying 40-bit values onward",
+        "8, regardless of the decimation ratio",
+        "It can't be computed in advance; size it by experiment",
+      ],
+      correct: 1,
     },
   ],
 };

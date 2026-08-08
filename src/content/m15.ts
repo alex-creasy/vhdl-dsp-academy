@@ -80,6 +80,40 @@ const M15: ModuleInput = {
       also shows LUT and register counts — worth comparing those too, since the FSM and mux add a small amount of
       control logic the parallel version doesn't need at all.`,
     },
+    { kind: "heading", level: 2, text: "15.5 \u2014 What sharing does to the numbers" },
+    {
+      kind: "prose",
+      html: `<p>Module 15's headline is that resource sharing costs throughput and nothing else \u2014 and the
+      analysis panel on the coursework tab demonstrates exactly that, with an error plot flat at zero.</p>
+      <p>Which is true, and worth qualifying now that Modules 6 to 9 have said where the numerical cost of a
+      design actually lives. The shared filter is bit-exact because it does the same thing the parallel one does:
+      one wide accumulator, one rounding at the end. Had it rounded after each MAC step instead \u2014 which is
+      tempting, since the accumulator is being reused anyway and a narrower one looks tidier \u2014 it would have
+      three roundings instead of one, and Module 6's arithmetic says that is 4.8 dB.</p>
+      <p style="margin-bottom:0">So "sharing is numerically free" is a property of <em>this</em> implementation
+      rather than of sharing. The free version and the 4.8 dB version differ by where a single
+      <code>resize</code> goes.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "The whole budget, for this design",
+      html: `<p>Worth assembling once, because a dynamic-range budget is four numbers and nobody ever writes them
+      down:</p>
+      <ul>
+        <li><strong>Input:</strong> 8-bit data, so <code>6.02&times;8 + 1.76 = 49.9 dB</code> before anything
+        happens. That is the ceiling; nothing downstream can improve on it.</li>
+        <li><strong>Filter gain:</strong> <code>[1, 2, 1]</code> has a peak gain of 4 (L1) and an RMS gain of
+        2.45 (L2) \u2014 so between 2 and 3 bits of headroom depending on which you budget for, and 4.26 dB
+        sitting unused if you take the safe one.</li>
+        <li><strong>Rounding:</strong> one, at the output. Zero cost.</li>
+        <li><strong>Accumulator:</strong> 16 bits against a worst case needing 8 + 2 = 10. Comfortably safe, and
+        six bits wider than it needs to be \u2014 which is free here and would not be in a design with a hundred
+        of them.</li>
+      </ul>
+      <p style="margin-bottom:0">Four lines. Doing this before writing the RTL is what separates a width that was
+      chosen from one that was guessed, and it is the single most useful habit in this half of the course.</p>`,
+    },
   ],
 
   examples: [

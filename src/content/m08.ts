@@ -119,6 +119,39 @@ const M08: ModuleInput = {
       dangerous precisely because rounding a coefficient can nudge a pole from just inside the unit circle to just
       outside it, without the design ever "looking" unstable in the original, infinite-precision math.</p>`,
     },
+    { kind: "heading", level: 2, text: "8.8 \u2014 What feedback does to noise" },
+    {
+      kind: "prose",
+      html: `<p>An IIR filter recirculates everything, including its own rounding error. A FIR filter's
+      quantisation noise passes through once; an IIR's goes round and round.</p>
+      <p>For the leaky integrator, with a pole at <code>a = 1 &minus; 2<sup>&minus;K</sup></code>, the noise power
+      is multiplied by <code>1/(1 &minus; a&sup2;)</code>:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">K</th><th style="padding:4px 8px">pole</th>
+          <th style="padding:4px 8px">noise gain</th><th style="padding:4px 8px">in dB</th>
+          <th style="padding:4px 8px">time constant</th></tr>
+        <tr><td style="padding:4px 8px">1</td><td>0.500</td><td>1.33&times;</td><td>1.25 dB</td><td>~2 samples</td></tr>
+        <tr><td style="padding:4px 8px">2</td><td>0.750</td><td>2.29&times;</td><td>3.59 dB</td><td>~4</td></tr>
+        <tr><td style="padding:4px 8px">3</td><td>0.875</td><td>4.27&times;</td><td>6.30 dB</td><td>~8</td></tr>
+        <tr><td style="padding:4px 8px">4</td><td>0.938</td><td>8.26&times;</td><td>9.17 dB</td><td>~16</td></tr>
+        <tr><td style="padding:4px 8px">6</td><td>0.984</td><td>32.3&times;</td><td>15.09 dB</td><td>~64</td></tr>
+      </table>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The smoother you make it, the noisier it gets",
+      html: `<p>Read that as a trade rather than a table. Every step of <code>K</code> doubles the time constant
+      \u2014 more smoothing, which is what you wanted \u2014 and costs roughly 3 dB of dynamic range, because the
+      pole moves closer to the unit circle and the loop holds onto its own rounding error for longer.</p>
+      <p>At <code>K = 6</code> you have given away 15 dB, two and a half bits, to a design that looks from the
+      outside like it merely got gentler.</p>
+      <p style="margin-bottom:0">The fix is the same as everywhere else: carry the state at higher precision than
+      the data. Roughly <code>K/2</code> extra fractional bits on the accumulator recovers almost all of it \u2014
+      and Module 5 says why they must be <em>rounded</em> rather than truncated, because a truncation bias inside
+      a feedback loop does not average away. It accumulates towards a DC offset.</p>`,
+    },
   ],
 
   examples: [
@@ -394,6 +427,18 @@ end process;`,
         "It uses Direct Form II rather than Direct Form I",
       ],
       correct: 0,
+    },
+    {
+      q: "You increase K in the leaky integrator from 2 to 6 to get more smoothing. What else changes?",
+      options: [
+        "Nothing but the time constant",
+        "The noise gain rises from 2.3x to 32x — about 11.5 dB of dynamic range given away, because the pole moves nearer the unit circle and the loop holds its own rounding error longer",
+        "The filter becomes unstable",
+        "The DC gain increases proportionally",
+      ],
+      correct: 1,
+      explain:
+        "The fix is extra fractional bits on the state, ROUNDED not truncated — a truncation bias inside a feedback loop accumulates towards a DC offset rather than averaging away.",
     },
   ],
 };

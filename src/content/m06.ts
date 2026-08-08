@@ -135,6 +135,36 @@ end if;`,
       Schematic view, post-synthesis) will tell you whether your design actually inferred DSP48 primitives or fell
       back to LUT-based logic — worth checking once you're past the "does it simulate correctly" stage.</p>`,
     },
+    { kind: "heading", level: 2, text: "6.9 \u2014 Where you round, and what it costs" },
+    {
+      kind: "prose",
+      html: `<p>A MAC chain gives you a choice nobody makes deliberately: round each product back to the data
+      width as you go, or accumulate everything at full width and round once at the end.</p>
+      <p>The second is free and the first is not, and the difference is larger than it sounds. Each rounding adds
+      an independent error of the same size, and independent errors add in <em>power</em> \u2014 so
+      <code>N</code> roundings is <code>N</code> times the noise power, which is
+      <code>10&middot;log10(N)</code> dB of dynamic range gone.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "noiseBudget",
+      config: {},
+      title: "INTERACTIVE \u2014 THE DYNAMIC RANGE BUDGET",
+      caption:
+        "Toggle 'round every product' and watch the usable range fall. At 32 taps it is 15 dB \u2014 two and a " +
+        "half bits, given away for nothing, because the wide accumulator that would have avoided it was already " +
+        "inside the DSP block.",
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The cheapest dB in DSP",
+      html: `<p>32 taps costs <strong>15.1 dB</strong> if you round every product. 128 taps costs
+      <strong>21.1 dB</strong>, which is three and a half bits. And the fix is not an optimisation, it is simply
+      declining to do something: keep the accumulator wide, round at the end.</p>
+      <p style="margin-bottom:0">A DSP48 has a 48-bit accumulator precisely so this is free. Rounding early is
+      paying for a feature and then choosing not to use it.</p>`,
+    },
   ],
 
   examples: [
@@ -332,6 +362,18 @@ end process stage2;`,
         "Replace the need for an accumulator entirely",
       ],
       correct: 0,
+    },
+    {
+      q: "You round each product back to the data width instead of accumulating at full width. What does a 32-tap filter lose?",
+      options: [
+        "Nothing measurable — rounding error is negligible",
+        "About 15 dB. Thirty-two independent roundings instead of one means 32x the noise power, and 10*log10(32) is 15.1 dB — two and a half bits given away",
+        "Exactly one bit, regardless of tap count",
+        "It depends on the coefficient values",
+      ],
+      correct: 1,
+      explain:
+        "And the fix isn't an optimisation, it's declining to do something. A DSP48 has a 48-bit accumulator precisely so this is free.",
     },
   ],
 };

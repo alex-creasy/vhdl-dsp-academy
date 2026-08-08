@@ -334,3 +334,54 @@ visible. Position in the course is now computed from group order; the id
 stays as an on-disk tag. The moment real positions appeared on screen,
 CAPSTONE was obviously sitting at 20-21 with six interface modules after
 it -- exactly what section 5 flagged. Moving it was one line.
+
+---
+
+## 10. The DSP expansion (August 2026)
+
+Six modules and a pass over five existing ones, from the four
+directions Alex picked.
+
+| | |
+|---|---|
+| M28 | The FFT, rebuilt from first principles |
+| M29 | Building an FFT: architecture, scheduling, twiddles |
+| M30 | Fixed-point FFT: scaling, noise and **windowing** |
+| M31 | Filter design: where coefficients come from |
+| M32 | Multirate: polyphase, half-band, resampling |
+| M33 | Correlation and adaptive filters |
+
+**The window gap.** Before M30, nothing in the course mentioned Hann,
+leakage or scalloping loss. For a course teaching DSP by application
+that was a hole rather than an omission — windowing is the difference
+between an FFT that is arithmetically perfect and an answer that is
+true.
+
+**Two things fell out that were not planned.** M31's filter turns out to
+be half-band, so M32 could build its polyphase decimator directly on it
+— the fc = fs/4 specification and the structural saving are the same
+decision, two modules apart. And "choose the constants well and the
+multiplier disappears" now appears five times: M09's CIC, M26's LUTs,
+M28's 4-point FFT, M32's half-band even branch, M33's Barker code.
+
+**Numerical depth** went into M06 to M09 and M15 rather than becoming a
+module, because it is not a topic — it is four numbers you should write
+down before choosing a width. Rounding placement (M06), headroom and
+the L1/L2 gap (M07), feedback noise gain (M08), CIC sizing (M09), and
+the whole budget assembled for one design (M15).
+
+Every figure in those additions is computed rather than quoted, and the
+window table is checked against Harris 1978 by the test suite.
+
+### Two bugs of mine, kept in the files where they happened
+
+M32's reference decimator paired the polyphase branches on the wrong
+phase. The output was smooth, roughly the right size, and a different
+filter; it surfaced only against a full-rate implementation over random
+data. Then its testbench flushed with zeros between two single-branch
+tests, which does not restore a known phase — so it ran the same test
+twice and passed both.
+
+Both are written up in the files rather than quietly fixed, because the
+failure mode is the one this course keeps teaching: correct-looking
+output from a wrong design.

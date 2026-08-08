@@ -393,6 +393,21 @@ const RAW: GlossaryEntry[] = [
     def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
   },
   {
+    term: "L1 vs L2 norm (headroom)",
+    module: "m07",
+    def: `A filter's worst-case gain is <code>&Sigma;|h|</code> (L1) \u2014 every tap lining up with a full-scale input. Its gain on noise-like signals is <code>sqrt(&Sigma;h&sup2;)</code> (L2). The gap is 4 to 8 dB of headroom you either spend guaranteeing no overflow, or use and accept a rare clip. What's wrong is not knowing which you chose.`,
+  },
+  {
+    term: "rounding placement",
+    module: "m06",
+    def: `Rounding each product back to the data width costs <code>10&middot;log10(N)</code> dB against rounding once at the end \u2014 15 dB at 32 taps, 21 dB at 128. Independent errors add in power. A DSP48's 48-bit accumulator exists precisely so the wide version is free.`,
+  },
+  {
+    term: "noise gain (feedback)",
+    module: "m08",
+    def: `An IIR recirculates its own rounding error, so the noise power is multiplied by <code>1/(1-a&sup2;)</code> for a pole at <code>a</code>. Each step of K in the leaky integrator doubles the time constant and costs about 3 dB \u2014 the smoother you make it, the noisier it gets, unless the state carries extra fractional bits.`,
+  },
+  {
     term: "matched filter",
     module: "m33",
     def: `The filter that maximises signal-to-noise ratio at the sampling instant when you know what you are looking for and the noise is white: the known signal, time-reversed. Provably optimal rather than merely a good choice \u2014 and since correlation is convolution with reversed coefficients, it is an ordinary FIR filter.`,
