@@ -799,5 +799,15 @@
     ],
     "top": "window_mult_tb",
     "snapshot": "window_sim"
+  },
+  "coursework_m31": {
+    "module": "31",
+    "label": "coursework m31 (filter design)",
+    "files": [
+      "modules/31-filter-design/coursework/coursework_skeleton.vhd",
+      "modules/31-filter-design/coursework/coursework_tb.vhd"
+    ],
+    "top": "lowpass9_tb",
+    "snapshot": "lp9_sim"
   }
 }

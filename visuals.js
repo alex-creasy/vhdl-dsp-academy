@@ -3726,3 +3726,113 @@ VIZ_RENDERERS.windowCompare = function (root, cfg) {
   })));
   draw();
 };
+
+/* Design a lowpass by the windowed-sinc method, and watch the three
+   knobs fight each other. Every coefficient shown is computed here by
+   the same recipe the coursework asks you to follow by hand. */
+VIZ_RENDERERS.filterDesign = function (root, cfg) {
+  let taps = 9, fc = 0.25, win = 1;
+
+  const WINS = [
+    { name: "rectangular (none)", f: () => 1 },
+    { name: "Hamming", f: (n, N) => 0.54 - 0.46 * Math.cos(2 * Math.PI * n / (N - 1)) },
+    { name: "Blackman", f: (n, N) => 0.42 - 0.5 * Math.cos(2 * Math.PI * n / (N - 1))
+        + 0.08 * Math.cos(4 * Math.PI * n / (N - 1)) },
+  ];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  const sinc = (x) => (Math.abs(x) < 1e-12 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x));
+
+  function draw() {
+    const N = taps, M = (N - 1) / 2;
+    const w = WINS[win];
+    const h = [];
+    for (let n = 0; n < N; n++) h.push(2 * fc * sinc(2 * fc * (n - M)) * w.f(n, N));
+    const sum = h.reduce((a, b) => a + b, 0);
+    const hn = h.map((v) => v / sum);                 // DC gain forced to 1
+
+    const resp = (f) => {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        re += hn[n] * Math.cos(-2 * Math.PI * f * n);
+        im += hn[n] * Math.sin(-2 * Math.PI * f * n);
+      }
+      return Math.hypot(re, im);
+    };
+
+    const W = 620, H = 210, padL = 46;
+    const PTS = 200;
+    let path = "", worst = 0;
+    for (let i = 0; i <= PTS; i++) {
+      const f = (i / PTS) * 0.5;
+      const g = 20 * Math.log10(Math.max(resp(f), 1e-6));
+      const x = padL + (i / PTS) * (W - padL - 20);
+      const y = 22 + (Math.max(g, -80) / -80) * 150;
+      path += `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+      if (f > fc + 0.08) worst = Math.max(worst, resp(f));
+    }
+    let grid = "";
+    [0, -20, -40, -60, -80].forEach((d) => {
+      const y = 22 + (d / -80) * 150;
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - 20}" y2="${y}"
+                     stroke="${VIZ_COLORS.grid}" stroke-width="0.7"/>
+               <text x="${padL - 6}" y="${y + 4}" class="viz-tick" text-anchor="end"
+                     fill="${VIZ_COLORS.faint}">${d}</text>`;
+    });
+    const fcx = padL + (fc / 0.5) * (W - padL - 20);
+
+    const q = hn.map((v) => Math.round(v * 32768));
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        ${grid}
+        <line x1="${fcx.toFixed(1)}" y1="22" x2="${fcx.toFixed(1)}" y2="172"
+              stroke="${VIZ_COLORS.warn}" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="${fcx.toFixed(1)}" y="16" class="viz-tick" text-anchor="middle"
+              fill="${VIZ_COLORS.warn}">fc</text>
+        <path d="${path}" fill="none" stroke="${VIZ_COLORS.high}" stroke-width="1.6"/>
+        <text x="${padL}" y="190" class="viz-tick" fill="${VIZ_COLORS.faint}">DC</text>
+        <text x="${W - 20}" y="190" class="viz-tick" text-anchor="end"
+              fill="${VIZ_COLORS.faint}">fs/2</text>
+        <text x="${padL}" y="205" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          ${N} taps, ${w.name}, stopband ${(20 * Math.log10(Math.max(worst, 1e-6))).toFixed(1)} dB
+        </text>
+      </svg>
+      <div class="viz-note">
+        <div style="font-family:ui-monospace,monospace;font-size:11.5px;color:${VIZ_COLORS.dim}">
+          Q1.15: ${q.join(", ")}
+        </div>
+        <div style="margin-top:8px">
+          ${win === 0
+            ? `<b style="color:${VIZ_COLORS.bad}">No window</b> means truncating the sinc abruptly, which IS a
+               rectangular window — and Module 30 says exactly what that does. The ripple in the passband and the
+               poor stopband are the same -13 dB sidelobes, seen from the other side.`
+            : `The window has bought stopband attenuation and paid for it in transition width. Switch to
+               rectangular and back to watch the trade.`}
+        </div>
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          More taps sharpen the transition and do not change the stopband depth — that is set by the window
+          alone. This surprises people, and it is why "add more taps" fixes a slow rolloff and never fixes
+          leakage into the stopband.
+          ${q.filter((v) => v === 0).length > 0
+            ? ` <b style="color:${VIZ_COLORS.high}">Note the ${q.filter((v) => v === 0).length} zero
+               coefficients</b> — at this cutoff the sinc's nulls land exactly on taps, and a zero tap needs no
+               multiplier.`
+            : ""}
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "taps", min: 5, max: 33, step: 2, value: taps,
+      onChange: (v) => { taps = v; draw(); } },
+    { type: "slider", label: "fc (x fs)", min: 0.05, max: 0.45, step: 0.05, value: fc,
+      fmt: (v) => v.toFixed(2), onChange: (v) => { fc = v; draw(); } },
+    { type: "button", label: "NO WINDOW", onClick: () => { win = 0; draw(); } },
+    { type: "button", label: "HAMMING", onClick: () => { win = 1; draw(); } },
+    { type: "button", label: "BLACKMAN", onClick: () => { win = 2; draw(); } },
+  ]);
+  draw();
+};

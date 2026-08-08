@@ -393,6 +393,31 @@ const RAW: GlossaryEntry[] = [
     def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
   },
   {
+    term: "windowed sinc",
+    module: "m31",
+    def: `The hand-computable FIR design method: the ideal lowpass is a sinc (the inverse transform of a rectangle), so truncate it, shift it to make it causal, and multiply by a window. Taps set the transition width; the window sets the stopband floor. The two are near-independent, and confusing them is the standard way to waste a week.`,
+  },
+  {
+    term: "transition width",
+    module: "m31",
+    def: `The gap between passband and stopband edges, and the expensive part of any filter specification \u2014 halving it roughly doubles the tap count. Kaiser's estimate <code>N &asymp; (As-8)/(2.285&middot;&Delta;&omega;)</code> gives the order before you commit to an architecture.`,
+  },
+  {
+    term: "equiripple / Parks-McClellan",
+    module: "m31",
+    def: `A filter design that spreads the error evenly across each band rather than leaving it tiny far into the stopband, so the worst case is minimised. Typically 20-30% fewer taps than a windowed sinc for the same spec. Iterative and numerical, which is why you call <code>scipy.signal.remez</code> rather than doing it by hand.`,
+  },
+  {
+    term: "bilinear transform",
+    module: "m31",
+    def: `Converts an analogue filter prototype to a digital one, folding the entire left half of the s-plane inside the unit circle \u2014 so a stable analogue design stays stable. It warps frequencies, negligibly near DC and severely near <code>fs/2</code>, which is what prewarping compensates for.`,
+  },
+  {
+    term: "cascaded biquads (SOS)",
+    module: "m31",
+    def: `Factoring a high-order IIR into second-order sections. In direct form every pole depends on every coefficient, so quantisation sensitivity compounds with order; in biquads each section's poles depend only on its own two coefficients. Same arithmetic, arranged so being slightly wrong is survivable.`,
+  },
+  {
     term: "spectral leakage",
     module: "m30",
     def: `The DFT can only assume its <code>N</code> samples are one period of something periodic. If the signal doesn't complete a whole number of cycles the block's ends don't match, and the transform of a discontinuity has energy everywhere. Survives infinite precision \u2014 it is a wrong question, not a rounding error.`,
