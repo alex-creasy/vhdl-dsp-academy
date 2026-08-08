@@ -152,3 +152,20 @@ export function sequenceOf(id: string): number {
 
 /** How many modules the sequence covers — the denominator for "3 of 27". */
 export const SEQUENCE_LENGTH = SEQUENCE.size;
+
+/** The course in reading order — the order the sidebar draws. */
+export const IN_ORDER: Module[] = modulesByGroup().flatMap(([, ms]) => ms);
+
+/**
+ * The modules either side of this one, for "next" navigation.
+ *
+ * Follows reading order rather than id order, so it agrees with the
+ * sidebar and with the numbers on screen. Skips unbuilt modules: sending
+ * someone to a page with nothing on it is not navigation.
+ */
+export function neighbours(id: string): { prev?: Module; next?: Module } {
+  const built = IN_ORDER.filter((m) => m.state === "built");
+  const i = built.findIndex((m) => m.id === id);
+  if (i < 0) return {};
+  return { prev: built[i - 1], next: built[i + 1] };
+}

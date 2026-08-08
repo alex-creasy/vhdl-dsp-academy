@@ -214,7 +214,7 @@ runs everything:
 npm run check
 ```
 
-That is thirteen suites in sequence, and each exists because of a specific bug that shipped:
+That is fifteen suites in sequence, and each exists because of a specific bug that shipped:
 
 | Suite | Guards |
 |---|---|
@@ -231,6 +231,8 @@ That is thirteen suites in sequence, and each exists because of a specific bug t
 | `test:render` | every component mounts without throwing |
 | `test:stimulus` | generated stimulus and the testbench it emits (including VHDL's case-insensitive identifiers) |
 | `verify:exercises` | the exercise manifest, `run_test.bat`, and testbench tallies that would silently under-report |
+| `test:search` | the sidebar's module filter — that extra words narrow rather than widen |
+| `test:styles` | which of the two stylesheets wins, and that their overlap doesn't grow |
 
 `verify:exercises` needs Python on your PATH — the same Python that runs the helper. It was outside `check` for a
 while, which is how seventeen testbenches came to report `1/1` for however many checks they ran without anyone

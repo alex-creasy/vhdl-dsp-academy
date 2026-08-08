@@ -7,10 +7,13 @@
    nicest idea in the v1 app and is carried over unchanged.
    ============================================================ */
 
+import { useMemo, useState } from "preact/hooks";
+
 import type { Module } from "~/schema";
 import type { ProgressMap } from "~/lib/progress";
 import { moduleState, type LaneState } from "~/lib/progress";
 import { modulesByGroup, sequenceOf } from "~/content";
+import { matchesQuery } from "~/lib/search";
 
 interface Props {
   progress: ProgressMap;
@@ -54,6 +57,27 @@ export default function Sidebar({
   onSelectView,
   weakCount,
 }: Props) {
+  const [query, setQuery] = useState("");
+
+  // Filter first, then drop groups that emptied — a group heading with
+  // nothing under it reads as "no results in this group", which is noise
+  // when six of seven groups are empty.
+  const groups = useMemo(() => {
+    return modulesByGroup()
+      .map(([group, mods]) => {
+        const kept = mods.filter((m) =>
+          matchesQuery(
+            { id: m.id, title: m.title, tagline: m.tagline, group, sequence: sequenceOf(m.id) },
+            query,
+          ),
+        );
+        return [group, kept] as [string, Module[]];
+      })
+      .filter(([, mods]) => mods.length > 0);
+  }, [query]);
+
+  const hits = groups.reduce((n, [, ms]) => n + ms.length, 0);
+
   return (
     <aside class="sidebar">
       <div class="brand">
@@ -75,8 +99,39 @@ export default function Sidebar({
         </span>
       </div>
 
+      <div class="lane-search">
+        <input
+          type="search"
+          class="lane-search-input"
+          placeholder="Find a module…"
+          value={query}
+          aria-label="Filter modules"
+          onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setQuery("");
+            // Enter on a single hit goes there: with one result left,
+            // reaching for the mouse is the slow part.
+            if (e.key === "Enter" && hits === 1) {
+              const only = groups[0]![1][0]!;
+              if (only.state === "built") onSelect(only.id);
+            }
+          }}
+        />
+        {query && (
+          <span class="lane-search-count">
+            {hits === 0 ? "none" : `${hits}/${builtCount}`}
+          </span>
+        )}
+      </div>
+
       <nav class="lanes">
-        {modulesByGroup().map(([group, mods]) => (
+        {groups.length === 0 && (
+          <div class="lane-search-empty">
+            Nothing matches “{query}”. Try a title word, a position like
+            <code> 14</code>, or a folder id like <code>m22</code>.
+          </div>
+        )}
+        {groups.map(([group, mods]) => (
           <div class="lane-group" key={group}>
             <div class="lane-group-title">{group}</div>
             {mods.map((m: Module) => {

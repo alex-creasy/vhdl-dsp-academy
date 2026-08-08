@@ -3,7 +3,12 @@
    ============================================================ */
 
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { MODULES, MODULE_BY_ID, sequenceOf, SEQUENCE_LENGTH } from "~/content";
+import {
+  MODULES,
+  MODULE_BY_ID,
+  sequenceOf,
+  SEQUENCE_LENGTH,
+} from "~/content";
 import * as P from "~/lib/progress";
 import { probe, type HelperStatus } from "~/lib/api";
 import Sidebar from "~/components/Sidebar";
@@ -11,6 +16,7 @@ import Blocks from "~/components/Blocks";
 import Quiz from "~/components/Quiz";
 import GlossaryView from "~/components/GlossaryView";
 import ReviewView from "~/components/ReviewView";
+import ModuleNav from "~/components/ModuleNav";
 
 type Tab = "theory" | "examples" | "coursework" | "quiz";
 
@@ -253,6 +259,8 @@ export default function App() {
             />
           )}
         </section>
+
+        <ModuleNav id={mod.id} onGo={(id) => go(id, "theory")} />
       </main>
     </div>
   );

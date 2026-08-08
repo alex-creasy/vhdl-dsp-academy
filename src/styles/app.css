@@ -412,6 +412,91 @@
 /* ---------- sidebar lanes ---------- */
 
 .lane-group { margin-bottom: 18px; }
+/* ---------- sidebar search ----------
+   Added at 28 modules. Below about fifteen the list is scannable and a
+   search box is clutter; above it, scrolling to find something you can
+   already name is the slowest part of moving around. */
+.lane-search {
+  position: relative;
+  padding: 0 16px 10px;
+}
+.lane-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  background: var(--bg-panel);
+  border: 1px solid var(--grid-line);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+.lane-search-input::placeholder { color: var(--text-faint); }
+.lane-search-input:focus {
+  outline: none;
+  border-color: var(--signal-clk);
+}
+.lane-search-count {
+  position: absolute;
+  right: 24px;
+  top: 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.lane-search-empty {
+  padding: 6px 16px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.lane-search-empty code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+/* ---------- previous / next ---------- */
+.module-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 36px 0 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--grid-line);
+}
+.module-nav-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--grid-line);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.module-nav-btn.next { text-align: right; align-items: flex-end; }
+.module-nav-btn:hover {
+  border-color: var(--signal-clk);
+  color: var(--text-primary);
+}
+.module-nav-dir {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+}
+.module-nav-title { font-size: 13px; line-height: 1.4; }
+
+@media (max-width: 720px) {
+  .module-nav { grid-template-columns: 1fr; }
+  .module-nav-btn.next { text-align: left; align-items: flex-start; }
+}
+
 .lane-group-title {
   font-family: var(--font-mono);
   font-size: 9.5px;
