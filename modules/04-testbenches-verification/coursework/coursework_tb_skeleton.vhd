@@ -1,12 +1,12 @@
 -- ============================================================
 -- COURSEWORK: Write an Exhaustive, Golden-Model Testbench
--- Module 04 — Testbenches & Verification Fundamentals
+-- Module 04 - Testbenches & Verification Fundamentals
 --
 -- Unlike previous modules, the DUT (priority_encoder4.vhd, in this same
--- folder) is already complete and correct — YOUR job is to write the
+-- folder) is already complete and correct - YOUR job is to write the
 -- testbench itself, using the two techniques from this module's examples:
 --   1) an exhaustive loop covering the whole input space (only 16
---      combinations here — entirely feasible to test all of them)
+--      combinations here - entirely feasible to test all of them)
 --   2) a golden-model function that independently computes the expected
 --      result, rather than duplicating the DUT's own if/else chain
 --
@@ -26,7 +26,7 @@ architecture sim of priority_encoder4_tb is
     signal valid : std_logic;
     signal pass_count, fail_count : integer := 0;
 
-    -- TODO: declare a golden-model function here. Suggested signature —
+    -- TODO: declare a golden-model function here. Suggested signature -
     -- returns 3 bits packed together: result(2 downto 1) = expected code,
     -- result(0) = expected valid, so it can be compared in one go against
     -- (code & valid) from the DUT.

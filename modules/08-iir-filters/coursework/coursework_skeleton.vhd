@@ -1,14 +1,14 @@
 -- ============================================================
 -- COURSEWORK: Saturating Accumulator
--- Module 08 — IIR Filters & Stability
+-- Module 08 - IIR Filters & Stability
 --
--- Takes Example 2's unstable accumulator and adds saturation — reusing
+-- Takes Example 2's unstable accumulator and adds saturation - reusing
 -- Module 5's saturating-adder technique, now applied to a feedback loop
 -- instead of two independent inputs.
 --
 -- IMPORTANT NUANCE: saturating this accumulator does NOT make it stable
 -- in the true DSP sense. It just prevents the dangerous silent-wraparound
--- glitch from Example 2 — the value gets safely "stuck" at the rail
+-- glitch from Example 2 - the value gets safely "stuck" at the rail
 -- instead of flipping to a huge value of the opposite sign. A real
 -- filter that needs genuine stability should still be designed with
 -- feedback gain < 1 (like Example 1), not rely on saturation as a
@@ -62,7 +62,7 @@ begin
                 -- Hint: for a generic DATA_WIDTH, the max/min values are most
                 -- easily written as to_signed(2**(DATA_WIDTH-1) - 1, DATA_WIDTH)
                 -- and to_signed(-(2**(DATA_WIDTH-1)), DATA_WIDTH) rather than
-                -- hardcoded 127/-128 — that keeps it correct if DATA_WIDTH
+                -- hardcoded 127/-128 - that keeps it correct if DATA_WIDTH
                 -- ever changes from its default of 8.
 
             end if;

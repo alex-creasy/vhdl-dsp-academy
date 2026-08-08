@@ -3,12 +3,12 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- A CIC filter's INTEGRATOR stage is, structurally, exactly Module 8's
--- "unstable" accumulator (y[n] = y[n-1] + x[n]) — deliberately reused
+-- "unstable" accumulator (y[n] = y[n-1] + x[n]) - deliberately reused
 -- here, because that's genuinely what it is. This shows TWO of them
 -- cascaded (chained in series), which is exactly how CIC filters scale
 -- to sharper filtering: more integrator stages, each running at the full
 -- input rate. On their own, integrators grow without bound (same
--- "unstable" behaviour as Module 8) — CIC filters manage this by always
+-- "unstable" behaviour as Module 8) - CIC filters manage this by always
 -- following N integrators with N matching comb stages (Example 2) after
 -- a rate change, which brings the growth back down. Individually
 -- unbounded, but the overall cascade is a proper, bounded filter.

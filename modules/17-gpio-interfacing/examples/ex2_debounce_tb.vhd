@@ -1,8 +1,8 @@
 library ieee;
 use ieee.std_logic_1164.all;
 
--- Feeds a hand/Python-verified "bouncy button press" sequence — several
--- 0/1 toggles before settling high — and checks clean_out against the
+-- Feeds a hand/Python-verified "bouncy button press" sequence - several
+-- 0/1 toggles before settling high - and checks clean_out against the
 -- exact expected trace: it must stay 0 until the input has been stable at
 -- 1 for DEBOUNCE_CYCLES=4 consecutive cycles (that happens at cycle 10),
 -- and must never chatter afterward.

@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- ============================================================
--- GENERATED FILE — do not edit by hand.
+-- GENERATED FILE - do not edit by hand.
 --
 -- 512-sample chirp at 90% of full scale, driving fir_generic.
 --

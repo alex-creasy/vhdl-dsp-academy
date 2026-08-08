@@ -58,6 +58,34 @@ def ok(msg):
     print("  ok:   %s" % msg)
 
 
+def non_ascii(path):
+    """Bytes above 127 in a .vhd file, with line numbers.
+
+    Vivado's analyser rejects a non-graphic character inside a string
+    literal outright:
+
+        ERROR: [VRFC 10-488] character with value 0x80 is not a graphic
+        literal character
+
+    0x80 is the middle byte of a UTF-8 em dash. An em dash in a COMMENT
+    is tolerated -- which is precisely why this went unnoticed: 135 files
+    contained one, most of them harmlessly, and the seventeen that had
+    one inside a `report` string were a compile error waiting for
+    somebody to run that particular exercise.
+
+    So this refuses non-ASCII anywhere in a .vhd rather than trying to
+    decide which positions are safe. There is nothing an em dash does in
+    a hardware description that a hyphen does not.
+    """
+    hits = []
+    with open(path, "rb") as fh:
+        for n, line in enumerate(fh, 1):
+            bad = sorted({b for b in line if b > 127})
+            if bad:
+                hits.append((n, " ".join("0x%02x" % b for b in bad)))
+    return hits
+
+
 _TOK = re.compile(
     r"(?P<open>\bif\b|\bcase\b)"
     r"|(?P<branch>\belsif\b|\belse\b|\bwhen\b)"
@@ -404,6 +432,26 @@ def main():
                 broken += 1
     if not broken:
         ok("%d testbenches, no collapsing tallies" % len(seen))
+
+    # 7. characters Vivado's analyser will not accept
+    print("\n[7] every .vhd file is plain ASCII")
+    vhd = []
+    for root, _dirs, names in os.walk(os.path.join(ROOT, "modules")):
+        for n in names:
+            if n.endswith(".vhd"):
+                vhd.append(os.path.join(root, n))
+    common = os.path.join(ROOT, "common")
+    if os.path.isdir(common):
+        vhd += [os.path.join(common, n) for n in os.listdir(common) if n.endswith(".vhd")]
+
+    dirty = 0
+    for p in sorted(vhd):
+        for n, bytes_ in non_ascii(p):
+            fail("%s:%d contains %s — Vivado rejects these in string literals"
+                 % (os.path.relpath(p, ROOT).replace("\\", "/"), n, bytes_))
+            dirty += 1
+    if not dirty:
+        ok("%d files, all ASCII" % len(vhd))
 
     print("\n%s — %d failure(s), %d warning(s)."
           % ("PASS" if not failures else "FAIL", len(failures), len(warnings)))

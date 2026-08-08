@@ -5,7 +5,7 @@ use ieee.std_logic_1164.all;
 -- that's only high for one clock cycle): if that one source cycle simply
 -- doesn't line up with when the destination clock samples it, the pulse
 -- can be missed entirely. The standard fix: don't send the pulse itself
--- across — TOGGLE a bit every time the source event happens (a level,
+-- across - TOGGLE a bit every time the source event happens (a level,
 -- which can't be "missed" the way a narrow pulse can), synchronize THAT
 -- toggle bit with Example 1's double-flop, then detect a CHANGE in the
 -- synchronized copy to regenerate a clean one-cycle pulse in the

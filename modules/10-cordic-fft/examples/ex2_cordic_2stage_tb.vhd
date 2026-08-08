@@ -4,14 +4,14 @@ use ieee.numeric_std.all;
 
 -- Rotates (100, 0) through both stages. Since this is a 2-stage PIPELINE
 -- (exactly Module 6's pipelining lesson, applied here), the result takes
--- 2 clock edges to fully propagate — same latency reasoning as Module 6's
+-- 2 clock edges to fully propagate - same latency reasoning as Module 6's
 -- MAC testbench.
 --
 -- Expected: (50, 150) after 2 edges. Cross-check against real trigonometry:
 -- combined rotation = arctan(1) + arctan(0.5) = 45 + 26.565 = 71.565 deg;
 -- combined gain = (1/cos 45) * (1/cos 26.565) = 1.4142 * 1.1180 = 1.581.
 -- Magnitude: sqrt(50^2 + 150^2) = sqrt(25000) = 158.11 ~= 100 * 1.581. Angle:
--- arctan(150/50) = arctan(3) = 71.565 degrees EXACTLY. Both check out —
+-- arctan(150/50) = arctan(3) = 71.565 degrees EXACTLY. Both check out -
 -- and because both right-shifts here happen to divide evenly (no
 -- truncation), this result is exact, not just approximately close.
 

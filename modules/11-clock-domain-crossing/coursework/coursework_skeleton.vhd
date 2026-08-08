@@ -1,14 +1,14 @@
 -- ============================================================
 -- COURSEWORK: Round-Trip Request/Acknowledge Handshake
--- Module 11 — Clock Domain Crossing
+-- Module 11 - Clock Domain Crossing
 --
 -- Builds a minimal two-way handshake by structurally reusing sync_2ff
--- TWICE — once for the request direction (src -> dst), once for the
--- acknowledge direction (dst -> src) — exactly Module 1's
+-- TWICE - once for the request direction (src -> dst), once for the
+-- acknowledge direction (dst -> src) - exactly Module 1's
 -- half_adder/full_adder composition style, applied here.
 --
 -- req_in is held as a LEVEL (not a pulse) by whoever drives this entity,
--- deliberately avoiding the pulse-timing complexity from Example 2 —
+-- deliberately avoiding the pulse-timing complexity from Example 2 -
 -- level signals are what Example 1's plain double-flop handles safely.
 --
 -- Fill in the TODOs below. Do not edit coursework_tb.vhd.
@@ -47,10 +47,10 @@ begin
 
 
     -- TODO: instantiate a SECOND sync_2ff to synchronize req_seen_dst_i
-    -- back INTO the source domain — this is the acknowledge path. Its
+    -- back INTO the source domain - this is the acknowledge path. Its
     -- clk_dst port should be driven by this entity's clk_SRC (the
     -- component's generic port name is just "clk_dst" meaning "whichever
-    -- domain we're synchronizing INTO" — for this second instance,
+    -- domain we're synchronizing INTO" - for this second instance,
     -- that's the source domain). Its async_in should be req_seen_dst_i;
     -- its sync_out should drive ack_out.
 

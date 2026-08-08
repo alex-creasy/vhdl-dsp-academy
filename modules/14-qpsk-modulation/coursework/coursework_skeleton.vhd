@@ -1,14 +1,14 @@
 -- ============================================================
 -- COURSEWORK: QPSK Baseband I/Q Generator
--- Module 14 — Digital Modulation (QPSK)
+-- Module 14 - Digital Modulation (QPSK)
 --
 -- Combines Example 1 (symbol mapper) with TWO instances of Module 7's
--- fir_generic — one per channel — into a complete baseband I/Q stage:
+-- fir_generic - one per channel - into a complete baseband I/Q stage:
 -- bits in, pulse-shaped I and Q streams out. This is a genuine sub-block
 -- of a real QPSK transmitter; the remaining step (mixing I/Q with
 -- sine/cosine carriers from Module 13's DDS to produce the final
 -- transmitted waveform) is covered at the theory level in the app, but
--- not built here — see the module's theory tab for why.
+-- not built here - see the module's theory tab for why.
 --
 -- Fill in the TODOs below. Do not edit coursework_tb.vhd.
 -- Target time: ~30 minutes.

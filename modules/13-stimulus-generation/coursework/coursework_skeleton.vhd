@@ -1,16 +1,16 @@
 -- ============================================================
 -- COURSEWORK: Noisy Sine Wave Generator
--- Module 13 — Stimulus Generation & Signal Sources
+-- Module 13 - Stimulus Generation & Signal Sources
 --
 -- Combines Example 1 (clean sine wave via DDS) with Example 2
--- (pseudo-random noise via LFSR) into a single test signal generator —
+-- (pseudo-random noise via LFSR) into a single test signal generator -
 -- exactly the kind of realistic stimulus you'd want to feed one of this
 -- course's earlier filters (Module 7-9) to actually see it reject noise
 -- while passing the underlying sine wave through.
 --
 -- The LFSR's 4-bit output (0-15) is converted to a small, roughly
 -- zero-centered noise contribution by subtracting 8 (giving a range of
--- roughly -8 to +7) — added to the sine sample using Module 5's
+-- roughly -8 to +7) - added to the sine sample using Module 5's
 -- bit-growth rule for addition (widen by 1 bit before adding).
 --
 -- Fill in the TODOs below. Do not edit coursework_tb.vhd.
@@ -65,7 +65,7 @@ begin
     -- entity's own ports, and lfsr_out => lfsr_w
 
 
-    -- TODO: combine them —
+    -- TODO: combine them -
     -- 1) convert lfsr_w to a small zero-centered signed noise value:
     --    noise_signed <= signed(resize(unsigned(lfsr_w), 5)) - to_signed(8, 5);
     -- 2) widen sine_w to signed and add:

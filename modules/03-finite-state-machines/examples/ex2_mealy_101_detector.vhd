@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 
 -- Mealy detector for the overlapping pattern "101" in a serial bit stream.
 -- 'detected' is asserted COMBINATIONALLY, in the same cycle the completing
--- bit is presented — that's the defining trait of Mealy: output = f(state,
+-- bit is presented - that's the defining trait of Mealy: output = f(state,
 -- input), not just f(state). Compare this against the Moore version you'll
 -- build in this module's coursework, which needs an extra state and outputs
 -- one cycle later, but whose output can't glitch mid-cycle the way a Mealy
@@ -34,7 +34,7 @@ begin
         end if;
     end process p_reg;
 
-    -- next-state AND output logic together — both depend on (state, bit_in),
+    -- next-state AND output logic together - both depend on (state, bit_in),
     -- which is exactly what makes this a Mealy machine.
     p_comb: process (state, bit_in)
     begin

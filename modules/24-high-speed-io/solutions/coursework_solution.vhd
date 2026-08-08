@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- REFERENCE SOLUTION — word alignment from a raw serial stream.
+-- REFERENCE SOLUTION - word alignment from a raw serial stream.
 --
 -- The receiver's real problem is not recovering bits. It is that bits
 -- arrive with no punctuation. A serial link delivers ...1011001110...

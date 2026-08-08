@@ -2,13 +2,13 @@ library ieee;
 use ieee.std_logic_1164.all;
 
 -- The simplest possible PWM generator: a free-running counter and a
--- comparator — Module 1's comparator and Module 2's counter, combined.
+-- comparator - Module 1's comparator and Module 2's counter, combined.
 -- pwm_out is high while the counter is below DUTY, low otherwise, so the
 -- fraction of each period spent high is exactly DUTY/PERIOD.
 --
 -- PWM_FREQUENCY = CLK_FREQ_HZ / PERIOD; RESOLUTION (distinct duty steps
 -- available) = PERIOD. Raising the frequency at a fixed clock lowers the
--- available resolution — a genuine trade-off, not a free lunch.
+-- available resolution - a genuine trade-off, not a free lunch.
 
 entity pwm_basic is
     generic (

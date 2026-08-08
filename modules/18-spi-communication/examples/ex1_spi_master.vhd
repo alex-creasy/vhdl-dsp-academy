@@ -3,15 +3,15 @@ use ieee.std_logic_1164.all;
 
 -- An SPI MASTER, Mode 0 (CPOL=0: clock idles LOW; CPHA=0: data is sampled
 -- on the clock's LEADING/rising edge). Full-duplex: on every bit period,
--- a bit shifts OUT on mosi at the same time a bit shifts IN from miso —
+-- a bit shifts OUT on mosi at the same time a bit shifts IN from miso -
 -- unlike UART (Module 16), there's no separate "who's turn is it," both
 -- directions happen simultaneously, every single clock.
 --
--- Sent and received bits are both MSB-first here — the opposite
+-- Sent and received bits are both MSB-first here - the opposite
 -- convention from UART's LSB-first, worth remembering precisely.
 --
 -- HALF_PERIOD sets the SCLK rate directly (SCLK period = 2*HALF_PERIOD
--- system clocks) — this module's examples use a small value (2, by
+-- system clocks) - this module's examples use a small value (2, by
 -- default) for the same reason Module 16's CLKS_PER_BIT was kept small:
 -- a full 8-bit transfer stays a few dozen clock edges, easy to trace.
 
@@ -83,7 +83,7 @@ begin
                     when HIGH_HALF =>
                         sclk_reg <= '1';
                         if phase_count = 0 then
-                            -- sample miso right as we enter the high half — CPHA=0's
+                            -- sample miso right as we enter the high half - CPHA=0's
                             -- "sample on the leading edge" rule
                             shift_reg <= shift_reg(6 downto 0) & miso;
                         end if;

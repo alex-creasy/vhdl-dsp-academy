@@ -1,9 +1,9 @@
 -- ============================================================
 -- COURSEWORK: Moore-style Overlapping "101" Sequence Detector
--- Module 03 — Finite State Machines (Moore & Mealy)
+-- Module 03 - Finite State Machines (Moore & Mealy)
 --
 -- This is deliberately the SAME functional detector as this module's
--- Mealy example (ex2_mealy_101_detector.vhd) — same input/output
+-- Mealy example (ex2_mealy_101_detector.vhd) - same input/output
 -- behaviour, different style. Once both are working, it's worth
 -- comparing their waveforms side by side: the Mealy version's
 -- 'detected' pulse lines up with the bit that completes the match;
@@ -41,18 +41,18 @@ architecture rtl of moore_101_detector is
     signal state, next_state : state_t;
 begin
 
-    -- TODO: process 1 — state register.
+    -- TODO: process 1 - state register.
     -- On rising_edge(clk): if reset='1' then state <= S_IDLE;
     -- else state <= next_state;
 
 
-    -- TODO: process 2 — next-state logic.
+    -- TODO: process 2 - next-state logic.
     -- Sensitivity list: (state, bit_in). Implement the transition table
     -- above with a case statement on `state`, each branch an if/else on
     -- `bit_in` that sets `next_state`.
 
 
-    -- TODO: Moore output — a single concurrent assignment, e.g.
+    -- TODO: Moore output - a single concurrent assignment, e.g.
     -- detected <= '1' when state = S_MATCH else '0';
 
 

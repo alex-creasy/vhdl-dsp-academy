@@ -1,9 +1,9 @@
 -- ============================================================
 -- COURSEWORK: Sequence a Full I2C Transaction
--- Module 19 — I2C Communication
+-- Module 19 - I2C Communication
 --
 -- Example 1 generates START/STOP; Example 2 shifts one byte and checks
--- its ACK. Neither one knows the other exists — sequencing them into one
+-- its ACK. Neither one knows the other exists - sequencing them into one
 -- real transaction (START -> send byte -> check ACK -> STOP) is this
 -- coursework's job, and it's a genuinely new skill: a small FSM that waits
 -- on OTHER components' own handshakes (a fixed delay for Example 1's
@@ -95,7 +95,7 @@ begin
                         -- 1's START condition to genuinely complete).
 
                     when S_SENDING =>
-                        -- TODO: wait for ex2_done='1' (a real handshake —
+                        -- TODO: wait for ex2_done='1' (a real handshake -
                         -- no fixed count needed here). When it arrives,
                         -- latch ex2_ack into ack_reg, pulse gen_stop_p, and
                         -- move to S_STOPPING.

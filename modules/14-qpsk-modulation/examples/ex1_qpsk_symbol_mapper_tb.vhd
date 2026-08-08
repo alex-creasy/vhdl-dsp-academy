@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Only 4 possible inputs — exhaustive testing (Module 4's technique)
+-- Only 4 possible inputs - exhaustive testing (Module 4's technique)
 -- rather than picking a subset.
 
 entity qpsk_symbol_mapper_tb is

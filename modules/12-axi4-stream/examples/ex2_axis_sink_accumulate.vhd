@@ -6,7 +6,7 @@ use ieee.numeric_std.all;
 -- prefix is standard naming for a SLAVE interface (this entity is
 -- receiving data from upstream). Deliberately not ready every 4th cycle
 -- (via a free-running 2-bit counter, reusing Module 2's wraparound
--- behaviour as a genuine feature here, not a bug) — this is what
+-- behaviour as a genuine feature here, not a bug) - this is what
 -- exercises backpressure: whatever's connected upstream (this module's
 -- coursework connects Example 1) must correctly stall during those cycles.
 
@@ -30,7 +30,7 @@ architecture rtl of axis_sink_accumulate is
     signal pause_count : unsigned(1 downto 0) := (others => '0');  -- free-running 0,1,2,3,0,1,2,3,...
     signal acc         : unsigned(ACC_WIDTH-1 downto 0) := (others => '0');
 begin
-    -- not ready exactly 1 cycle out of every 4 — deliberate, periodic backpressure
+    -- not ready exactly 1 cycle out of every 4 - deliberate, periodic backpressure
     ready_reg <= '0' when pause_count = 3 else '1';
     s_tready  <= ready_reg;
 

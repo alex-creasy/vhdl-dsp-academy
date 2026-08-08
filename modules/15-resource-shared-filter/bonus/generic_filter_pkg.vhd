@@ -1,10 +1,10 @@
 -- ============================================================
--- BONUS / STRETCH REFERENCE — supporting package for the generalized
+-- BONUS / STRETCH REFERENCE - supporting package for the generalized
 -- NUM_TAPS resource-shared filter (see fsm_shared_mac_filter_generic.vhd
 -- in this same folder for the full explanation and important caveats).
 --
 -- Element widths are fixed at this course's usual DATA_WIDTH=8 /
--- COEFF_WIDTH=3 convention (matching Module 15's base coursework) —
+-- COEFF_WIDTH=3 convention (matching Module 15's base coursework) -
 -- only the TAP COUNT is generic here. Making the element width itself
 -- generic too would need VHDL-2008's unconstrained-array-of-unconstrained-
 -- array generics, a further stretch beyond even this.

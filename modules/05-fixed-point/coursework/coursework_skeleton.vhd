@@ -1,9 +1,9 @@
 -- ============================================================
 -- COURSEWORK: Q1.7 Saturating Adder
--- Module 05 — Fixed-Point Number Representation
+-- Module 05 - Fixed-Point Number Representation
 --
 -- Example 1 handled overflow by WIDENING the output by one bit, so it
--- could never overflow. That's not always an option — often the next
+-- could never overflow. That's not always an option - often the next
 -- stage in a pipeline expects a fixed width. This exercise solves the
 -- other standard approach: keep the output the same width as the inputs,
 -- and SATURATE (clamp) instead of overflowing when the true sum doesn't

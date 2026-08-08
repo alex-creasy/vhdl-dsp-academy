@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- REFERENCE SOLUTION — sum every four samples, with back-pressure.
+-- REFERENCE SOLUTION - sum every four samples, with back-pressure.
 --
 -- This is the smallest design that forces you to control a datapath
 -- rather than just build one. Two independent handshakes, and neither

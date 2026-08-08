@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 
 -- Generates I2C's two special bus conditions on SDA/SCL. Everywhere else
--- in an I2C transfer, SDA is only allowed to change while SCL is LOW —
+-- in an I2C transfer, SDA is only allowed to change while SCL is LOW -
 -- that's what makes these two specific exceptions unambiguous framing
 -- markers, exactly the role UART's start/stop BITS play, just implemented
 -- as unusual SDA transitions instead of dedicated bit slots:

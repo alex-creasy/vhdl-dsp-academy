@@ -8,7 +8,7 @@ use ieee.std_logic_1164.all;
 -- CLKS_PER_BIT sets the baud rate: in a real design you'd compute this as
 -- CLK_FREQ_HZ / BAUD_RATE (e.g. 100e6/115200 ~= 868). This module's examples
 -- use a small generic value instead, so a full frame only takes a few dozen
--- clock edges to simulate and trace by hand — same "small numbers, same
+-- clock edges to simulate and trace by hand - same "small numbers, same
 -- structure" approach Module 9's CIC decimator used for its decimation factor.
 
 entity uart_tx is
@@ -20,7 +20,7 @@ entity uart_tx is
         reset    : in  std_logic;
         tx_start : in  std_logic;                     -- pulse high 1 cycle to send tx_data
         tx_data  : in  std_logic_vector(7 downto 0);
-        tx       : out std_logic;                     -- serial line — idles '1'
+        tx       : out std_logic;                     -- serial line - idles '1'
         tx_busy  : out std_logic                       -- high for the whole frame
     );
 end entity uart_tx;

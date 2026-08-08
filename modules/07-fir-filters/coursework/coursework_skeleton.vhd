@@ -1,14 +1,14 @@
 -- ============================================================
 -- COURSEWORK: 5-tap FIR Filter, h = [1, 2, 3, 2, 1]
--- Module 07 — FIR Filters
+-- Module 07 - FIR Filters
 --
--- Same structural pattern as Example 2 (fir_generic) — tapped delay line,
--- one multiplier per tap via generate, a summing loop — reapplied to a
+-- Same structural pattern as Example 2 (fir_generic) - tapped delay line,
+-- one multiplier per tap via generate, a summing loop - reapplied to a
 -- different kernel: a 5-tap "triangular" filter. The entity and type
 -- declarations are given; fill in the TODOs.
 --
 -- Note the entity name here is fir5_triangular, deliberately DIFFERENT
--- from Example 2's fir_generic — two entities with the same name would
+-- from Example 2's fir_generic - two entities with the same name would
 -- collide if both end up compiled into the same work library.
 --
 -- Target time: ~30 minutes.
@@ -35,7 +35,7 @@ architecture rtl of fir5_triangular is
     type coeff_array_t is array (0 to NUM_TAPS-1) of signed(COEFF_WIDTH-1 downto 0);
     -- TODO: fill in the h = [1, 2, 3, 2, 1] kernel.
     -- Hint: constant H : coeff_array_t := (to_signed(1, COEFF_WIDTH), to_signed(2, COEFF_WIDTH), ...);
-    constant H : coeff_array_t := (others => to_signed(0, COEFF_WIDTH));  -- placeholder — replace this
+    constant H : coeff_array_t := (others => to_signed(0, COEFF_WIDTH));  -- placeholder - replace this
 
     type sample_array_t is array (0 to NUM_TAPS-1) of signed(DATA_WIDTH-1 downto 0);
     signal taps : sample_array_t := (others => (others => '0'));
@@ -48,7 +48,7 @@ architecture rtl of fir5_triangular is
     signal y_s : signed(SUM_WIDTH-1 downto 0);
 begin
 
-    -- TODO: tapped delay line — on rising_edge(clk):
+    -- TODO: tapped delay line - on rising_edge(clk):
     --   taps(0) <= signed(x_in);
     --   for i in 1 to NUM_TAPS-1 loop
     --       taps(i) <= taps(i-1);

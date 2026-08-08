@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- COURSEWORK — a 3x3 window over a pixel stream.
+-- COURSEWORK - a 3x3 window over a pixel stream.
 --
 -- Two line buffers are already instantiated for you, so three vertically
 -- adjacent pixels are available every cycle: the one arriving, the one

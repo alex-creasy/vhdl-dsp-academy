@@ -8,7 +8,7 @@ use ieee.std_logic_1164.all;
 -- THE TRI-STATE TRICK: `pin(i) <= data_out(i) when dir(i)='1' else 'Z';`
 -- drives the pin only when configured as an output; otherwise it releases
 -- the line to 'Z' (high-impedance) so something external can drive it
--- without contention. `std_logic` is a RESOLVED type — VHDL knows how to
+-- without contention. `std_logic` is a RESOLVED type - VHDL knows how to
 -- combine a 'Z' from this entity with a real driven value from outside
 -- into one sensible result, which is exactly what makes a shared,
 -- bidirectional `inout` pin possible at all.

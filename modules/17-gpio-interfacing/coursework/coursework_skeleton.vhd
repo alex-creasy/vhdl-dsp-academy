@@ -1,10 +1,10 @@
 -- ============================================================
 -- COURSEWORK: Debounced Button Toggles an LED
--- Module 17 — GPIO Interfacing
+-- Module 17 - GPIO Interfacing
 --
 -- A very small, very real embedded pattern: read a noisy mechanical
 -- button through Example 2's debounce_filter (already instantiated for
--- you below), then implement EDGE DETECTION on the clean signal — toggle
+-- you below), then implement EDGE DETECTION on the clean signal - toggle
 -- an output register on every clean 0->1 transition, ignoring the level
 -- itself. This is exactly how a real "press to toggle" button (a power
 -- switch, a mode button) is built: the debounced LEVEL isn't what you

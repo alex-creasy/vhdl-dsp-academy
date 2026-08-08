@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — exhaustive, golden-model testbench for
+-- REFERENCE SOLUTION - exhaustive, golden-model testbench for
 -- priority_encoder4. Try writing your own first (coursework_tb_skeleton.vhd).
 -- ============================================================
 

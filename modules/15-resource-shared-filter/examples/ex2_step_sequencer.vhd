@@ -1,7 +1,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 
--- The CONTROL half of the pattern, isolated from any real datapath —
+-- The CONTROL half of the pattern, isolated from any real datapath -
 -- exactly Module 3's two-process FSM style, sequencing through 3 steps
 -- on a start pulse, then signalling done. step_idx and step_valid are
 -- exactly what the coursework uses to drive shared_multiplier's `sel`

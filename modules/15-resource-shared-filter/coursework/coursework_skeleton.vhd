@@ -1,19 +1,19 @@
 -- ============================================================
 -- CAPSTONE COURSEWORK: FSM-Controlled, Resource-Shared 3-Tap Filter
--- Module 15 — Resource-Shared, FSM-Controlled Filter
+-- Module 15 - Resource-Shared, FSM-Controlled Filter
 --
 -- Combines Example 1's shared-multiplier idea with Example 2's FSM
 -- control pattern into a complete filter: given three samples directly
--- (x0, x1, x2 — a single-shot computation, not a continuous stream) and
+-- (x0, x1, x2 - a single-shot computation, not a continuous stream) and
 -- a start pulse, sequences through all 3 taps using ONE multiplier and
--- ONE accumulator, asserting `done` with the final result — computing
+-- ONE accumulator, asserting `done` with the final result - computing
 -- h[0]*x0 + h[1]*x1 + h[2]*x2 for the same h=[1,2,1] kernel from
 -- Module 7, just built with a single shared multiplier instead of
 -- three parallel ones.
 --
 -- This ties together nearly the whole course: Module 3's two-process
 -- FSM style, Module 5's fixed-point reasoning, Module 6's MAC shape,
--- and Module 7's filter coefficients — as one resource-conscious design.
+-- and Module 7's filter coefficients - as one resource-conscious design.
 --
 -- The FSM (state register + next-state logic) is given, matching
 -- Example 2 exactly. Fill in the datapath TODOs.
@@ -81,7 +81,7 @@ begin
         end case;
     end process p_next;
 
-    -- TODO: the shared datapath mux — select which sample and which
+    -- TODO: the shared datapath mux - select which sample and which
     -- coefficient feed the ONE multiplier, based on the current state:
     --   state = S_MAC0 -> x0_s, H0
     --   state = S_MAC1 -> x1_s, H1
@@ -98,7 +98,7 @@ begin
     --   if reset='1': acc <= (others => '0')
     --   elsif state=S_IDLE and start='1': acc <= (others => '0')   -- clear for a new computation
     --   elsif state is S_MAC0, S_MAC1, or S_MAC2: acc <= acc + resize(product, ACC_WIDTH)
-    --   (otherwise: hold acc unchanged — no explicit action needed)
+    --   (otherwise: hold acc unchanged - no explicit action needed)
 
 
     y_out <= std_logic_vector(acc);

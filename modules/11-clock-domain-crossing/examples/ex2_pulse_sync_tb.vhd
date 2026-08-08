@@ -3,11 +3,11 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- Two genuinely independent clocks with unrelated periods (10 ns and 6 ns
--- — not simple multiples of each other), which is what makes this a
+-- - not simple multiples of each other), which is what makes this a
 -- meaningful cross-domain test rather than same-clock logic. Rather than
 -- pin down an exact expected cycle (fragile and not really the point of
 -- CDC verification), this counts how many pulse_out events occur over a
--- generous window and checks it's exactly 1 — the property that actually
+-- generous window and checks it's exactly 1 - the property that actually
 -- matters: the single source event produces exactly one destination
 -- event, neither lost nor duplicated.
 
@@ -22,7 +22,7 @@ architecture sim of pulse_sync_tb is
     signal pulse_count : integer := 0;
 begin
     clk_src <= not clk_src after 5 ns;  -- 10 ns period
-    clk_dst <= not clk_dst after 3 ns;  -- 6 ns period — deliberately unrelated to clk_src
+    clk_dst <= not clk_dst after 3 ns;  -- 6 ns period - deliberately unrelated to clk_src
 
     dut: entity work.pulse_sync
         port map (clk_src => clk_src, pulse_in => pulse_in, clk_dst => clk_dst, pulse_out => pulse_out);

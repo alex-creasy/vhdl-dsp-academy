@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Pipelined MAC with valid_in/valid_out
+-- REFERENCE SOLUTION - Pipelined MAC with valid_in/valid_out
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

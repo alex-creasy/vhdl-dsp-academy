@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — 4-bit Universal Shift Register
+-- REFERENCE SOLUTION - 4-bit Universal Shift Register
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

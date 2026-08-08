@@ -5,19 +5,19 @@ use ieee.numeric_std.all;
 -- Direct Digital Synthesis (DDS): the standard hardware technique for
 -- generating a sine wave. A free-running "phase accumulator" (just
 -- another counter, exactly Module 2/8's pattern) increments every cycle
--- by phase_inc and wraps around — its top bits index a precomputed sine
+-- by phase_inc and wraps around - its top bits index a precomputed sine
 -- lookup table (ROM). Frequency is controlled purely by phase_inc: a
 -- bigger increment wraps around faster, producing a higher frequency,
 -- with no change to the hardware itself.
 --
 -- This 16-entry table is small and hardcoded here purely to keep this a
--- clean teaching example — real DDS cores typically use much larger
+-- clean teaching example - real DDS cores typically use much larger
 -- tables (or exploit sine's quarter-wave symmetry to store just 1/4 of a
 -- cycle) for finer frequency/amplitude resolution.
 --
 -- Note the direct connection to Module 10: CORDIC is essentially an
 -- ALTERNATIVE way to get sin/cos values, computed iteratively rather than
--- looked up — the two techniques solve the same problem with a different
+-- looked up - the two techniques solve the same problem with a different
 -- hardware/precision/resource trade-off.
 
 entity dds_sine_gen is

@@ -6,7 +6,7 @@
 -- structure that dwarfs anything else in this course. This is the
 -- honest middle ground -- a FIXED, tiny 4-point FFT, small enough to
 -- trace on paper, using only the twiddle factors
--- W^0=1 and W^1=-j — both of which need NO real multiplier at all
+-- W^0=1 and W^1=-j - both of which need NO real multiplier at all
 -- (multiplying by -j is just a real/imaginary swap-and-negate), keeping
 -- this consistent with the course's recurring "no multiplier where
 -- possible" theme (Module 8's leaky integrator, Module 9's CIC, Module
@@ -18,13 +18,13 @@
 --   X0 = E0 + O0   (real)         X2 = E0 - O0   (real)
 --   X1 = E1 - j*O1  -> (re,im) = (E1, -O1)
 --   X3 = E1 + j*O1  -> (re,im) = (E1,  O1)
--- This is exactly the direct 4-point DFT, algebraically simplified —
+-- This is exactly the direct 4-point DFT, algebraically simplified -
 -- not an approximation. Verified independently in Python against
 -- cmath's DFT definition (see fft4_radix2_tb.vhd's header comment for
 -- the specific numbers).
 --
 -- Structure: a genuine 2-stage pipeline (Module 6's lesson, applied
--- here) — stage 1 registers E0/E1/O0/O1, stage 2 combines them into
+-- here) - stage 1 registers E0/E1/O0/O1, stage 2 combines them into
 -- the four output bins. Latency is 2 cycles from when x0..x3 are
 -- presented with start='1'; done pulses high on the cycle the outputs
 -- are valid.
@@ -50,10 +50,10 @@ entity fft4_radix2 is
         start : in  std_logic;                                        -- pulse: x0..x3 valid this cycle
         x0, x1, x2, x3 : in  std_logic_vector(DATA_WIDTH-1 downto 0);  -- real-valued input samples x[0..3]
 
-        X0_re : out std_logic_vector(OUT_WIDTH-1 downto 0);  -- bin 0 — always purely real for real input
+        X0_re : out std_logic_vector(OUT_WIDTH-1 downto 0);  -- bin 0 - always purely real for real input
         X1_re : out std_logic_vector(OUT_WIDTH-1 downto 0);
         X1_im : out std_logic_vector(OUT_WIDTH-1 downto 0);
-        X2_re : out std_logic_vector(OUT_WIDTH-1 downto 0);  -- bin 2 — always purely real for real input
+        X2_re : out std_logic_vector(OUT_WIDTH-1 downto 0);  -- bin 2 - always purely real for real input
         X3_re : out std_logic_vector(OUT_WIDTH-1 downto 0);
         X3_im : out std_logic_vector(OUT_WIDTH-1 downto 0);
         done  : out std_logic                                 -- pulses high 2 cycles after start

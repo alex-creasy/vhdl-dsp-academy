@@ -4,7 +4,7 @@ use ieee.numeric_std.all;
 
 -- With PHASE_WIDTH=8 and phase_inc=16, the top-4-bit LUT index advances
 -- by exactly 1 every cycle (16 = 2^4, landing exactly on a table-index
--- boundary) — a full 16-step sine cycle, then wraps back to the start.
+-- boundary) - a full 16-step sine cycle, then wraps back to the start.
 
 entity dds_sine_gen_tb is
 end entity dds_sine_gen_tb;

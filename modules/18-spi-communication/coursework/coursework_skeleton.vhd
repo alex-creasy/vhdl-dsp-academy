@@ -1,16 +1,16 @@
 -- ============================================================
 -- COURSEWORK: Connect an SPI Master to an SPI Slave
--- Module 18 — SPI Communication
+-- Module 18 - SPI Communication
 --
 -- Wire Example 1 (spi_master) directly to Example 2 (spi_slave_loopback):
 -- sclk, mosi, and cs_n flow master-to-slave; miso flows the OTHER way,
--- slave-to-master — the only signal that goes "against" the master's own
+-- slave-to-master - the only signal that goes "against" the master's own
 -- direction, same shape of rule as Module 12's AXI-Stream TREADY.
 --
 -- Because SPI is genuinely full-duplex, this single connected transfer
 -- moves data BOTH ways at once: the master's tx_data ends up in the
 -- slave's received_data, and the slave's preload_data ends up in the
--- master's rx_data — in the very same 8 clocks.
+-- master's rx_data - in the very same 8 clocks.
 --
 -- Fill in the TODOs below. Do not edit coursework_tb.vhd.
 -- Target time: ~25 minutes.

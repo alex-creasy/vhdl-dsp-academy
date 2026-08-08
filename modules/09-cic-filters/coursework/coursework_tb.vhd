@@ -4,7 +4,7 @@ use ieee.numeric_std.all;
 
 -- Feeds x = 1,2,3,4,5,6,7,8 with R=4. Expected outputs (see the boxcar
 -- equivalence noted in the coursework spec): 1+2+3+4=10 at edge 4, then
--- 5+6+7+8=26 at edge 8 — with valid_out high only on those two edges.
+-- 5+6+7+8=26 at edge 8 - with valid_out high only on those two edges.
 
 entity cic_decimator_tb is
 end entity cic_decimator_tb;

@@ -14,7 +14,7 @@ use ieee.numeric_std.all;
 --   "11"    -100   -100
 --   "10"    +100   -100
 --
--- QPSK is "constant envelope" by design — every symbol has the same
+-- QPSK is "constant envelope" by design - every symbol has the same
 -- amplitude (100 here), only the phase (which quadrant I/Q lands in)
 -- differs. There is no "zero" or "idle" symbol; every 2-bit input maps
 -- to a genuine, full-amplitude point.

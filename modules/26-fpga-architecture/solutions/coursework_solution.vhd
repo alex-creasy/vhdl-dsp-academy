@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- REFERENCE SOLUTION — a full adder built from two look-up tables.
+-- REFERENCE SOLUTION - a full adder built from two look-up tables.
 --
 -- A one-bit full adder takes a, b and a carry-in, and produces a sum
 -- and a carry-out. On an FPGA that is two LUTs: one holding the truth

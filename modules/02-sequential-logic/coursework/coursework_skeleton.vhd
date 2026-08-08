@@ -1,6 +1,6 @@
 -- ============================================================
 -- COURSEWORK: 4-bit Universal Shift Register
--- Module 02 — Signals, Processes & Sequential Logic
+-- Module 02 - Signals, Processes & Sequential Logic
 --
 -- Fill in the TODOs below. Do not edit coursework_tb.vhd.
 -- See the app (Coursework tab) for the full spec.
@@ -33,24 +33,24 @@ begin
             else
                 case mode is
                     when "00" =>
-                        -- TODO: hold — q_i stays the same
+                        -- TODO: hold - q_i stays the same
                         null;
 
                     when "01" =>
-                        -- TODO: shift right — serial_in enters the MSB (bit 3),
+                        -- TODO: shift right - serial_in enters the MSB (bit 3),
                         -- every other bit moves one position toward bit 0,
                         -- old bit 0 is discarded.
                         -- Hint: q_i <= serial_in & q_i(3 downto 1);
                         null;
 
                     when "10" =>
-                        -- TODO: shift left — serial_in enters the LSB (bit 0),
+                        -- TODO: shift left - serial_in enters the LSB (bit 0),
                         -- every other bit moves one position toward bit 3,
                         -- old bit 3 is discarded.
                         null;
 
                     when others =>  -- "11"
-                        -- TODO: parallel load — q_i <= parallel_in
+                        -- TODO: parallel load - q_i <= parallel_in
                         null;
                 end case;
             end if;

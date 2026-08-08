@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Round-Trip Request/Acknowledge Handshake
+-- REFERENCE SOLUTION - Round-Trip Request/Acknowledge Handshake
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

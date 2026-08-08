@@ -4,7 +4,7 @@ use ieee.std_logic_1164.all;
 -- Rather than pre-computing an exact cycle number for the ack window
 -- (fragile across three layered FSMs), this testbench REACTS to the bus:
 -- the moment it observes sda go to 'Z' (Example 2 releasing it for the ack
--- bit), it latches low and stays there — always well before the actual
+-- bit), it latches low and stays there - always well before the actual
 -- sampling instant, since Example 2 releases a full bit-period before it
 -- samples. This is robust to exactly how many cycles the full sequence
 -- takes.
@@ -70,7 +70,7 @@ begin
         end if;
 
         if ack_received = '1' then
-            report "PASS: ack_received='1' — the released ack bit was correctly pulled low and sampled";
+            report "PASS: ack_received='1' - the released ack bit was correctly pulled low and sampled";
             pass_count := pass_count + 1;
         else
             report "FAIL: expected ack_received='1'" severity error;

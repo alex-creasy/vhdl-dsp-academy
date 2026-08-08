@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — the output stage of a 4-point FFT
+-- REFERENCE SOLUTION - the output stage of a 4-point FFT
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 --
 -- Six lines, and not a multiplier among them. That is the point of the

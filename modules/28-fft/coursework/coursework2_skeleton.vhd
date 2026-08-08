@@ -1,5 +1,5 @@
 -- ============================================================
--- COURSEWORK 2 — a bit-reversed address generator
+-- COURSEWORK 2 - a bit-reversed address generator
 --
 -- An FFT reads its input in bit-reversed order: for N=8 that is
 -- 0, 4, 2, 6, 1, 5, 3, 7. Not a convention -- it falls out of splitting

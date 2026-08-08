@@ -1,12 +1,12 @@
 -- ============================================================
--- BONUS / STRETCH — the QPSK carrier-mixing stage Module 14's theory
+-- BONUS / STRETCH - the QPSK carrier-mixing stage Module 14's theory
 -- (section 14.4) explicitly left unbuilt: tx[n] = I[n]*cos(...) - Q[n]*sin(...)
 --
 -- Module 14 built the complete baseband I/Q stage (mapper + pulse
 -- shaping) and stopped there, explaining that mixing pulse-shaped I/Q
 -- against DDS-generated carrier samples across many cycles crosses into
 -- harder-to-verify territory. This module takes JUST the mixing
--- equation itself in isolation — given I, Q, cos, sin samples from
+-- equation itself in isolation - given I, Q, cos, sin samples from
 -- wherever they come from (Module 14's FIR outputs and Module 13's DDS,
 -- in a real chain), compute the combination. That's a small, genuinely
 -- hand-verifiable piece, structurally identical to Module 6's MAC
@@ -18,7 +18,7 @@
 -- OUT_WIDTH = 2*DATA_WIDTH + 1 (Module 5's "+1 bit per operation" rule,
 -- reapplied here).
 --
--- IMPORTANT — READ BEFORE TRUSTING THIS: this file has NOT been run
+-- IMPORTANT - READ BEFORE TRUSTING THIS: this file has NOT been run
 -- through Vivado/xsim (written in an environment without Vivado
 -- available). The expected testbench values were independently checked
 -- with plain Python (I*cos - Q*sin); the VHDL itself hasn't been

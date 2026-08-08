@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — 5-tap FIR Filter, h = [1, 2, 3, 2, 1]
+-- REFERENCE SOLUTION - 5-tap FIR Filter, h = [1, 2, 3, 2, 1]
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

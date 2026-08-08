@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Same exhaustive test as Example 1, refactored to use a "golden model" —
+-- Same exhaustive test as Example 1, refactored to use a "golden model" -
 -- an independent reference implementation (here, three small pure
 -- functions) that computes the expected result, rather than repeating the
 -- comparison logic inline. This scales much better once expected-value
@@ -18,7 +18,7 @@ architecture sim of comparator2_function_tb is
     signal pass_count, fail_count : integer := 0;
 
     -- Golden-model functions: a `function` returns a value and (by
-    -- convention) has no side effects — contrast with the `procedure`
+    -- convention) has no side effects - contrast with the `procedure`
     -- pattern used in earlier modules' `check(...)` helpers, which drove
     -- signals and reported directly rather than returning a value.
     function expected_eq(x, y : integer) return std_logic is

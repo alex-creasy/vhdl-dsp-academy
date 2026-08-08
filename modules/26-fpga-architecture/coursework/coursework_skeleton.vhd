@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- COURSEWORK — build a full adder out of nothing but look-up tables.
+-- COURSEWORK - build a full adder out of nothing but look-up tables.
 --
 -- A one-bit full adder takes a, b and a carry-in, and produces a sum
 -- and a carry-out. On an FPGA that is two LUTs: one holding the truth

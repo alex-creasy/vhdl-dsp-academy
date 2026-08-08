@@ -99,7 +99,7 @@ begin
         end if;
 
         if gap_ok then
-            report "PASS: one result every 5 clocks — the cost of sharing";
+            report "PASS: one result every 5 clocks - the cost of sharing";
             pass_count := pass_count + 1;
         else
             fail_count := fail_count + 1;
@@ -113,7 +113,7 @@ begin
         end if;
 
         if seen = 9 then
-            report "PASS: 9 results in 45 clocks — 45/5, as advertised";
+            report "PASS: 9 results in 45 clocks - 45/5, as advertised";
             pass_count := pass_count + 1;
         else
             report "FAIL: " & integer'image(seen) &

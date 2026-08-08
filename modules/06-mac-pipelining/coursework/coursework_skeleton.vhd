@@ -1,14 +1,14 @@
 -- ============================================================
 -- COURSEWORK: Pipelined MAC with a valid_in / valid_out handshake
--- Module 06 — MAC Units & Pipelining
+-- Module 06 - MAC Units & Pipelining
 --
 -- Extends Example 2's pipelining pattern: instead of a plain `enable`
 -- that just gates accumulation, this version uses `valid_in` (same idea,
--- standard streaming-datapath naming) AND exposes `valid_out` — a
+-- standard streaming-datapath naming) AND exposes `valid_out` - a
 -- REGISTERED signal telling downstream logic exactly when `acc` reflects
 -- a genuinely fresh accumulation, correctly delayed by the same 2 cycles
 -- as the data itself. This exact pattern (a valid signal pipelined in
--- lockstep with data) is precisely what AXI4-Stream's `tvalid` does —
+-- lockstep with data) is precisely what AXI4-Stream's `tvalid` does -
 -- Module 12 will feel very familiar once you've built this.
 --
 -- Stage 1 (given, complete) mirrors Example 2 exactly. Fill in Stage 2.
@@ -48,7 +48,7 @@ begin
     b_s <= signed(b);
     product_comb <= a_s * b_s;
 
-    -- stage 1: given, complete — same shape as Example 2
+    -- stage 1: given, complete - same shape as Example 2
     stage1: process (clk)
     begin
         if rising_edge(clk) then
@@ -65,7 +65,7 @@ begin
     --       if valid_stage1 = '1' then
     --           acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
     --       end if;
-    --       valid_out_i <= valid_stage1;   -- ALWAYS propagate, regardless of its value —
+    --       valid_out_i <= valid_stage1;   -- ALWAYS propagate, regardless of its value -
     --                                       -- this is what makes valid_out a correctly
     --                                       -- pipelined (2-cycle-delayed) copy of valid_in.
     --   end if;

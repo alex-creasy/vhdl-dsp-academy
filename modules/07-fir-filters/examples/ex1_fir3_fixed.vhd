@@ -2,13 +2,13 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- A 3-tap FIR filter implementing h = [1, 2, 1] — a classic simple
+-- A 3-tap FIR filter implementing h = [1, 2, 1] - a classic simple
 -- "triangular" smoothing kernel. y[n] = h0*x[n] + h1*x[n-1] + h2*x[n-2].
 --
 -- Coefficients and samples are treated as plain signed integers here
 -- (not tied to a specific Q format) purely to keep this first example
--- easy to hand-verify — same "the MAC doesn't care where the binary
--- point is" idea from Modules 5–6.
+-- easy to hand-verify - same "the MAC doesn't care where the binary
+-- point is" idea from Modules 5-6.
 
 entity fir3_fixed is
     port (
@@ -44,7 +44,7 @@ begin
     p1 <= x1 * H1;
     p2 <= x2 * H2;
 
-    -- widen UP (always safe — sign-extension never loses information)
+    -- widen UP (always safe - sign-extension never loses information)
     -- to a common width with headroom before summing
     y_s <= resize(p0, 12) + resize(p1, 12) + resize(p2, 12);
     y_out <= std_logic_vector(y_s);

@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Hand-drives sclk/mosi directly (this entity has no clock of its own —
+-- Hand-drives sclk/mosi directly (this entity has no clock of its own -
 -- it's clocked entirely by whatever a master supplies), preloads 0x7E, and
 -- shifts in 0x3D one bit at a time. Verified by hand: after 8 clocks the
 -- shift register has been entirely displaced by the incoming byte
@@ -55,7 +55,7 @@ begin
         end loop;
 
         if to_integer(unsigned(received_data)) = 16#3D# then
-            report "PASS: received_data=0x3D after 8 clocks — the mosi byte fully shifted in";
+            report "PASS: received_data=0x3D after 8 clocks - the mosi byte fully shifted in";
             pass_count <= pass_count + 1;
         else
             report "FAIL: expected received_data=0x3D, got " & integer'image(to_integer(unsigned(received_data)))

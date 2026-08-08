@@ -4,14 +4,14 @@ use ieee.numeric_std.all;
 
 -- A generic multiply-accumulate unit: y <= y + (a * b), gated by `enable`,
 -- resettable via `clear`. Full precision is kept in the accumulator (the
--- product is never rounded before adding) — accumulate at full precision
+-- product is never rounded before adding) - accumulate at full precision
 -- and round only once, at the very end, if/when you need to. Rounding
 -- every intermediate step compounds error across every accumulation.
 
 entity mac_unit is
     generic (
         DATA_WIDTH : integer := 8;   -- width of each input operand
-        ACC_WIDTH  : integer := 24   -- accumulator width — generous headroom by design
+        ACC_WIDTH  : integer := 24   -- accumulator width - generous headroom by design
     );
     port (
         clk    : in  std_logic;

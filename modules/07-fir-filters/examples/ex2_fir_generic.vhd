@@ -3,13 +3,13 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- The SAME h = [1, 2, 1] filter as Example 1, but built structurally so
--- the tap count, data width, and coefficient width are all generics —
+-- the tap count, data width, and coefficient width are all generics -
 -- one multiplier per tap is instantiated with a `for...generate` loop
 -- instead of being hand-written three times. This is the pattern the
 -- coursework asks you to reapply for a different (5-tap) kernel.
 --
 -- Coefficients are still hardcoded inside the architecture for this
--- example (not passed in as a generic) — parameterizing tap COUNT and
+-- example (not passed in as a generic) - parameterizing tap COUNT and
 -- widths already covers the main new idea (generate); parameterizing
 -- coefficient VALUES too adds real VHDL complexity (array-typed generics)
 -- for limited extra teaching value at this stage.
@@ -25,7 +25,7 @@ entity fir_generic is
         x_in  : in  std_logic_vector(DATA_WIDTH-1 downto 0);
         -- generous, always-safe width: one extra bit of headroom per tap,
         -- more than covers the true worst case (which only needs
-        -- ceil(log2(NUM_TAPS)) extra bits) — simple to reason about at
+        -- ceil(log2(NUM_TAPS)) extra bits) - simple to reason about at
         -- the cost of a few unused bits; production code would use the
         -- tighter bound.
         y_out : out std_logic_vector(DATA_WIDTH+COEFF_WIDTH+NUM_TAPS-1 downto 0)
@@ -57,12 +57,12 @@ begin
         end if;
     end process;
 
-    -- one multiplier per tap — built with generate rather than hand-written
+    -- one multiplier per tap - built with generate rather than hand-written
     gen_mults: for i in 0 to NUM_TAPS-1 generate
         products(i) <= taps(i) * H(i);
     end generate gen_mults;
 
-    -- sum all products — a process with a loop is simplest and perfectly
+    -- sum all products - a process with a loop is simplest and perfectly
     -- synthesizable; an adder TREE (better for timing at high tap counts)
     -- is a natural next step once you're deliberately optimizing critical path
     sum_proc: process (products)

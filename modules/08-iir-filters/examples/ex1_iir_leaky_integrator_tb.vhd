@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- Feeds a constant step input (x=100) and verifies the classic
--- exponential-approach step response of a stable 1st-order IIR — each
+-- exponential-approach step response of a stable 1st-order IIR - each
 -- step should move noticeably closer to 100 without ever overshooting or
 -- diverging.
 

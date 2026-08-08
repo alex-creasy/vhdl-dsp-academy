@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 
 -- Changes async_in at an arbitrary time NOT aligned to clk_dst's edges
 -- (representing it genuinely coming from an unrelated clock domain), then
--- waits a generous number of clk_dst cycles before checking — robust
+-- waits a generous number of clk_dst cycles before checking - robust
 -- "eventually settles correctly" verification, deliberately not pinned to
 -- an exact cycle count, since exact cross-domain timing isn't the point
 -- here (see the design file's comments on what simulation can and can't

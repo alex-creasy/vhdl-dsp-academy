@@ -36,7 +36,7 @@ begin
         wait until rising_edge(clk); wait for 1 ns;  -- reset pulse
         reset <= '0';
 
-        -- keep downstream NOT ready for a few cycles — data must hold at 0
+        -- keep downstream NOT ready for a few cycles - data must hold at 0
         m_tready <= '0';
         wait until rising_edge(clk); wait for 1 ns;
         check(0, "tready=0, holding");
@@ -45,7 +45,7 @@ begin
         wait until rising_edge(clk); wait for 1 ns;
         check(0, "tready=0, still holding after 3 stalled cycles");
 
-        -- now allow transfers — should advance one per cycle
+        -- now allow transfers - should advance one per cycle
         m_tready <= '1';
         wait until rising_edge(clk); wait for 1 ns;
         check(1, "tready=1, first transfer accepted, advanced to 1");

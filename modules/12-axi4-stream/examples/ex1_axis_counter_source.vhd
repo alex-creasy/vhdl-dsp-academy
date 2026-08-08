@@ -7,12 +7,12 @@ use ieee.numeric_std.all;
 -- entity is driving data outward, downstream). m_tvalid/m_tready/m_tdata
 -- are exactly the industry-standard names for the valid/ready/data
 -- signals you've already been using since Module 6 (valid_out) and
--- Module 9 (valid_out again) — AXI4-Stream is largely that same idea,
+-- Module 9 (valid_out again) - AXI4-Stream is largely that same idea,
 -- formalized with standard names, plus ONE new piece: TREADY.
 --
 -- THE CORE RULE: a transfer happens on any cycle where BOTH tvalid AND
 -- tready are high, simultaneously. If tready is low, the source must
--- HOLD tdata/tvalid stable — never drop or advance data while waiting.
+-- HOLD tdata/tvalid stable - never drop or advance data while waiting.
 -- That's exactly what `count` not advancing (below) implements.
 
 entity axis_counter_source is
@@ -44,7 +44,7 @@ begin
                 if valid_reg = '1' and m_tready = '1' then
                     count <= count + 1;  -- ONLY advance once the current value was actually accepted
                 end if;
-                -- if m_tready='0': count and valid_reg both hold — correct backpressure behaviour
+                -- if m_tready='0': count and valid_reg both hold - correct backpressure behaviour
             end if;
         end if;
     end process;

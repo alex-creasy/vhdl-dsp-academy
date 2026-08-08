@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Single-Stage CIC Decimator (R=4)
+-- REFERENCE SOLUTION - Single-Stage CIC Decimator (R=4)
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

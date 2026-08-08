@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- Adds two Q2.6 signed values (8 bits: 2 integer incl. sign, 6 fractional)
--- and widens the output to Q3.6 (9 bits) — one extra integer bit — so the
+-- and widens the output to Q3.6 (9 bits) - one extra integer bit - so the
 -- result can NEVER overflow, no matter what the inputs are. This is the
 -- "just make it wider" strategy for handling bit growth: safe, but the
 -- output width keeps growing every time you add another stage, which is

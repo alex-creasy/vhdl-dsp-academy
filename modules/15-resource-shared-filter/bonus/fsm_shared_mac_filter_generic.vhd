@@ -1,22 +1,22 @@
 -- ============================================================
--- BONUS / STRETCH REFERENCE — Generalized NUM_TAPS resource-shared filter
+-- BONUS / STRETCH REFERENCE - Generalized NUM_TAPS resource-shared filter
 --
 -- This is Module 15's own coursework stretch goal, worked as a reference:
 -- the fixed S_MAC0/S_MAC1/S_MAC2 named states are replaced by a single
 -- counter-driven state variable, and the tap count is promoted to a real
--- NUM_TAPS generic — so the same design handles a 3-tap OR 5-tap (or any
+-- NUM_TAPS generic - so the same design handles a 3-tap OR 5-tap (or any
 -- other length) kernel just by changing a generic and the H array, with
 -- no restructuring of the FSM or datapath needed.
 --
 -- State encoding (an integer, not an enumerated type, so it can range
 -- over a generic-controlled bound):
 --   0            = IDLE   (waiting for start)
---   1..NUM_TAPS  = MAC step for tap (state-1) — mux selects x(state-1)/H(state-1)
+--   1..NUM_TAPS  = MAC step for tap (state-1) - mux selects x(state-1)/H(state-1)
 --   NUM_TAPS+1   = DONE    (result valid on y_out for one cycle, then back to IDLE)
 --
--- IMPORTANT — READ BEFORE TRUSTING THIS: every other file in this course
+-- IMPORTANT - READ BEFORE TRUSTING THIS: every other file in this course
 -- was hand-verified by actually running it through Vivado's xsim. This
--- file was NOT — it was written in an environment without Vivado
+-- file was NOT - it was written in an environment without Vivado
 -- available. The expected testbench values below were checked
 -- independently with a plain Python calculation (sum of h[k]*x[k]), so
 -- the ARITHMETIC is right, but the VHDL itself hasn't been compiled or

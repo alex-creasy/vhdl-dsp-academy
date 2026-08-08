@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — complex multiplier in three real multiplies
+-- REFERENCE SOLUTION - complex multiplier in three real multiplies
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 --
 -- Three multiplies where the definition needs four. Verified against

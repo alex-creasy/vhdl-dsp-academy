@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Structural 4-bit Ripple-Carry Adder
+-- REFERENCE SOLUTION - Structural 4-bit Ripple-Carry Adder
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- This is here for after, or if you get properly stuck.
 -- ============================================================
@@ -25,7 +25,7 @@ end architecture dataflow;
 
 
 -- ------------------------------------------------------------
--- 2) full_adder — structural, from two half_adders + OR gate
+-- 2) full_adder - structural, from two half_adders + OR gate
 -- ------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -59,7 +59,7 @@ end architecture structural;
 
 
 -- ------------------------------------------------------------
--- 3) ripple_adder4 — four full_adders, carry chained
+-- 3) ripple_adder4 - four full_adders, carry chained
 -- ------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -97,7 +97,7 @@ end architecture structural;
 
 -- ------------------------------------------------------------
 -- Alternative for step 3 using VHDL-2008 generate (worth comparing
--- once you've got the explicit version working — same result, scales
+-- once you've got the explicit version working - same result, scales
 -- better, and previews the 'for...generate' pattern you'll reuse
 -- constantly in the DSP modules for taps/stages):
 --

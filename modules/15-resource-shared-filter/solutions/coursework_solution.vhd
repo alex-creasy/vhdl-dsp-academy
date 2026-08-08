@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — FSM-Controlled, Resource-Shared 3-Tap Filter
+-- REFERENCE SOLUTION - FSM-Controlled, Resource-Shared 3-Tap Filter
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — 3-Stage CORDIC Cascade
+-- REFERENCE SOLUTION - 3-Stage CORDIC Cascade
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

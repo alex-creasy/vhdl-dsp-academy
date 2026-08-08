@@ -61,7 +61,7 @@ begin
 
         wait until rising_edge(clk); wait for 1 ns;  -- let it settle back to idle
 
-        -- run 2 — reusing the same shared multiplier and accumulator
+        -- run 2 - reusing the same shared multiplier and accumulator
         x0 <= std_logic_vector(to_signed(5, 8));
         x1 <= std_logic_vector(to_signed(5, 8));
         x2 <= std_logic_vector(to_signed(5, 8));

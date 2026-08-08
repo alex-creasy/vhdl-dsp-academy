@@ -35,7 +35,7 @@ architecture sim of bitrev_addr_tb is
     signal addr    : std_logic_vector(B-1 downto 0);
 
     type int_array is array (natural range <>) of integer;
-    -- 0, 4, 2, 6, 1, 5, 3, 7 — from the recursion, not from a table.
+    -- 0, 4, 2, 6, 1, 5, 3, 7 - from the recursion, not from a table.
     constant ORDER : int_array(0 to 7) := (0, 4, 2, 6, 1, 5, 3, 7);
 begin
 
@@ -111,10 +111,10 @@ begin
         end loop;
 
         if perm_ok then
-            report "PASS: every address appears exactly once — it's a permutation";
+            report "PASS: every address appears exactly once - it's a permutation";
             pass_count := pass_count + 1;
         else
-            report "FAIL: the addresses are not a permutation — a sample is " &
+            report "FAIL: the addresses are not a permutation - a sample is " &
                    "being dropped and another read twice" severity error;
             fail_count := fail_count + 1;
         end if;

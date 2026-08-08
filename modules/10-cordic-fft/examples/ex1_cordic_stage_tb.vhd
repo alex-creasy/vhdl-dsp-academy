@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Rotates the vector (10, 0) — pointing along the x-axis, magnitude 10 —
+-- Rotates the vector (10, 0) - pointing along the x-axis, magnitude 10 -
 -- by one SHIFT=0 CORDIC stage (d='1'). Since SHIFT=0 needs no shift at
 -- all, this is exact integer arithmetic with zero rounding: no irrational
 -- numbers involved yet, so exact-equality checking is fully valid here
@@ -11,7 +11,7 @@ use ieee.numeric_std.all;
 --
 -- Expected: x_out = 10 - 0 = 10, y_out = 0 + 10 = 10. Worth checking by
 -- hand against real trig: the new vector (10,10) has magnitude 10*sqrt(2)
--- = 14.14 and angle exactly 45 degrees — precisely the arctan(2^0) = 45
+-- = 14.14 and angle exactly 45 degrees - precisely the arctan(2^0) = 45
 -- degree rotation this stage is supposed to perform, with the expected
 -- "gain > 1" side effect (magnitude grew from 10 to 14.14).
 
@@ -41,7 +41,7 @@ begin
         wait until rising_edge(clk); wait for 1 ns;
 
         if to_integer(signed(x_out)) = 10 and to_integer(signed(y_out)) = 10 then
-            report "PASS: (10,0) rotated to (10,10) — exactly 45 degrees, gain confirmed";
+            report "PASS: (10,0) rotated to (10,10) - exactly 45 degrees, gain confirmed";
             pass_count <= pass_count + 1;
         else
             report "FAIL: expected (10,10), got (" & integer'image(to_integer(signed(x_out))) &

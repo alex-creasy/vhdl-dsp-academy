@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- No new design file here — this testbench directly reuses
+-- No new design file here - this testbench directly reuses
 -- fir_generic FROM MODULE 7 (compile modules/07-fir-filters/examples/
 -- ex2_fir_generic.vhd alongside this file). This is deliberate: a real
 -- project accumulates a library of trusted, reusable blocks over time,
@@ -19,7 +19,7 @@ use ieee.numeric_std.all;
 -- where it belongs.
 --
 -- This demonstrates pulse shaping on ONE channel, using pre-chosen I
--- values directly — the coursework connects this to Example 1's actual
+-- values directly - the coursework connects this to Example 1's actual
 -- symbol mapper, adding the Q channel too.
 
 entity iq_pulse_shape_tb is

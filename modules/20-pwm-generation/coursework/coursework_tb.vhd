@@ -52,7 +52,7 @@ begin
 
         wait for 10 ns;
         if fail_count = 0 then
-            report "PASS: duty ramps 1..8 then bounces back down — the breathing pattern is correct";
+            report "PASS: duty ramps 1..8 then bounces back down - the breathing pattern is correct";
             report "ALL TESTS PASSED (" & integer'image(pass_count) & "/" & integer'image(pass_count) & ")" severity note;
         else
             report "TESTS FAILED: " & integer'image(fail_count) & " failing, " & integer'image(pass_count) & " passing"

@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- REFERENCE SOLUTION — generate the enable.
+-- REFERENCE SOLUTION - generate the enable.
 --
 -- The example showed a counter driven by an enable. This produces one:
 -- a strobe that is high for exactly one clock in every DIV, from a

@@ -3,12 +3,12 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- A CIC filter's COMB (differentiator) stage: y[n] = x[n] - x[n-M],
--- where M is the "differential delay" (almost always 1 or 2 in practice —
+-- where M is the "differential delay" (almost always 1 or 2 in practice -
 -- this example uses M=1). Structurally this is just a 1-deep delay line
 -- (Module 2/7's familiar pattern) feeding a subtraction. In a full CIC
 -- filter, comb stages run AFTER the rate change (Example 1's integrators
 -- run at the high input rate; comb stages run at the low, decimated
--- rate) — this standalone example just shows the comb operation itself,
+-- rate) - this standalone example just shows the comb operation itself,
 -- independent of any rate change, which is exactly how it's combined
 -- with decimation in this module's coursework.
 

@@ -1,6 +1,6 @@
 -- ============================================================
--- COURSEWORK: UART Loopback — Connect the Transmitter to the Receiver
--- Module 16 — UART Communication
+-- COURSEWORK: UART Loopback - Connect the Transmitter to the Receiver
+-- Module 16 - UART Communication
 --
 -- Wire Example 1 (uart_tx) directly into Example 2 (uart_rx): the tx
 -- output IS the rx input, a genuine single-wire serial loopback. This is

@@ -4,7 +4,7 @@ use ieee.numeric_std.all;
 
 -- Example 1's duty is fixed at elaboration time (a generic). A duty you
 -- can change WHILE running needs one more idea: if a new value lands
--- mid-period, applying it immediately can produce a "runt" pulse — part
+-- mid-period, applying it immediately can produce a "runt" pulse - part
 -- of the old duty, part of the new, neither one correct. The fix is
 -- DOUBLE-BUFFERING: latch new_duty into the register the counter actually
 -- compares against ONLY at the counter's own wraparound, so a change
@@ -38,7 +38,7 @@ begin
                 duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound
             else
                 counter <= counter + 1;
-                -- duty_reg intentionally NOT touched here — it holds steady
+                -- duty_reg intentionally NOT touched here - it holds steady
                 -- for the rest of the current period no matter what new_duty does
             end if;
         end if;

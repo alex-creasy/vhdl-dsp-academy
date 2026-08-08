@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- 3-stage pipeline: result takes 3 clock edges to fully propagate.
--- Expected (13, 162) — see the coursework spec for why this doesn't land
+-- Expected (13, 162) - see the coursework spec for why this doesn't land
 -- exactly on the "ideal" trig prediction (truncation in the shift-by-2 stage).
 
 entity cordic_3stage_tb is
@@ -31,7 +31,7 @@ begin
 
         wait until rising_edge(clk); wait for 1 ns;  -- stage 0 updated
         wait until rising_edge(clk); wait for 1 ns;  -- stage 1 updated
-        wait until rising_edge(clk); wait for 1 ns;  -- stage 2 updated — result ready
+        wait until rising_edge(clk); wait for 1 ns;  -- stage 2 updated - result ready
 
         if to_integer(signed(x_out)) = 13 and to_integer(signed(y_out)) = 162 then
             report "PASS: (100,0) rotated through 3 stages to (13,162)";

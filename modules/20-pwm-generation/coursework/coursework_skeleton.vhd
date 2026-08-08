@@ -1,8 +1,8 @@
 -- ============================================================
--- COURSEWORK: Breathing LED — a Duty Ramp Driving a Glitchless PWM
--- Module 20 — PWM Generation
+-- COURSEWORK: Breathing LED - a Duty Ramp Driving a Glitchless PWM
+-- Module 20 - PWM Generation
 --
--- Example 2's glitchless PWM core is already instantiated for you — your
+-- Example 2's glitchless PWM core is already instantiated for you - your
 -- job is the genuinely new piece: a small FSM that ramps a duty value up
 -- to PERIOD, back down to 0, and repeats (the classic "breathing LED"
 -- effect), feeding it into new_duty once per PWM period.
@@ -48,7 +48,7 @@ begin
         port map (clk => clk, reset => reset, new_duty => new_duty, pwm_out => pwm_out);
 
     -- TODO: a clocked process that, once per full PERIOD (use your own
-    -- ramp_counter — this component doesn't have access to pwm_glitchless's
+    -- ramp_counter - this component doesn't have access to pwm_glitchless's
     -- internal counter, so it tracks period boundaries independently):
     --   - counts ramp_counter 0 up to PERIOD-1, then wraps
     --   - at each wrap: if direction='1' (counting up), increment duty_val,

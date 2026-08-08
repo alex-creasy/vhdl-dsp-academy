@@ -4,7 +4,7 @@ use ieee.std_logic_1164.all;
 -- Two independent checks: (1) with every pin configured as an output,
 -- confirm the physical pin follows data_out immediately (it's a plain
 -- concurrent tri-state assignment, no clock involved); (2) with every pin
--- configured as an input, drive the pin externally (safe now — the DUT is
+-- configured as an input, drive the pin externally (safe now - the DUT is
 -- releasing every bit to 'Z') and confirm data_in_sync reflects it exactly
 -- 2 clock edges later, the double-flop synchronizer's known latency.
 
@@ -55,14 +55,14 @@ begin
         wait for 1 ns;
         check("output mode: pin follows data_out=0101", pin, std_logic_vector'("0101"), pass_count, fail_count);
 
-        -- Phase 2: every pin an input — DUT releases every bit to 'Z',
+        -- Phase 2: every pin an input - DUT releases every bit to 'Z',
         -- so the testbench can safely drive `pin` itself.
         dir <= "0000";
         wait until rising_edge(clk); wait for 1 ns;   -- let outputs release
 
         pin <= "1100";
         wait until rising_edge(clk); wait for 1 ns;   -- stage 1 samples
-        wait until rising_edge(clk); wait for 1 ns;   -- stage 2 samples — now visible
+        wait until rising_edge(clk); wait for 1 ns;   -- stage 2 samples - now visible
         check("input mode: data_in_sync follows pin=1100 after 2 edges", data_in_sync, std_logic_vector'("1100"), pass_count, fail_count);
 
         pin <= "0011";

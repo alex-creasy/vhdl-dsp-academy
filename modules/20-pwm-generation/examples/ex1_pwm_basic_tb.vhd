@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 
 -- Checks 3 full periods (24 cycles, PERIOD=8, DUTY=3): pwm_out should be
 -- high for exactly the first 3 cycles of every 8-cycle period, low for
--- the remaining 5 — verified cycle by cycle against (cycle mod PERIOD) <
+-- the remaining 5 - verified cycle by cycle against (cycle mod PERIOD) <
 -- DUTY.
 
 entity pwm_basic_tb is
@@ -33,7 +33,7 @@ begin
         for i in 0 to 23 loop
             wait until rising_edge(clk); wait for 1 ns;
             -- counter was forced to 0 by reset at the edge BEFORE this loop
-            -- started, then increments once per loop iteration from there —
+            -- started, then increments once per loop iteration from there -
             -- so the counter value visible at iteration i is (i+1) mod PERIOD,
             -- not i mod PERIOD.
             if ((i + 1) mod PERIOD) < DUTY then

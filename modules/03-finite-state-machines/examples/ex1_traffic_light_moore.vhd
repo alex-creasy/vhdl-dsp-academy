@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 
 -- Simplified for teaching FSM structure: cycles every clock edge, no timer.
 -- A real controller would gate each transition behind a counter (e.g. "stay
--- RED for 40 cycles") — straightforward to add once you've done Module 2's
+-- RED for 40 cycles") - straightforward to add once you've done Module 2's
 -- counter, but deliberately left out here so this example stays focused on
 -- the FSM structure itself.
 
@@ -34,7 +34,7 @@ begin
         end if;
     end process p_reg;
 
-    -- process 2: next-state logic (purely a function of state — no inputs here)
+    -- process 2: next-state logic (purely a function of state - no inputs here)
     p_next: process (state)
     begin
         case state is
@@ -44,7 +44,7 @@ begin
         end case;
     end process p_next;
 
-    -- Moore outputs: pure function of state, not of any input — this is
+    -- Moore outputs: pure function of state, not of any input - this is
     -- the defining trait of a Moore machine, and why it can be written as
     -- a plain concurrent assignment rather than living inside a process.
     red    <= '1' when state = S_RED    else '0';

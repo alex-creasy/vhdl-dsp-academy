@@ -6,12 +6,12 @@ use ieee.numeric_std.all;
 -- implicit feedback "gain" of exactly 1. Unlike Example 1 (where the
 -- shift keeps the feedback gain strictly less than 1, guaranteeing
 -- convergence), this filter has NOTHING pulling it back toward a stable
--- value — for any nonzero constant input, y grows without bound.
+-- value - for any nonzero constant input, y grows without bound.
 --
 -- DATA_WIDTH is deliberately small (5 bits) here, purely so you can watch
 -- it actually wrap around within a handful of cycles rather than needing
 -- hundreds of cycles to overflow a realistic width. Notice this needs NO
--- special "wraparound logic" in the VHDL below — it's just the ordinary,
+-- special "wraparound logic" in the VHDL below - it's just the ordinary,
 -- automatic behaviour of fixed-width signed addition once the true sum
 -- exceeds what the width can represent. Same underlying mechanism as
 -- Module 2's counter wraparound, now in a feedback/IIR context.
@@ -40,7 +40,7 @@ begin
             if reset = '1' then
                 y_reg <= (others => '0');
             else
-                y_reg <= y_reg + x_s;  -- no resize, no headroom — this WILL wrap on overflow
+                y_reg <= y_reg + x_s;  -- no resize, no headroom - this WILL wrap on overflow
             end if;
         end if;
     end process;

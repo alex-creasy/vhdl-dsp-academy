@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — bit-reversed address generator
+-- REFERENCE SOLUTION - bit-reversed address generator
 -- Try the exercise yourself first (coursework2_skeleton.vhd).
 --
 -- The reversal is a `for ... generate` and nothing else. It elaborates
@@ -41,7 +41,7 @@ begin
     end generate;
 
     -- Part 2: an entirely ordinary counter. The cleverness is that it is
-    -- ordinary — nothing here knows it is feeding an FFT.
+    -- ordinary - nothing here knows it is feeding an FFT.
     process (clk)
     begin
         if rising_edge(clk) then

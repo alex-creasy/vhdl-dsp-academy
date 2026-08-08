@@ -1,22 +1,22 @@
 -- ============================================================
--- COURSEWORK — a complex multiplier in three real multiplies
+-- COURSEWORK - a complex multiplier in three real multiplies
 --
 -- Every butterfly in every FFT contains one of these, so its cost is
--- multiplied by (N/2)·log2(N). At N=1024 that is 5120 complex multiplies
+-- multiplied by (N/2)*log2(N). At N=1024 that is 5120 complex multiplies
 -- per transform. Saving one real multiplier out of four is not a
 -- micro-optimisation; it is a quarter of the DSP blocks in the design.
 --
 -- THE DEFINITION (four multiplies, two adds)
 -- ------------------------------------------
---   (a + jb)(c + jd) = (a·c − b·d) + j(a·d + b·c)
+--   (a + jb)(c + jd) = (a*c - b*d) + j(a*d + b*c)
 --
 -- THE KARATSUBA FORM (three multiplies, five adds)
 -- ------------------------------------------------
---   k1 = c·(a + b)
---   k2 = a·(d − c)
---   k3 = b·(c + d)
+--   k1 = c*(a + b)
+--   k2 = a*(d - c)
+--   k3 = b*(c + d)
 --
---   real = k1 − k3
+--   real = k1 - k3
 --   imag = k1 + k2
 --
 -- Multiply that out on paper before you write any code. It takes two
@@ -30,7 +30,7 @@
 --
 -- WIDTHS
 -- ------
--- Inputs are W bits. The intermediate sums (a+b), (d−c), (c+d) need
+-- Inputs are W bits. The intermediate sums (a+b), (d-c), (c+d) need
 -- W+1 bits, so each k is W + (W+1) = 2W+1 bits. The final sums fit in
 -- 2W+1 as well -- verified exhaustively over every W=4 input, which is
 -- 65536 combinations and takes a second to check.
@@ -93,7 +93,7 @@ begin
     --   needed here, and adding one would be a sign that a width is
     --   wrong somewhere else.
     --
-    --   Note which operand is which. k2 is a·(d−c), NOT c·(d−a).
+    --   Note which operand is which. k2 is a*(d-c), NOT c*(d-a).
     --   Getting a pairing wrong produces a multiplier that is correct
     --   for real inputs and wrong the moment anything is complex, so
     --   the first FFT stage passes and the second doesn't.
@@ -104,7 +104,7 @@ begin
 
     -- ---------------------------------------------------------------
     -- TODO 3: register the two outputs.
-    --   real = k1 − k3, imag = k1 + k2, cleared on reset.
+    --   real = k1 - k3, imag = k1 + k2, cleared on reset.
     -- ---------------------------------------------------------------
     process (clk)
     begin

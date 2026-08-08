@@ -2,8 +2,8 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Functionally identical to ex1_mac_unit — same interface, same eventual
--- result — but the multiply and the accumulate now happen in SEPARATE
+-- Functionally identical to ex1_mac_unit - same interface, same eventual
+-- result - but the multiply and the accumulate now happen in SEPARATE
 -- clock cycles (stage 1: register the product; stage 2: add it into the
 -- accumulator) rather than both combinationally within one cycle.
 --
@@ -11,18 +11,18 @@ use ieee.numeric_std.all;
 -- chain (multiply THEN add) into two shorter, registered stages, each of
 -- which only has to settle within one (now shorter) clock period. The
 -- trade-off: results now appear 2 clock cycles after the corresponding
--- input is presented, instead of 1 — MORE latency, in exchange for the
+-- input is presented, instead of 1 - MORE latency, in exchange for the
 -- ability to run at a HIGHER clock frequency, since neither stage alone
 -- has as much combinational delay as the original single-cycle version.
 --
 -- Notice `enable` itself has to travel through the pipeline alongside the
--- data (enable_stage1) — it can't just gate the final add directly,
+-- data (enable_stage1) - it can't just gate the final add directly,
 -- because by the time a value reaches stage 2, its ORIGINAL enable from
 -- when it entered stage 1 is what should still apply, not whatever
 -- `enable` happens to be on the current cycle.
 --
 -- KNOWN SIMPLIFICATION: `clear` here resets the accumulator immediately,
--- but doesn't flush anything already "in flight" in stage 1 — a value
+-- but doesn't flush anything already "in flight" in stage 1 - a value
 -- already sitting in product_reg will still try to accumulate on the next
 -- cycle, into whatever the (now-cleared) accumulator holds. Properly
 -- flushing a pipeline on reset is a real design concern, just beyond this

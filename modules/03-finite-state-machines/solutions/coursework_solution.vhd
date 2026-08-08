@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Moore-style Overlapping "101" Sequence Detector
+-- REFERENCE SOLUTION - Moore-style Overlapping "101" Sequence Detector
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

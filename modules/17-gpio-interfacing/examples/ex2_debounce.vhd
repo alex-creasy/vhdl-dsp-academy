@@ -2,13 +2,13 @@ library ieee;
 use ieee.std_logic_1164.all;
 
 -- A DEBOUNCE FILTER: a mechanical switch or button doesn't transition
--- cleanly — it "bounces," toggling rapidly for a few milliseconds before
+-- cleanly - it "bounces," toggling rapidly for a few milliseconds before
 -- settling. Feed that straight into an edge-triggered design and you get
 -- several spurious transitions for one physical press.
 --
 -- THE FIX: only accept a new value once the input has been observed
 -- STABLE for DEBOUNCE_CYCLES consecutive clock cycles. Any change resets
--- the stability counter back to zero — so a bounce simply keeps restarting
+-- the stability counter back to zero - so a bounce simply keeps restarting
 -- the count instead of ever reaching it, and only a value that's genuinely
 -- stopped moving gets through to clean_out.
 --
@@ -44,11 +44,11 @@ begin
                 clean_reg   <= '0';
             else
                 if noisy_in /= last_sample then
-                    counter <= 0;                  -- changed — restart the stability count
+                    counter <= 0;                  -- changed - restart the stability count
                 elsif counter < DEBOUNCE_CYCLES - 1 then
                     counter <= counter + 1;         -- still stable, keep counting
                 else
-                    clean_reg <= noisy_in;           -- stable for long enough — accept it
+                    clean_reg <= noisy_in;           -- stable for long enough - accept it
                 end if;
                 last_sample <= noisy_in;
             end if;

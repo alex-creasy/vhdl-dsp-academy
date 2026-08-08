@@ -1,5 +1,5 @@
 -- ============================================================
--- Given, complete DUT for this module's coursework — you do NOT
+-- Given, complete DUT for this module's coursework - you do NOT
 -- edit this file. This module's exercise is about writing a good
 -- TESTBENCH (coursework_tb_skeleton.vhd), not RTL design.
 -- ============================================================

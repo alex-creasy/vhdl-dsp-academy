@@ -101,7 +101,7 @@ begin
             report "PASS: X3 is the conjugate of X1 for every real input";
             pass_count := pass_count + 1;
         else
-            report "FAIL: X3 is not the conjugate of X1 — a sign is backwards"
+            report "FAIL: X3 is not the conjugate of X1 - a sign is backwards"
                 severity error;
             fail_count := fail_count + 1;
         end if;

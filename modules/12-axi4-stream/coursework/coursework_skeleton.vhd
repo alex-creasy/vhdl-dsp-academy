@@ -1,16 +1,16 @@
 -- ============================================================
 -- COURSEWORK: Connect an AXI4-Stream Source to a Sink
--- Module 12 — AXI4-Stream Interfacing
+-- Module 12 - AXI4-Stream Interfacing
 --
 -- Wires Example 1 (axis_counter_source) directly into Example 2
--- (axis_sink_accumulate) — a genuine point-to-point AXI-Stream
+-- (axis_sink_accumulate) - a genuine point-to-point AXI-Stream
 -- connection. The wiring rule is always the same: a master's tvalid/tdata
 -- connect straight to the matching slave's tvalid/tdata, and the
 -- slave's tready connects BACK to the master's tready (the only signal
 -- that flows "upstream," against the data direction).
 --
 -- Despite the sink deliberately stalling 1 cycle out of every 4, the
--- source must correctly hold its value during those cycles — meaning
+-- source must correctly hold its value during those cycles - meaning
 -- every value the source produces (0, 1, 2, 3, ...) should be accepted
 -- into the sink's accumulator EXACTLY once: none skipped, none doubled.
 --

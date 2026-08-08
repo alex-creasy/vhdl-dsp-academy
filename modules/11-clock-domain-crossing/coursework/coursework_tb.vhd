@@ -38,7 +38,7 @@ begin
         check(req_seen_dst, '1', "req_seen_dst went high after request asserted");
 
         wait for 60 ns;  -- generous further window: the acknowledge should have made the full round trip back
-        check(ack_out, '1', "ack_out went high — full round trip completed");
+        check(ack_out, '1', "ack_out went high - full round trip completed");
 
         -- deassert and confirm everything unwinds correctly
         req_in <= '0';
@@ -46,7 +46,7 @@ begin
         check(req_seen_dst, '0', "req_seen_dst returned low after request deasserted");
 
         wait for 60 ns;
-        check(ack_out, '0', "ack_out returned low — full round trip unwound");
+        check(ack_out, '0', "ack_out returned low - full round trip unwound");
 
         wait for 10 ns;
         if fail_count = 0 then

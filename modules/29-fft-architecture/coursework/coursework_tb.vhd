@@ -10,8 +10,8 @@ use ieee.numeric_std.all;
 -- purely real inputs and wrong the instant anything is complex, so the
 -- first stage of an FFT passes and the second doesn't.
 --
--- The expected products come from the DEFINITION, (a·c − b·d) and
--- (a·d + b·c), computed here in the testbench. So this checks the
+-- The expected products come from the DEFINITION, (a*c - b*d) and
+-- (a*d + b*c), computed here in the testbench. So this checks the
 -- three-multiply form against the four-multiply one rather than against
 -- itself. Both were also checked exhaustively over all 65536 W=4 input
 -- combinations before this file was written.
@@ -97,7 +97,7 @@ begin
             report "PASS: multiplying by 1 is the identity";
             pass_count := pass_count + 1;
         else
-            report "FAIL: multiplying by 1 changed the value — check which " &
+            report "FAIL: multiplying by 1 changed the value - check which " &
                    "operand goes into which k" severity error;
             fail_count := fail_count + 1;
         end if;

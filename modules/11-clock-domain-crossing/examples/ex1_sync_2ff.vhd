@@ -7,12 +7,12 @@ use ieee.std_logic_1164.all;
 --
 -- IMPORTANT, HONEST LIMITATION: RTL simulation cannot demonstrate what
 -- this circuit actually protects against. Metastability is a genuinely
--- ANALOG phenomenon — a flip-flop's output entering an unstable voltage
+-- ANALOG phenomenon - a flip-flop's output entering an unstable voltage
 -- between '0' and '1' when its input changes too close to a clock edge.
 -- Digital simulation models registers as ideal, instantaneous devices
 -- with no such state, so a testbench can only verify this circuit's
 -- LOGICAL behaviour (that a value correctly, eventually, appears in the
--- destination domain) — never the actual protection a real synchronizer
+-- destination domain) - never the actual protection a real synchronizer
 -- provides in silicon. That protection is a hardware-level guarantee
 -- (an extremely low, well-characterized probability of failure per
 -- transfer), not something visible here.

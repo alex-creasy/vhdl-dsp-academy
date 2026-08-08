@@ -4,7 +4,7 @@ use ieee.std_logic_1164.all;
 -- A UART RECEIVER: recovers a parallel byte from a serial `rx` line.
 -- The genuinely new idea versus the transmitter: the receiver has no clock
 -- shared with whatever is sending it data, so it can't just sample on every
--- edge — it has to find the start bit itself, then sample every following
+-- edge - it has to find the start bit itself, then sample every following
 -- bit at its MIDPOINT, as far from both edges as possible. Sampling near an
 -- edge risks catching the line mid-transition; sampling at the centre is
 -- the most timing-tolerant point in the whole bit period.
@@ -22,7 +22,7 @@ entity uart_rx is
     port (
         clk      : in  std_logic;
         reset    : in  std_logic;
-        rx       : in  std_logic;                     -- serial line — idles '1'
+        rx       : in  std_logic;                     -- serial line - idles '1'
         rx_data  : out std_logic_vector(7 downto 0);
         rx_valid : out std_logic                       -- 1-cycle pulse when a byte lands
     );
@@ -62,7 +62,7 @@ begin
                                 clk_count <= 0;
                                 bit_index <= 0;
                                 state     <= DATA_BITS;
-                            else                          -- was just a glitch — abandon, back to idle
+                            else                          -- was just a glitch - abandon, back to idle
                                 state <= IDLE;
                             end if;
                         else
@@ -88,7 +88,7 @@ begin
                                 data_reg  <= shift_reg;
                                 valid_reg <= '1';
                             end if;
-                            -- an invalid stop bit (rx='0') is a framing error — this module
+                            -- an invalid stop bit (rx='0') is a framing error - this module
                             -- simply drops the byte; a production UART would flag it.
                             state     <= IDLE;
                             clk_count <= 0;

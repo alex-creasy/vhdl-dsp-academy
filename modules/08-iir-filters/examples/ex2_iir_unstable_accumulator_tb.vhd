@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- Confirms the growth AND the wraparound explicitly — this is checking
+-- Confirms the growth AND the wraparound explicitly - this is checking
 -- that the "bad" behaviour happens exactly where predicted, not just
 -- vaguely confirming "it's broken somehow."
 

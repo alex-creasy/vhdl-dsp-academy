@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Q1.7 Saturating Adder
+-- REFERENCE SOLUTION - Q1.7 Saturating Adder
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

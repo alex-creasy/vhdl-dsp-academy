@@ -1,5 +1,5 @@
 -- ============================================================
--- BONUS / STRETCH — testbench for qpsk_carrier_mixer
+-- BONUS / STRETCH - testbench for qpsk_carrier_mixer
 -- See that file's header for the important "not yet run through Vivado"
 -- caveat before trusting this.
 --

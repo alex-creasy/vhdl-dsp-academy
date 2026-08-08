@@ -1,9 +1,9 @@
 -- ============================================================
--- BONUS / STRETCH REFERENCE — testbench for fsm_shared_mac_filter_generic
+-- BONUS / STRETCH REFERENCE - testbench for fsm_shared_mac_filter_generic
 -- See that file's header for the important "not yet run through Vivado"
 -- caveat before trusting this.
 --
--- Uses the default generics (NUM_TAPS=5, H=[1,2,3,2,1] — Module 7/15's
+-- Uses the default generics (NUM_TAPS=5, H=[1,2,3,2,1] - Module 7/15's
 -- own 5-tap kernel). Expected values below were independently checked
 -- with plain Python: sum(h[k]*x[k] for k in range(5)).
 --   run 1: x=(1,2,3,4,5)        -> 1*1+2*2+3*3+2*4+1*5   = 1+4+9+8+5   = 27
@@ -69,7 +69,7 @@ begin
 
         wait until rising_edge(clk); wait for 1 ns;  -- let it settle back to idle
 
-        -- run 2: x = (10,10,10,10,10) — reusing the same shared multiplier/accumulator
+        -- run 2: x = (10,10,10,10,10) - reusing the same shared multiplier/accumulator
         x(0) <= to_signed(10, 8);
         x(1) <= to_signed(10, 8);
         x(2) <= to_signed(10, 8);

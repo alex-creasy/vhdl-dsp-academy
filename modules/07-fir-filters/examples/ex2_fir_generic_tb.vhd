@@ -4,7 +4,7 @@ use ieee.numeric_std.all;
 
 -- Verification strategy: for a FIR filter, feeding a single impulse (one
 -- sample of height A, rest zero) makes the output literally read out
--- A times the filter's own coefficients, in order — a direct consequence
+-- A times the filter's own coefficients, in order - a direct consequence
 -- of convolution, and a genuinely useful way to verify a FIR by hand
 -- without computing a full convolution sum. Two impulses (heights 1 and
 -- 3) are used here to also confirm linear scaling.

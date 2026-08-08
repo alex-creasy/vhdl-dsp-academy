@@ -214,7 +214,7 @@ runs everything:
 npm run check
 ```
 
-That is fifteen suites in sequence, and each exists because of a specific bug that shipped:
+That is sixteen suites in sequence, and each exists because of a specific bug that shipped:
 
 | Suite | Guards |
 |---|---|
@@ -230,7 +230,7 @@ That is fifteen suites in sequence, and each exists because of a specific bug th
 | `test:visuals` | every renderer draws, and the numbers it teaches are right |
 | `test:render` | every component mounts without throwing |
 | `test:stimulus` | generated stimulus and the testbench it emits (including VHDL's case-insensitive identifiers) |
-| `verify:exercises` | the exercise manifest, `run_test.bat`, and testbench tallies that would silently under-report |
+| `verify:exercises` | the exercise manifest, `run_test.bat`, testbench tallies that would silently under-report, and non-ASCII characters Vivado's analyser rejects |
 | `test:search` | the sidebar's module filter — that extra words narrow rather than widen |
 | `test:styles` | which of the two stylesheets wins, and that their overlap doesn't grow |
 

@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — QPSK Baseband I/Q Generator
+-- REFERENCE SOLUTION - QPSK Baseband I/Q Generator
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

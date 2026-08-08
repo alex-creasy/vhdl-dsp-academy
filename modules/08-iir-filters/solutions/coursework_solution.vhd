@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Saturating Accumulator
+-- REFERENCE SOLUTION - Saturating Accumulator
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

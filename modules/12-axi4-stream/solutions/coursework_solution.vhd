@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Connect an AXI4-Stream Source to a Sink
+-- REFERENCE SOLUTION - Connect an AXI4-Stream Source to a Sink
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

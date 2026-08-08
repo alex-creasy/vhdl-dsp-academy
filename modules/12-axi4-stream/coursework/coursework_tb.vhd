@@ -30,7 +30,7 @@ begin
         end loop;
 
         if to_integer(unsigned(acc_out)) = 15 then
-            report "PASS: acc_out=15 after 10 edges — values 0..5 each accepted exactly once despite stalls";
+            report "PASS: acc_out=15 after 10 edges - values 0..5 each accepted exactly once despite stalls";
             report "ALL TESTS PASSED (1/1)" severity note;
         else
             report "FAIL: expected acc_out=15, got " & integer'image(to_integer(unsigned(acc_out)))

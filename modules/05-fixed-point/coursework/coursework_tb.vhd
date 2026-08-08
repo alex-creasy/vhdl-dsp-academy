@@ -31,12 +31,12 @@ begin
     begin
         check(0, 0, 0, "zero + zero");
         check(10, 20, 30, "simple in-range add, no saturation");
-        check(100, 27, 127, "exactly at max (127) — boundary, must NOT saturate incorrectly");
-        check(100, 28, 127, "one past max — must saturate to 127");
-        check(-100, -28, -128, "exactly at min (-128) — boundary, must NOT saturate incorrectly");
-        check(-100, -29, -128, "one past min — must saturate to -128");
-        check(127, 127, 127, "max + max — heavy positive overflow, saturate to 127");
-        check(-128, -128, -128, "min + min — heavy negative overflow, saturate to -128");
+        check(100, 27, 127, "exactly at max (127) - boundary, must NOT saturate incorrectly");
+        check(100, 28, 127, "one past max - must saturate to 127");
+        check(-100, -28, -128, "exactly at min (-128) - boundary, must NOT saturate incorrectly");
+        check(-100, -29, -128, "one past min - must saturate to -128");
+        check(127, 127, 127, "max + max - heavy positive overflow, saturate to 127");
+        check(-128, -128, -128, "min + min - heavy negative overflow, saturate to -128");
 
         wait for 10 ns;
         if fail_count = 0 then

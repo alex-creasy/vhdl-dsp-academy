@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- REFERENCE SOLUTION — a synchronous FIFO.
+-- REFERENCE SOLUTION - a synchronous FIFO.
 --
 -- The interesting part is not the storage. It is telling FULL from
 -- EMPTY. Both conditions have the read and write pointers at the same

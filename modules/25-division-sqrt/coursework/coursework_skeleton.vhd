@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- COURSEWORK — integer square root, two bits at a time.
+-- COURSEWORK - integer square root, two bits at a time.
 --
 -- Division brings down one bit per step because each digit of the answer
 -- has two possible values. Square root brings down TWO bits per step,

@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- COURSEWORK — sum every four samples, with back-pressure on both sides.
+-- COURSEWORK - sum every four samples, with back-pressure on both sides.
 --
 -- This is the smallest design that forces you to control a datapath
 -- rather than just build one. Two independent handshakes, and neither

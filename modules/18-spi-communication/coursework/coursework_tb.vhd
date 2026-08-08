@@ -6,7 +6,7 @@ use ieee.numeric_std.all;
 -- cycle-accurate Python model of both FSMs together (mirroring exactly
 -- how the wires connect) confirms the full-duplex swap completes at
 -- clock edge 32 after the start pulse: master_rx_data lands 0xC3 (the
--- slave's preload) and slave_rx_data lands 0x5A (the master's tx_data) —
+-- slave's preload) and slave_rx_data lands 0x5A (the master's tx_data) -
 -- both bytes crossing in the same 8 clocks.
 
 entity spi_loopback_coursework_tb is
@@ -48,7 +48,7 @@ begin
         end loop;
 
         if to_integer(unsigned(master_rx_data)) = 16#C3# then
-            report "PASS: master_rx_data=0xC3 — recovered the slave's preloaded byte";
+            report "PASS: master_rx_data=0xC3 - recovered the slave's preloaded byte";
             pass_count := pass_count + 1;
         else
             report "FAIL: expected master_rx_data=0xC3, got " & integer'image(to_integer(unsigned(master_rx_data)))
@@ -57,7 +57,7 @@ begin
         end if;
 
         if to_integer(unsigned(slave_rx_data)) = 16#5A# then
-            report "PASS: slave_rx_data=0x5A — recovered the master's transmitted byte";
+            report "PASS: slave_rx_data=0x5A - recovered the master's transmitted byte";
             pass_count := pass_count + 1;
         else
             report "FAIL: expected slave_rx_data=0x5A, got " & integer'image(to_integer(unsigned(slave_rx_data)))

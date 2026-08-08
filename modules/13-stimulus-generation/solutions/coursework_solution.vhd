@@ -1,5 +1,5 @@
 -- ============================================================
--- REFERENCE SOLUTION — Noisy Sine Wave Generator
+-- REFERENCE SOLUTION - Noisy Sine Wave Generator
 -- Try the exercise yourself first (coursework_skeleton.vhd).
 -- ============================================================
 

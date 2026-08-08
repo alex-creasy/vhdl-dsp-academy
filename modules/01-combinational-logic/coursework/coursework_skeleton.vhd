@@ -1,6 +1,6 @@
 -- ============================================================
 -- COURSEWORK: Structural 4-bit Ripple-Carry Adder
--- Module 01 — Entities, Architectures & Combinational Logic
+-- Module 01 - Entities, Architectures & Combinational Logic
 --
 -- Fill in the three design units below. Do not edit coursework_tb.vhd.
 -- See the app (Coursework tab) for the full spec.
@@ -34,7 +34,7 @@ end architecture dataflow;
 --    a, b, cin -> sum, cout
 --    MUST be built structurally: instantiate TWO half_adders
 --    and an OR gate. Do not write sum/cout as direct boolean
---    expressions here — that defeats the point of the exercise.
+--    expressions here - that defeats the point of the exercise.
 -- ------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -65,7 +65,7 @@ begin
     -- ha2: half_adder port map ( ... );
 
     -- TODO: cout <= carry1 or carry2   (via an OR gate, structurally or as a
-    --       concurrent assignment — a single 2-input OR is fine standalone)
+    --       concurrent assignment - a single 2-input OR is fine standalone)
 
 end architecture structural;
 
@@ -94,14 +94,14 @@ architecture structural of ripple_adder4 is
 
     -- TODO: declare an internal carry-chain signal, e.g.
     -- signal carry_chain : std_logic_vector(3 downto 0);
-    -- (carry_chain(0) = carry out of bit 0, etc. — you decide the indexing,
+    -- (carry_chain(0) = carry out of bit 0, etc. - you decide the indexing,
     --  just be consistent and wire cin/cout correctly at the ends)
 
 begin
 
     -- TODO: instantiate fa0..fa3, generate statement is also fine if you
     -- want to try VHDL-2008 "for ... generate" instead of four literal
-    -- instantiations — either is acceptable for this exercise.
+    -- instantiations - either is acceptable for this exercise.
 
     -- TODO: cout <= carry_chain(3);  (or whichever signal is the final carry)
 

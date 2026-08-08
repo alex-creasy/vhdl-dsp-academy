@@ -58,14 +58,14 @@ begin
         wait until rising_edge(clk); wait for 1 ns;
         check("1101", "shift left, serial_in=1");
 
-        -- hold — value must not change even though serial_in/parallel_in change
+        -- hold - value must not change even though serial_in/parallel_in change
         mode <= "00"; serial_in <= '1'; parallel_in <= "1111";
         wait until rising_edge(clk); wait for 1 ns;
-        check("1101", "hold — should be unchanged");
+        check("1101", "hold - should be unchanged");
 
         -- another hold cycle for good measure
         wait until rising_edge(clk); wait for 1 ns;
-        check("1101", "hold — still unchanged on second cycle");
+        check("1101", "hold - still unchanged on second cycle");
 
         -- reset again
         reset <= '1';

@@ -1,5 +1,5 @@
 -- ============================================================
--- COURSEWORK — the output stage of a 4-point FFT
+-- COURSEWORK - the output stage of a 4-point FFT
 --
 -- Stage 1 is given: it splits the input by index parity and computes
 -- two 2-point DFTs.

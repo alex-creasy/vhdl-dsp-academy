@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 
 -- Drives a full press-release-press cycle through a bouncy button (each
--- press/release bounces several times before settling — the exact same
+-- press/release bounces several times before settling - the exact same
 -- style of sequence Example 2's testbench used) and checks led_out toggles
 -- exactly on the two clean rising edges, ignoring every bounce and the one
 -- falling edge in between. Verified by a cycle-accurate Python model:

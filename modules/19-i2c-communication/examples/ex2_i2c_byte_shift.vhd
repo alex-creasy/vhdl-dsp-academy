@@ -2,14 +2,14 @@ library ieee;
 use ieee.std_logic_1164.all;
 
 -- Shifts one byte out on SDA, MSB-first, synchronized to a self-generated
--- SCL — then does the genuinely new thing UART and SPI never needed: lets
+-- SCL - then does the genuinely new thing UART and SPI never needed: lets
 -- go of the bus entirely and asks whoever's listening to answer.
 --
 -- After the 8 data bits, the master RELEASES sda (drives 'Z' instead of a
 -- level) for one more bit-time and just watches the wire. A receiver that
--- got the byte pulls sda low during that window — an ACK. If nothing pulls
+-- got the byte pulls sda low during that window - an ACK. If nothing pulls
 -- it low, it reads back whatever a pull-up (or, in plain simulation with
--- nothing else driving it, unresolved 'Z') leaves it at — a NACK. This
+-- nothing else driving it, unresolved 'Z') leaves it at - a NACK. This
 -- release-and-listen turn-taking on a single shared wire is only possible
 -- because I2C is open-drain: nobody but the current bit's "owner" ever
 -- actively drives a HIGH onto the bus.

@@ -2,12 +2,12 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- One stage of a CORDIC (COordinate Rotation DIgital Computer) rotator —
+-- One stage of a CORDIC (COordinate Rotation DIgital Computer) rotator -
 -- rotates a vector (x, y) by a small, fixed angle using only a shift and
 -- an add/subtract. No multiplier at all, continuing the theme from
 -- Module 8 (leaky integrator) and Module 9 (CIC filters).
 --
--- SHIFT selects which iteration this is (0, 1, 2, ...) — each iteration
+-- SHIFT selects which iteration this is (0, 1, 2, ...) - each iteration
 -- rotates by a progressively smaller angle (arctan(2^-SHIFT)), and
 -- chaining several of them (Example 2, and this module's coursework)
 -- converges toward an arbitrary target rotation.
@@ -15,7 +15,7 @@ use ieee.numeric_std.all;
 -- d = '1' rotates "positive" (adds), d = '0' rotates "negative" (subtracts).
 -- Real CORDIC drives d from the sign of an accumulated angle register, so
 -- the vector converges toward a specific target angle rather than a fixed
--- one — this single stage is the reusable building block for that.
+-- one - this single stage is the reusable building block for that.
 
 entity cordic_stage is
     generic (
@@ -40,7 +40,7 @@ begin
     x_s <= signed(x_in);
     y_s <= signed(y_in);
 
-    -- SHIFT=0 is a no-op shift (divide by 2^0 = 1) — the very first
+    -- SHIFT=0 is a no-op shift (divide by 2^0 = 1) - the very first
     -- iteration needs no shift at all, which is exactly why it's the
     -- cleanest possible example: pure integer add/subtract, no rounding.
     x_shifted <= shift_right(x_s, SHIFT);

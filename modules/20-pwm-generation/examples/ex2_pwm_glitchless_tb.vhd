@@ -55,7 +55,7 @@ begin
 
         wait for 10 ns;
         if fail_count = 0 then
-            report "PASS: no glitch — current period finished at the OLD duty, new duty only took effect at the wraparound";
+            report "PASS: no glitch - current period finished at the OLD duty, new duty only took effect at the wraparound";
             report "ALL TESTS PASSED (" & integer'image(pass_count) & "/" & integer'image(pass_count) & ")" severity note;
         else
             report "TESTS FAILED: " & integer'image(fail_count) & " failing, " & integer'image(pass_count) & " passing"

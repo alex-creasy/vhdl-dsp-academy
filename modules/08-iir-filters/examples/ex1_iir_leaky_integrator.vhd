@@ -2,16 +2,16 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- A "leaky integrator" — a genuinely common, hardware-cheap 1st-order IIR
+-- A "leaky integrator" - a genuinely common, hardware-cheap 1st-order IIR
 -- lowpass filter that needs NO multiplier at all:
 --
 --     y[n] = y[n-1] + (x[n] - y[n-1]) >> SHIFT
 --
 -- Each cycle, y moves a SHIFT-determined fraction of the way from its
--- current value toward x — a classic exponential approach/smoothing
+-- current value toward x - a classic exponential approach/smoothing
 -- behaviour. SHIFT controls the "speed": larger SHIFT = slower, smoother
 -- response. This is the first entity in this course with genuine
--- FEEDBACK — y[n-1] (the previous output) directly feeds into computing
+-- FEEDBACK - y[n-1] (the previous output) directly feeds into computing
 -- y[n], which is the defining trait of an IIR filter (contrast with
 -- every FIR in Module 7, which only ever looked at past INPUTS).
 
@@ -37,7 +37,7 @@ begin
     x_s <= signed(x_in);
 
     diff    <= resize(x_s, DATA_WIDTH+1) - y_reg;
-    shifted <= shift_right(diff, SHIFT);  -- arithmetic (sign-extending) shift — floor division by 2^SHIFT
+    shifted <= shift_right(diff, SHIFT);  -- arithmetic (sign-extending) shift - floor division by 2^SHIFT
 
     process (clk)
     begin

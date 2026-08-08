@@ -72,7 +72,7 @@ begin
                     -- Not an error, but worth saying: it means the ROM
                     -- stored -32768 somewhere rather than reconstructing.
                     report "note: k=" & integer'image(i) &
-                           " is exact — reconstruction avoided the asymmetry";
+                           " is exact - reconstruction avoided the asymmetry";
                 end if;
                 if dr > allowed or di > allowed then edge_ok := false; end if;
             else
@@ -110,7 +110,7 @@ begin
         end if;
 
         if edge_ok then
-            report "PASS: k=4 and k=8 within 1 LSB — the +1.0 asymmetry, as expected";
+            report "PASS: k=4 and k=8 within 1 LSB - the +1.0 asymmetry, as expected";
             pass_count := pass_count + 1;
         else
             report "FAIL: k=4 or k=8 is off by more than one LSB" severity error;

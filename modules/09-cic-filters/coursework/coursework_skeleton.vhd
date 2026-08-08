@@ -1,6 +1,6 @@
 -- ============================================================
 -- COURSEWORK: Single-Stage CIC Decimator (R=4)
--- Module 09 — CIC Filters
+-- Module 09 - CIC Filters
 --
 -- Combines Example 1's integrator and Example 2's comb into a complete,
 -- minimal CIC decimator: ONE integrator (runs every cycle, at the input
@@ -8,7 +8,7 @@
 -- (runs only on the kept samples, at the decimated rate).
 --
 -- USEFUL FACT: a single-stage (N=1) CIC decimator is mathematically
--- identical to a simple R-point "boxcar" sum — each output equals the
+-- identical to a simple R-point "boxcar" sum - each output equals the
 -- sum of the R input samples since the last output. Worth using to
 -- sanity-check your own understanding: with R=4 and inputs 1,2,3,4 then
 -- 5,6,7,8, the two outputs should just be 1+2+3+4=10 and 5+6+7+8=26.
@@ -50,7 +50,7 @@ begin
         -- a VARIABLE here (Module 2/4's function-vs-procedure lesson, applied
         -- again): computing the new integrator value as a variable lets you
         -- both schedule the signal update AND immediately use the same new
-        -- value elsewhere in this same process execution — a signal alone
+        -- value elsewhere in this same process execution - a signal alone
         -- wouldn't let you do that (it wouldn't reflect the new value until
         -- the process next suspends).
         variable new_integrator : signed(ACC_WIDTH-1 downto 0);

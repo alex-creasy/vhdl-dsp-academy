@@ -47,7 +47,7 @@ begin
         -- edge 2: first valid input (2*3=6)
         valid_in <= '1'; a <= std_logic_vector(to_signed(2, 8)); b <= std_logic_vector(to_signed(3, 8));
         wait until rising_edge(clk); wait for 1 ns;
-        check(0, '0', "one cycle after first valid input — not arrived yet");
+        check(0, '0', "one cycle after first valid input - not arrived yet");
 
         -- edge 3: second valid input (4*5=20); first product lands, valid_out should pulse
         valid_in <= '1'; a <= std_logic_vector(to_signed(4, 8)); b <= std_logic_vector(to_signed(5, 8));
@@ -62,12 +62,12 @@ begin
         -- edge 5: third valid input (1*1=1); the garbage cycle arrives now, correctly NOT valid
         valid_in <= '1'; a <= std_logic_vector(to_signed(1, 8)); b <= std_logic_vector(to_signed(1, 8));
         wait until rising_edge(clk); wait for 1 ns;
-        check(26, '0', "garbage cycle arrived but was invalid — acc unchanged, valid_out low");
+        check(26, '0', "garbage cycle arrived but was invalid - acc unchanged, valid_out low");
 
         -- edge 6: idle; third product finally lands
         valid_in <= '0'; a <= std_logic_vector(to_signed(0, 8)); b <= std_logic_vector(to_signed(0, 8));
         wait until rising_edge(clk); wait for 1 ns;
-        check(27, '1', "third product arrived: 26+1=27, valid_out high — final total");
+        check(27, '1', "third product arrived: 26+1=27, valid_out high - final total");
 
         wait for 10 ns;
         if fail_count = 0 then
