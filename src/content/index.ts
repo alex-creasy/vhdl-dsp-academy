@@ -39,13 +39,14 @@ import m23 from "./m23.ts";
 import m21 from "./m21.ts";
 import m24 from "./m24.ts";
 import m25 from "./m25.ts";
+import m26 from "./m26.ts";
 
 /* ---------- migrated ---------- */
 
 const MIGRATED: Module[] = [
   m01, m02, m03, m04, m05, m06, m07, m08, m09, m10,
   m11, m12, m13, m14, m15, m16, m17, m18, m19, m20,
-  m21, m22, m23, m24, m25,
+  m21, m22, m23, m24, m25, m26,
 ].map(validateModule);
 
 /* ---------- roadmap (no content yet) ---------- */
@@ -84,6 +85,10 @@ export function isBuilt(m: Module): boolean {
 }
 
 export const GROUP_ORDER: ModuleGroup[] = [
+  // First, because everything else is a consequence of it. The audit
+  // that prompted this module found "LUT" mentioned in 21 of 25 modules
+  // and explained in none.
+  "FPGA FUNDAMENTALS",
   "FOUNDATIONS",
   // Memory sits between the language foundations and the DSP work
   // because M09 and M15 both assume it. Added as a new group rather than

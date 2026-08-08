@@ -107,6 +107,8 @@ echo      61^) ex1_serialiser                       serialiser_tb
 echo      62^) coursework_m24                       word_aligner_tb
 echo      63^) ex1_divider                          divider_tb
 echo      64^) coursework_m25                       isqrt_tb
+echo      65^) ex1_lut4                             lut4_tb
+echo      66^) coursework_m26                       full_adder_lut_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -174,6 +176,8 @@ if "%CHOICE%"=="61" set KEY=ex1_serialiser
 if "%CHOICE%"=="62" set KEY=coursework_m24
 if "%CHOICE%"=="63" set KEY=ex1_divider
 if "%CHOICE%"=="64" set KEY=coursework_m25
+if "%CHOICE%"=="65" set KEY=ex1_lut4
+if "%CHOICE%"=="66" set KEY=coursework_m26
 if not defined KEY exit /b 0
 
 :run
@@ -496,6 +500,16 @@ if "%KEY%"=="coursework_m25" (
   call xvhdl --2008 "modules\25-division-sqrt\coursework\coursework_skeleton.vhd" "modules\25-division-sqrt\coursework\coursework_tb.vhd"
   call xelab --debug typical isqrt_tb -s isqrt_sim
   call xsim isqrt_sim -runall
+)
+if "%KEY%"=="ex1_lut4" (
+  call xvhdl --2008 "modules\26-fpga-architecture\examples\ex1_lut4.vhd" "modules\26-fpga-architecture\examples\ex1_lut4_tb.vhd"
+  call xelab --debug typical lut4_tb -s lut4_sim
+  call xsim lut4_sim -runall
+)
+if "%KEY%"=="coursework_m26" (
+  call xvhdl --2008 "modules\26-fpga-architecture\examples\ex1_lut4.vhd" "modules\26-fpga-architecture\coursework\coursework_skeleton.vhd" "modules\26-fpga-architecture\coursework\coursework_tb.vhd"
+  call xelab --debug typical full_adder_lut_tb -s fa_lut_sim
+  call xsim fa_lut_sim -runall
 )
 
 echo.

@@ -280,6 +280,7 @@ export type QuizQuestion = z.infer<typeof QuizQuestion>;
 /* ---------- module ---------- */
 
 export const ModuleGroup = z.enum([
+  "FPGA FUNDAMENTALS",
   "FOUNDATIONS",
   "BUILDING BLOCKS",
   "DSP CORE",

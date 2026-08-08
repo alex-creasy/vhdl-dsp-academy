@@ -656,5 +656,26 @@
     ],
     "top": "isqrt_tb",
     "snapshot": "isqrt_sim"
+  },
+  "ex1_lut4": {
+    "module": "26",
+    "label": "ex1 lut4",
+    "files": [
+      "modules/26-fpga-architecture/examples/ex1_lut4.vhd",
+      "modules/26-fpga-architecture/examples/ex1_lut4_tb.vhd"
+    ],
+    "top": "lut4_tb",
+    "snapshot": "lut4_sim"
+  },
+  "coursework_m26": {
+    "module": "26",
+    "label": "coursework m26",
+    "files": [
+      "modules/26-fpga-architecture/examples/ex1_lut4.vhd",
+      "modules/26-fpga-architecture/coursework/coursework_skeleton.vhd",
+      "modules/26-fpga-architecture/coursework/coursework_tb.vhd"
+    ],
+    "top": "full_adder_lut_tb",
+    "snapshot": "fa_lut_sim"
   }
 }

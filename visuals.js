@@ -2127,3 +2127,185 @@ VIZ_RENDERERS.fifoPointers = function (root, cfg) {
   reset();
   draw();
 };
+
+/* ============================================================
+   lutExplorer — a 4-input LUT is sixteen bits of configuration.
+
+   Click any row to flip its output bit and watch INIT change. Pick a
+   named function and watch the sixteen bits appear. The claim the
+   module makes -- that all combinational logic on an FPGA is truth
+   tables in configuration memory -- becomes something you operate
+   rather than something you are told.
+   ============================================================ */
+VIZ_RENDERERS.lutExplorer = function (root, cfg) {
+  const PRESETS = [
+    { name: "(a AND b) OR (c XOR d)", f: (a, b, c, d) => (a & b) | (c ^ d) },
+    { name: "a XOR b XOR c  (adder sum)", f: (a, b, c) => a ^ b ^ c },
+    { name: "majority(a,b,c)  (adder carry)", f: (a, b, c) => (a & b) | (b & c) | (a & c) },
+    { name: "2:1 mux  (d selects)", f: (a, b, c, d) => (d ? b : a) },
+    { name: "all zero", f: () => 0 },
+  ];
+  let bits = new Array(16).fill(0);
+  let inputs = 0;                       // currently highlighted row
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function load(p) {
+    for (let i = 0; i < 16; i++) {
+      const a = i & 1, b = (i >> 1) & 1, c = (i >> 2) & 1, d = (i >> 3) & 1;
+      bits[i] = p.f(a, b, c, d) ? 1 : 0;
+    }
+  }
+
+  function initValue() {
+    let v = 0;
+    for (let i = 0; i < 16; i++) if (bits[i]) v |= (1 << i);
+    return v;
+  }
+
+  function draw() {
+    const v = initValue();
+    const rows = bits.map((bit, i) => {
+      const a = i & 1, b = (i >> 1) & 1, c = (i >> 2) & 1, d = (i >> 3) & 1;
+      const on = i === inputs;
+      return `<tr data-i="${i}" style="cursor:pointer;background:${on ? "rgba(79,184,255,0.14)" : "transparent"}">
+        <td style="color:${VIZ_COLORS.faint}">${i}</td>
+        <td>${d}</td><td>${c}</td><td>${b}</td><td>${a}</td>
+        <td style="color:${bit ? VIZ_COLORS.high : VIZ_COLORS.faint};font-weight:600">${bit}</td>
+      </tr>`;
+    }).join("");
+
+    wrap.innerHTML = `
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+        <table style="border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11px">
+          <thead><tr style="color:${VIZ_COLORS.dim}">
+            <th style="padding:2px 6px">#</th><th style="padding:2px 6px">d</th>
+            <th style="padding:2px 6px">c</th><th style="padding:2px 6px">b</th>
+            <th style="padding:2px 6px">a</th><th style="padding:2px 6px">out</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div style="flex:1;min-width:220px">
+          <div class="viz-note">
+            <b style="color:${VIZ_COLORS.high}">INIT = 0x${v.toString(16).toUpperCase().padStart(4, "0")}</b>
+            &nbsp; (${v})<br>
+            <span style="font-family:ui-monospace,monospace;color:${VIZ_COLORS.dim}">
+              ${v.toString(2).padStart(16, "0")}
+            </span>
+          </div>
+          <div class="viz-note">
+            Sixteen bits. That is the entire configuration of this piece of logic —
+            no gates are built, and nothing about the function exists anywhere else
+            on the chip. Click a row to flip its output and watch INIT change.
+          </div>
+        </div>
+      </div>`;
+
+    wrap.querySelectorAll("tr[data-i]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        const i = Number(tr.getAttribute("data-i"));
+        inputs = i;
+        bits[i] = bits[i] ? 0 : 1;
+        draw();
+      });
+    });
+  }
+
+  vizControls(ctrlWrap, PRESETS.map((p) => ({
+    type: "button", label: p.name,
+    onClick: () => { load(p); draw(); },
+  })));
+
+  load(PRESETS[0]);
+  draw();
+};
+
+/* ============================================================
+   fpgaFabric — what is actually on the die.
+
+   Not to scale and not any specific part, but the SHAPE is real:
+   columns of logic interrupted by columns of block RAM and DSP, I/O
+   around the edge in banks, and the whole thing divided into clock
+   regions. Hover a region to see what it is for.
+   ============================================================ */
+VIZ_RENDERERS.fpgaFabric = function (root, cfg) {
+  const COLS = 24, ROWS = 12;
+  // Column type by index: mostly CLB, with BRAM and DSP columns.
+  const colType = (c) =>
+    c % 8 === 3 ? "bram" : c % 8 === 6 ? "dsp" : "clb";
+  const NAMES = {
+    clb:  ["CLB — configurable logic block",
+           "Slices of LUTs and flip-flops. Everything you write that isn't memory or a multiplier ends up here. The bulk of the die."],
+    bram: ["Block RAM column",
+           "Dedicated memory, typically 36 kbit each, arranged in columns. Module 22's synchronous RAM lands here — if the tool recognises the shape you wrote."],
+    dsp:  ["DSP column",
+           "Hard multiply-accumulate blocks. Module 6's MAC and Module 7's filter taps use these. Far faster and smaller than a multiplier built from LUTs."],
+    io:   ["I/O bank",
+           "Pins are grouped into banks, and every pin in a bank shares one supply voltage. That is why a bank can't mix 1.8 V and 3.3 V signalling — a constraint that shapes real board design."],
+    clk:  ["Clock region",
+           "The die is divided into regions, each with its own low-skew clock distribution. A clock crossing regions costs skew; a design using more distinct clocks than a region has buffers simply will not place."],
+  };
+
+  let hovered = "clb";
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const W = 620, H = 300, PAD = 26;
+    const cw = (W - 2 * PAD) / COLS, ch = (H - 2 * PAD) / ROWS;
+    let cells = "";
+    for (let c = 0; c < COLS; c++) {
+      const t = colType(c);
+      const fill = t === "bram" ? "rgba(79,184,255,0.22)"
+                 : t === "dsp"  ? "rgba(181,123,255,0.22)"
+                 : "rgba(57,255,159,0.10)";
+      const stroke = t === "bram" ? VIZ_COLORS.clk
+                   : t === "dsp"  ? VIZ_COLORS.stretch
+                   : VIZ_COLORS.grid;
+      for (let r = 0; r < ROWS; r++) {
+        cells += `<rect data-t="${t}" x="${PAD + c * cw + 0.5}" y="${PAD + r * ch + 0.5}"
+          width="${cw - 1}" height="${ch - 1}" fill="${fill}" stroke="${stroke}"
+          stroke-width="0.5" style="cursor:pointer"/>`;
+      }
+    }
+    // Clock region boundaries: horizontal bands.
+    let regions = "";
+    for (let k = 1; k < 3; k++) {
+      const y = PAD + (ROWS / 3) * k * ch;
+      regions += `<line data-t="clk" x1="${PAD}" y1="${y}" x2="${W - PAD}" y2="${y}"
+        stroke="${VIZ_COLORS.warn}" stroke-width="1.5" stroke-dasharray="6 4" style="cursor:pointer"/>`;
+    }
+    // I/O banks around the edge.
+    let io = "";
+    for (let k = 0; k < 4; k++) {
+      const x = PAD + k * ((W - 2 * PAD) / 4);
+      io += `<rect data-t="io" x="${x + 2}" y="6" width="${(W - 2 * PAD) / 4 - 4}" height="14"
+        fill="rgba(255,180,84,0.18)" stroke="${VIZ_COLORS.warn}" stroke-width="0.8" style="cursor:pointer"/>`;
+      io += `<rect data-t="io" x="${x + 2}" y="${H - 20}" width="${(W - 2 * PAD) / 4 - 4}" height="14"
+        fill="rgba(255,180,84,0.18)" stroke="${VIZ_COLORS.warn}" stroke-width="0.8" style="cursor:pointer"/>`;
+    }
+
+    const [title, body] = NAMES[hovered];
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%">
+        ${cells}${regions}${io}
+      </svg>
+      <div class="viz-note"><b style="color:${VIZ_COLORS.high}">${esc(title)}</b><br>${esc(body)}</div>
+      <div class="viz-note" style="color:${VIZ_COLORS.dim}">
+        Hover or tap any part of the die. Not to scale, and not a specific device —
+        but the arrangement is real: logic in bulk, memory and multipliers in columns,
+        pins in banks around the edge, and clock regions cutting across all of it.
+      </div>`;
+
+    wrap.querySelectorAll("[data-t]").forEach((el) => {
+      const set = () => { hovered = el.getAttribute("data-t"); draw(); };
+      el.addEventListener("mouseenter", set);
+      el.addEventListener("click", set);
+    });
+  }
+
+  draw();
+};
