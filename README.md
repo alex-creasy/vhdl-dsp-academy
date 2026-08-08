@@ -214,7 +214,7 @@ runs everything:
 npm run check
 ```
 
-That is eleven suites in sequence, and each exists because of a specific bug that shipped:
+That is thirteen suites in sequence, and each exists because of a specific bug that shipped:
 
 | Suite | Guards |
 |---|---|
@@ -229,6 +229,12 @@ That is eleven suites in sequence, and each exists because of a specific bug tha
 | `test:glossary` | glossary integrity |
 | `test:visuals` | every renderer draws, and the numbers it teaches are right |
 | `test:render` | every component mounts without throwing |
+| `test:stimulus` | generated stimulus and the testbench it emits (including VHDL's case-insensitive identifiers) |
+| `verify:exercises` | the exercise manifest, `run_test.bat`, and testbench tallies that would silently under-report |
+
+`verify:exercises` needs Python on your PATH — the same Python that runs the helper. It was outside `check` for a
+while, which is how seventeen testbenches came to report `1/1` for however many checks they ran without anyone
+noticing.
 
 Two more that aren't in `check`, because they depend on your machine rather than the code:
 

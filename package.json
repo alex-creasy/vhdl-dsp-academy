@@ -14,7 +14,7 @@
     "validate": "tsx tools/validate_content.ts",
     "test:model": "node --experimental-strip-types tools/test_model.ts",
     "test:visuals": "node tools/test_visuals_render.js && node tools/test_visuals_math.js",
-    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:plot && npm run test:analyse && npm run test:stimulus && npm run test:progress && npm run test:glossary && npm run test:visuals && npm run test:render",
+    "check": "npm run typecheck && npm run validate && npm run test:model && npm run test:vcd && npm run test:dsp && npm run test:plot && npm run test:analyse && npm run test:stimulus && npm run test:progress && npm run test:glossary && npm run test:visuals && npm run test:render && npm run verify:exercises",
     "test:vcd": "node --experimental-strip-types tools/test_vcd.ts",
     "test:glossary": "node tools/test_glossary.mjs",
     "verify:exercises": "python tools/verify_exercises.py",
