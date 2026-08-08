@@ -16,6 +16,7 @@ import Viz from "./Viz";
 import Checklist from "./Checklist";
 import Solution from "./Solution";
 import AnalysisPanel from "./AnalysisPanel";
+import StimulusPanel from "./StimulusPanel";
 
 interface Props {
   blocks: Block[];
@@ -143,6 +144,32 @@ function BlockView({
           validActiveLow={b.validActiveLow}
           title={b.title}
           caption={b.caption}
+        />
+      );
+
+    case "stimulus":
+      return (
+        <StimulusPanel
+          exercise={b.exercise}
+          file={b.file}
+          entity={b.entity}
+          dut={b.dut}
+          generics={b.generics}
+          clockPort={b.clockPort}
+          inputPort={b.inputPort}
+          inputWidth={b.inputWidth}
+          outputPort={b.outputPort}
+          outputWidth={b.outputWidth}
+          resetPort={b.resetPort}
+          shape={b.shape}
+          samples={b.samples}
+          amplitude={b.amplitude}
+          cycles={b.cycles}
+          endCycles={b.endCycles}
+          seed={b.seed}
+          title={b.title}
+          caption={b.caption}
+          helper={helper}
         />
       );
 

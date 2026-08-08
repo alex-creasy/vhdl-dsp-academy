@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 -- ============================================================
 -- GENERATED FILE — do not edit by hand.
 --
--- 512-sample chirp sweeping 1 to 200 cycles at 90% of full scale. h=[1,2,1] has a null at Nyquist, so the response should fade to nothing as the sweep approaches it.
+-- 512-sample chirp at 90% of full scale, driving fir_generic.
 --
 -- Regenerate from the app rather than editing: this file is
 -- overwritten every time the stimulus is changed, so edits made

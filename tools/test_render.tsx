@@ -90,6 +90,7 @@ const SignalPlot = (await import("../src/components/SignalPlot.tsx")).default;
 const Checklist = (await import("../src/components/Checklist.tsx")).default;
 const Solution = (await import("../src/components/Solution.tsx")).default;
 const CodeBlock = (await import("../src/components/CodeBlock.tsx")).default;
+const StimulusPanel = (await import("../src/components/StimulusPanel.tsx")).default;
 
 let fails = 0;
 function mounts(name: string, node: ComponentChildren, expect?: RegExp) {
@@ -176,6 +177,39 @@ mounts("AnalysisPanel (no waveform yet)",
     resetActiveLow={false} validActiveLow={false}
     model={{ fn: "fir", coefficients: [1, 2, 1] }}
   />, /RUN \+ WAVEFORM|Looking for waveform/);
+
+mounts("StimulusPanel (helper offline)",
+  <StimulusPanel
+    exercise="stim_m07" file="modules/07-fir-filters/generated/fir_stim_tb.vhd"
+    entity="fir_stim_tb" dut="fir_generic" generics={[["NUM_TAPS", 3]]}
+    clockPort="clk" inputPort="x_in" inputWidth={8}
+    outputPort="y_out" outputWidth={14}
+    shape="chirp" samples={512} amplitude={0.9}
+    cycles={1} endCycles={200} seed={1}
+    helper={helper}
+  />, /GENERATE \+ RUN/);
+// prbs takes a different control path (seed, no cycles) and impulse is
+// the degenerate case where all but one sample is zero.
+mounts("StimulusPanel (noise)",
+  <StimulusPanel
+    exercise="stim_m08" file="modules/08-iir-filters/generated/iir_stim_tb.vhd"
+    entity="iir_stim_tb" dut="iir_leaky_integrator" generics={[]}
+    clockPort="clk" inputPort="x_in" inputWidth={8}
+    outputPort="y_out" outputWidth={9} resetPort="reset"
+    shape="prbs" samples={64} amplitude={1}
+    cycles={1} endCycles={8} seed={7}
+    helper={helper}
+  />, /seed/);
+mounts("StimulusPanel (impulse — one non-zero sample)",
+  <StimulusPanel
+    exercise="stim_m07" file="modules/07-fir-filters/generated/fir_stim_tb.vhd"
+    entity="fir_stim_tb" dut="fir_generic" generics={[]}
+    clockPort="clk" inputPort="x_in" inputWidth={8}
+    outputPort="y_out" outputWidth={14}
+    shape="impulse" samples={16} amplitude={0.9}
+    cycles={1} endCycles={8} seed={1}
+    helper={helper}
+  />);
 
 mounts("Blocks (every kind at once)",
   <Blocks

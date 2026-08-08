@@ -193,6 +193,50 @@ const AnalysisBlock = z.object({
   caption: z.string().optional(),
 });
 
+/**
+ * A generated-stimulus panel: choose a signal, write a testbench, run it.
+ *
+ * Everything the generator needs lives HERE, in content, rather than in
+ * the generator script. tools/gen_stimulus.ts reads these same
+ * declarations, so the file it writes and the file the app writes cannot
+ * disagree about which ports a design has -- the mistake this project
+ * has now made twice in other forms (code listings drifting from disk,
+ * fixtures drifting from testbenches).
+ *
+ * `file` must appear in the exercise's file list in exercises.json. That
+ * is what lets the helper's existing save allowlist accept it without
+ * widening: the app writes a known path in a known exercise, or nothing.
+ */
+const StimulusBlock = z.object({
+  kind: z.literal("stimulus"),
+  /** Exercise that compiles the generated testbench. */
+  exercise: Slug,
+  /** Where the generated testbench is written. Must be in `files`. */
+  file: RepoPath,
+  /** Entity name to emit, and the design it drives. */
+  entity: z.string().min(1),
+  dut: z.string().min(1),
+  generics: z.array(z.tuple([z.string().min(1), z.number()])).default([]),
+  clockPort: z.string().min(1).default("clk"),
+  inputPort: z.string().min(1).default("x_in"),
+  inputWidth: z.number().int().min(1).max(64),
+  outputPort: z.string().min(1).default("y_out"),
+  outputWidth: z.number().int().min(1).max(64),
+  resetPort: z.string().min(1).optional(),
+  /** Opening settings; the panel lets you change them. */
+  shape: z.enum(["impulse", "step", "ramp", "sine", "chirp", "prbs"]).default("chirp"),
+  // Capped at 4096: every sample is a clock cycle and a VCD row, and an
+  // unbounded box would let a stray keystroke produce a simulation that
+  // takes minutes and a waveform too big to load.
+  samples: z.number().int().min(2).max(4096).default(512),
+  amplitude: z.number().min(0).max(1).default(0.9),
+  cycles: z.number().min(0).default(1),
+  endCycles: z.number().min(0).default(200),
+  seed: z.number().int().min(0).default(1),
+  title: z.string().optional(),
+  caption: z.string().optional(),
+});
+
 const SolutionBlock = z.object({
   kind: z.literal("solution"),
   html: z.string().min(1),
@@ -214,6 +258,7 @@ export const Block = z.discriminatedUnion("kind", [
   ChecklistBlock,
   SolutionBlock,
   AnalysisBlock,
+  StimulusBlock,
 ]);
 export type Block = z.infer<typeof Block>;
 

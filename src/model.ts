@@ -30,12 +30,20 @@ export function checklistItems(mod: Module): string[] {
     .flatMap((b) => b.items.map((i) => i.id));
 }
 
-/** Every exercise key referenced by a module, from run AND analysis blocks. */
+/**
+ * Every exercise key a module references.
+ *
+ * Three block kinds name one: `run` presses the button, `analysis` reads
+ * that run's waveform, and `stimulus` writes a testbench into it. Adding
+ * a fourth without adding it here would make the exercise look orphaned
+ * to the verifier, which is how an exercise gets deleted out from under
+ * working content.
+ */
 export function referencedExercises(mod: Module): string[] {
   return allBlocks(mod)
     .filter(
-      (b): b is Extract<Block, { kind: "run" | "analysis" }> =>
-        b.kind === "run" || b.kind === "analysis",
+      (b): b is Extract<Block, { kind: "run" | "analysis" | "stimulus" }> =>
+        b.kind === "run" || b.kind === "analysis" || b.kind === "stimulus",
     )
     .map((b) => b.exercise);
 }

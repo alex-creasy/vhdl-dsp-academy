@@ -72,7 +72,18 @@ def referenced_keys():
         if not name.endswith(".ts"):
             continue
         src = open(os.path.join(content, name), encoding="utf-8").read()
-        keys += re.findall(r'kind:\s*"run"\s*,\s*exercise:\s*"([^"]+)"', src)
+        # run, analysis and stimulus blocks all name an exercise. The
+        # pattern used to match only "run", so adding a block kind that
+        # references an exercise made this quietly under-report -- and
+        # under-reporting here means an orphaned exercise looks fine.
+        keys += re.findall(
+            r'kind:\s*"(?:run|analysis|stimulus)"\s*,\s*exercise:\s*"([^"]+)"', src)
+        # Multi-line blocks put `exercise:` on its own line.
+        for m in re.finditer(r'kind:\s*"(?:run|analysis|stimulus)"\s*,', src):
+            tail = src[m.end():m.end() + 400]
+            found = re.search(r'exercise:\s*"([^"]+)"', tail)
+            if found:
+                keys.append(found.group(1))
     return keys
 
 

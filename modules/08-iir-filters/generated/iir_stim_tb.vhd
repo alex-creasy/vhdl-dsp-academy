@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 -- ============================================================
 -- GENERATED FILE — do not edit by hand.
 --
--- 512 samples of full-scale pseudo-random noise, seeded so the run reproduces exactly. A truncating IIR feeds its rounding error back into itself, so the bias here should be clearly non-zero.
+-- 512-sample prbs at 90% of full scale, driving iir_leaky_integrator.
 --
 -- Regenerate from the app rather than editing: this file is
 -- overwritten every time the stimulus is changed, so edits made
