@@ -575,5 +575,25 @@
     ],
     "top": "fifo_tb",
     "snapshot": "fifo_sim"
+  },
+  "ex1_skid_buffer": {
+    "module": "23",
+    "label": "ex1 skid buffer",
+    "files": [
+      "modules/23-datapath-control/examples/ex1_skid_buffer.vhd",
+      "modules/23-datapath-control/examples/ex1_skid_buffer_tb.vhd"
+    ],
+    "top": "skid_buffer_tb",
+    "snapshot": "skid_sim"
+  },
+  "coursework_m23": {
+    "module": "23",
+    "label": "coursework m23",
+    "files": [
+      "modules/23-datapath-control/coursework/coursework_skeleton.vhd",
+      "modules/23-datapath-control/coursework/coursework_tb.vhd"
+    ],
+    "top": "sum4_tb",
+    "snapshot": "sum4_sim"
   }
 }

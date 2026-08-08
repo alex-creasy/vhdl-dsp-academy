@@ -99,6 +99,8 @@ echo      53^) stim_m08                             iir_stim_tb
 echo      54^) ex1_sync_ram                         sync_ram_tb
 echo      55^) ex2_sine_rom                         sine_rom_tb
 echo      56^) coursework_m22                       fifo_tb
+echo      57^) ex1_skid_buffer                      skid_buffer_tb
+echo      58^) coursework_m23                       sum4_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -158,6 +160,8 @@ if "%CHOICE%"=="53" set KEY=stim_m08
 if "%CHOICE%"=="54" set KEY=ex1_sync_ram
 if "%CHOICE%"=="55" set KEY=ex2_sine_rom
 if "%CHOICE%"=="56" set KEY=coursework_m22
+if "%CHOICE%"=="57" set KEY=ex1_skid_buffer
+if "%CHOICE%"=="58" set KEY=coursework_m23
 if not defined KEY exit /b 0
 
 :run
@@ -440,6 +444,16 @@ if "%KEY%"=="coursework_m22" (
   call xvhdl --2008 "modules\22-memory-fifos\coursework\coursework_skeleton.vhd" "modules\22-memory-fifos\coursework\coursework_tb.vhd"
   call xelab --debug typical fifo_tb -s fifo_sim
   call xsim fifo_sim -runall
+)
+if "%KEY%"=="ex1_skid_buffer" (
+  call xvhdl --2008 "modules\23-datapath-control\examples\ex1_skid_buffer.vhd" "modules\23-datapath-control\examples\ex1_skid_buffer_tb.vhd"
+  call xelab --debug typical skid_buffer_tb -s skid_sim
+  call xsim skid_sim -runall
+)
+if "%KEY%"=="coursework_m23" (
+  call xvhdl --2008 "modules\23-datapath-control\coursework\coursework_skeleton.vhd" "modules\23-datapath-control\coursework\coursework_tb.vhd"
+  call xelab --debug typical sum4_tb -s sum4_sim
+  call xsim sum4_sim -runall
 )
 
 echo.

@@ -35,13 +35,14 @@ import m18 from "./m18.ts";
 import m19 from "./m19.ts";
 import m20 from "./m20.ts";
 import m22 from "./m22.ts";
+import m23 from "./m23.ts";
 
 /* ---------- migrated ---------- */
 
 const MIGRATED: Module[] = [
   m01, m02, m03, m04, m05, m06, m07, m08, m09, m10,
   m11, m12, m13, m14, m15, m16, m17, m18, m19, m20,
-  m22,
+  m22, m23,
 ].map(validateModule);
 
 /* ---------- roadmap (no content yet) ---------- */
