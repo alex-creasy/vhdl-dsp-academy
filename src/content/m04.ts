@@ -224,6 +224,13 @@ end if;`,
         { path: "modules/04-testbenches-verification/coursework/coursework_tb_skeleton.vhd", note: "Skeleton to edit (this is the testbench you're writing)" },
       ],
     },
+    {
+      kind: "code",
+      file: "modules/04-testbenches-verification/coursework/coursework_tb_skeleton.vhd",
+      name: "coursework_tb_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
     { kind: "run", exercise: "coursework_m04", label: "Simulate your testbench against the given DUT" },
     {
       kind: "checklist",

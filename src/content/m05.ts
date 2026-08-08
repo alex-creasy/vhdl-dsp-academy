@@ -387,6 +387,13 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         { path: "modules/05-fixed-point/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
+    {
+      kind: "code",
+      file: "modules/05-fixed-point/coursework/coursework_skeleton.vhd",
+      name: "coursework_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
     { kind: "run", exercise: "coursework_m05", label: "Simulate your coursework attempt" },
     {
       kind: "checklist",
