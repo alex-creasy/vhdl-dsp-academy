@@ -529,6 +529,60 @@ def test_progress_endpoint():
                 f.write(existing)
 
 
+def test_manifest_reload():
+    """exercises.json is re-read when it changes.
+
+    It used to be loaded once at startup, so adding an exercise and
+    pressing RUN gave "Unknown exercise key" -- an error describing the
+    allowlist working correctly while saying nothing about the real
+    problem, which was a stale copy in a process started minutes ago."""
+    print("\n[7] exercises.json is re-read when it changes")
+    path = os.path.join(ROOT, "exercises.json")
+    with open(path, "rb") as f:
+        original = f.read()
+    try:
+        with urllib.request.urlopen(BASE + "/api/exercises", timeout=10) as r:
+            before = json.load(r)
+        check("a made-up key isn't there to begin with",
+              "zz_reload_probe" not in before)
+
+        data = json.loads(original.decode("utf-8"))
+        data["zz_reload_probe"] = {
+            "module": "01", "label": "probe",
+            "files": ["modules/01-combinational-logic/examples/ex1_and_gate.vhd"],
+            "top": "nope_tb", "snapshot": "zz_probe",
+        }
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, indent=2)
+        # os.path.getmtime has one-second resolution on some filesystems,
+        # so a change written within the same second as the last read
+        # could be missed. Nudge the timestamp rather than sleeping.
+        os.utime(path, (time.time() + 2, time.time() + 2))
+
+        with urllib.request.urlopen(BASE + "/api/exercises", timeout=10) as r:
+            after = json.load(r)
+        check("a key added while running is picked up",
+              "zz_reload_probe" in after)
+
+        # The allowlist must still be an allowlist: a key that is NOT in
+        # the file is still refused, reload or no reload.
+        r = post({"key": "still_not_a_real_key"})
+        check("unknown keys are still refused", "error" in r)
+
+        # A malformed manifest must not drop every exercise.
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{ not json")
+        os.utime(path, (time.time() + 4, time.time() + 4))
+        with urllib.request.urlopen(BASE + "/api/exercises", timeout=10) as r:
+            during = json.load(r)
+        check("a broken manifest keeps the last good copy",
+              "coursework_m01" in during)
+    finally:
+        with open(path, "wb") as f:
+            f.write(original)
+        os.utime(path, None)
+
+
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
         print("exercises.json missing — run: python tools/sync_exercises.py")
@@ -592,6 +646,7 @@ def main():
         # unit-level checks after shutdown.
         test_save_endpoint()
         test_progress_endpoint()
+        test_manifest_reload()
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m01"})

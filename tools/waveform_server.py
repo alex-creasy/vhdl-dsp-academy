@@ -65,6 +65,38 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # cache clear should not end a multi-month course, so every save is also
 # written here. Gitignored: this is your progress, not the repo's.
 PROGRESS_PATH = os.path.join(ROOT, "progress.json")
+
+
+# exercises.json is re-read whenever it changes on disk.
+#
+# It used to be loaded once at startup, which meant adding an exercise
+# and pressing RUN gave "Unknown exercise key" -- an error that describes
+# the allowlist working correctly and says nothing about the actual
+# problem, which is that the running helper has a stale copy. The manifest
+# is a handful of KB and an mtime check is free next to launching a
+# simulator, so there is no reason to make anyone restart.
+#
+# The allowlist is not weakened by this: keys still have to be in the
+# file on disk, which is version-controlled. It just stops the answer
+# being six minutes old.
+_ex_cache = {"mtime": None, "data": {}}
+
+
+def load_exercises(force=False):
+    try:
+        mtime = os.path.getmtime(EXERCISES_PATH)
+    except OSError:
+        return _ex_cache["data"]
+    if force or mtime != _ex_cache["mtime"]:
+        try:
+            with open(EXERCISES_PATH, encoding="utf-8") as fh:
+                _ex_cache["data"] = json.load(fh)
+            _ex_cache["mtime"] = mtime
+        except ValueError as exc:
+            # Keep serving the last good copy rather than dropping every
+            # exercise because the file is mid-save.
+            sys.stderr.write("  exercises.json is not valid JSON (%s)\n" % exc)
+    return _ex_cache["data"]
 EXERCISES_PATH = os.path.join(ROOT, "exercises.json")
 CONFIG_PATH = os.path.join(ROOT, "waveform_config.json")
 WORK_DIR = os.path.join(ROOT, ".sim_work")
@@ -537,11 +569,11 @@ class Handler(BaseHTTPRequestHandler):
                 "ghdl": bool(self.ghdl),
                 "backend": self.backend,
                 "settings": self.settings,
-                "exercises": len(self.exercises),
+                "exercises": len(load_exercises()),
             })
 
         if self.path.startswith("/api/exercises"):
-            return self._send_json(self.exercises)
+            return self._send_json(load_exercises())
 
         if self.path.startswith("/api/progress"):
             return self._do_progress_get()
@@ -630,12 +662,13 @@ class Handler(BaseHTTPRequestHandler):
         """
         key = payload.get("key")
         rel = payload.get("file")
-        if not isinstance(key, str) or key not in self.exercises:
+        exercises = load_exercises()
+        if not isinstance(key, str) or key not in exercises:
             return None, None, {"error": "Unknown exercise key."}
         if not isinstance(rel, str):
             return None, None, {"error": "`file` must be a string."}
 
-        allowed = {os.path.normpath(f) for f in self.exercises[key]["files"]}
+        allowed = {os.path.normpath(f) for f in exercises[key]["files"]}
         want = os.path.normpath(rel.replace("\\", "/"))
         if want not in allowed:
             return None, None, {
@@ -748,11 +781,15 @@ class Handler(BaseHTTPRequestHandler):
         waveform = bool(payload.get("waveform"))
 
         # THE allowlist check. Only a known key is ever accepted — never a
-        # command, path or entity name supplied by the page.
-        if not isinstance(key, str) or key not in self.exercises:
+        # command, path or entity name supplied by the page. Read through
+        # load_exercises() so a manifest edited since startup is seen.
+        exercises = load_exercises()
+        if not isinstance(key, str) or key not in exercises:
             return self._send_json(
-                {"error": "Unknown exercise key. The helper only runs exercises "
-                          "listed in exercises.json."}, 400)
+                {"error": "Unknown exercise key '%s'. The helper only runs "
+                          "exercises listed in exercises.json, and it re-reads "
+                          "that file when it changes — so if you just added "
+                          "this one, check the key spelling." % key}, 400)
 
         if not self.backend:
             return self._send_json({
@@ -777,7 +814,7 @@ class Handler(BaseHTTPRequestHandler):
                 "passes": 0, "fails": 0, "returncode": -1, "seconds": 0,
             })
 
-        entry = self.exercises[key]
+        entry = exercises[key]
         sys.stderr.write("  running %s (top=%s) [%s]%s%s\n"
                          % (key, entry["top"], self.backend,
                             " [GUI]" if gui else "", " [wave]" if waveform else ""))
@@ -805,7 +842,7 @@ def main():
     if not os.path.exists(EXERCISES_PATH):
         print("ERROR: exercises.json is missing. Run:  python tools/sync_exercises.py")
         return 1
-    Handler.exercises = json.load(open(EXERCISES_PATH, encoding="utf-8"))
+    load_exercises(force=True)
     Handler.settings = find_vivado_settings(args.vivado_settings)
     Handler.ghdl = find_ghdl(args.ghdl)
     Handler.backend = choose_backend(Handler.settings, Handler.ghdl, args.backend)
