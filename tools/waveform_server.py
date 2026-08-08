@@ -371,7 +371,21 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024):
             pass
     if total <= limit_bytes:
         return
-    for _, size, p in sorted(entries):
+
+    # Prune the bulk FIRST and the VCDs last.
+    #
+    # Oldest-first alone treats a 45 KB .vcd and a 60 MB xsim.dir snapshot
+    # as equally disposable, so running a few exercises silently deleted
+    # the waveform data every analysis panel reads -- each one reverting
+    # to "run this exercise" for a run that had completed minutes ago.
+    # The snapshots are what actually consume the budget and are rebuilt
+    # automatically on the next run; the VCDs are the only artifact the
+    # app itself consumes. Deleting a thousand VCDs would free less than
+    # one snapshot.
+    def bulk_first(e):
+        return (e[2].lower().endswith(".vcd"), e[0])
+
+    for _, size, p in sorted(entries, key=bulk_first):
         if total <= limit_bytes:
             break
         try:

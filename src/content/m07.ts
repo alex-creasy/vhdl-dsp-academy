@@ -226,6 +226,13 @@ end process sum_proc;`,
     { kind: "prose", html: "<p>The testbench above checks ten hand-picked values, which is the right way to start \u2014 you can verify them yourself, and when one fails you know why. It is not enough to <em>characterise</em> the filter. Ten samples cannot show you where the response rolls off, or what happens near Nyquist.</p><p>This runs a 512-sample chirp through the same design: a sine whose frequency sweeps from 1 cycle to 200 across the run. One trace, the whole band.</p>" },
     { kind: "run", exercise: "stim_m07", label: "Run the generated sweep" },
     {
+      kind: "callout",
+      tone: "note",
+      label: "About the verdict line",
+      html:
+        "<p>This run reports <em>\u201cFinished, but no PASS/FAIL markers found\u201d</em>, and that is correct rather than a fault. A generated sweep contains no assertions \u2014 it has nothing to compare against, because the whole point is that the ideal answer lives in the analysis below rather than in the testbench. Correctness is still being checked; it is just checked by the panel underneath instead of by <code>report</code> statements.</p>",
+    },
+    {
       kind: "analysis",
       exercise: "stim_m07",
       input: "x_in",

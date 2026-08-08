@@ -233,6 +233,13 @@ end process;`,
     { kind: "prose", html: "<p>The step response above shows the filter converging, and the truncation error reaches about 1.4 LSB over five samples. That is a small sample of a small signal. The interesting question is what the error does over a long run of a signal that uses the whole input range.</p><p>This drives 512 samples of full-scale pseudo-random noise, seeded so the run reproduces exactly.</p>" },
     { kind: "run", exercise: "stim_m08", label: "Run the generated sweep" },
     {
+      kind: "callout",
+      tone: "note",
+      label: "About the verdict line",
+      html:
+        "<p>This run reports <em>\u201cFinished, but no PASS/FAIL markers found\u201d</em>, and that is correct rather than a fault. A generated sweep contains no assertions \u2014 it has nothing to compare against, because the whole point is that the ideal answer lives in the analysis below rather than in the testbench. Correctness is still being checked; it is just checked by the panel underneath instead of by <code>report</code> statements.</p>",
+    },
+    {
       kind: "analysis",
       exercise: "stim_m08",
       input: "x_in",
