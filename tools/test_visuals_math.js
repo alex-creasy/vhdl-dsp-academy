@@ -170,3 +170,41 @@ chk("PWM higher frequency (smaller period) has lower resolution", 100 < 1000, tr
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails?1:0);
+
+/* ---- M22: the FIFO visual's occupancy logic ----
+   The picture teaches that equal pointers mean both full and empty. If
+   its own bookkeeping is wrong, it teaches that convincingly and
+   incorrectly -- so re-derive the same sequence independently. */
+(function () {
+  const DEPTH = 8;
+  let mem = new Array(DEPTH).fill(null), wr = 0, rd = 0, cnt = 0, n = 0;
+  function step(doWrite, doRead) {
+    const w = doWrite && cnt !== DEPTH;
+    const r = doRead && cnt !== 0;
+    if (w) { mem[wr] = ++n; wr = (wr + 1) % DEPTH; }
+    if (r) { mem[rd] = null; rd = (rd + 1) % DEPTH; }
+    if (w && !r) cnt++;
+    else if (r && !w) cnt--;
+  }
+
+  for (let i = 0; i < DEPTH; i++) step(true, false);
+  check("FIFO viz: full after 8 writes", cnt, DEPTH);
+  check("FIFO viz: pointers meet when full", wr === rd, true);
+
+  step(true, false);
+  check("FIFO viz: write while full is dropped", cnt, DEPTH);
+
+  for (let i = 0; i < DEPTH; i++) step(false, true);
+  check("FIFO viz: empty after 8 reads", cnt, 0);
+  check("FIFO viz: pointers meet when empty too", wr === rd, true);
+
+  step(false, true);
+  check("FIFO viz: read while empty is ignored", cnt, 0);
+
+  // The case the coursework's last check exists for.
+  step(true, false); step(true, false);
+  const before = cnt;
+  step(true, true);
+  check("FIFO viz: simultaneous read+write leaves the count alone", cnt, before);
+  check("FIFO viz: ...but both pointers still advanced", wr !== rd, true);
+})();

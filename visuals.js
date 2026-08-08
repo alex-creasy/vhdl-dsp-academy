@@ -2028,3 +2028,102 @@ VIZ_RENDERERS.pwmDutyCycle = function (root, cfg) {
   ]);
   draw();
 };
+
+/* ============================================================
+   fifoPointers — why equal pointers mean both full and empty.
+
+   The module can assert that sentence; this makes you watch it happen.
+   Fill the ring and the write pointer lands back on the read pointer.
+   Drain it and they land together again. Same picture, opposite
+   meaning, and the count is the only thing telling them apart.
+   ============================================================ */
+VIZ_RENDERERS.fifoPointers = function (root, cfg) {
+  const DEPTH = (cfg && cfg.depth) || 8;
+  let mem, wr, rd, cnt, dout, note;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function reset() {
+    mem = new Array(DEPTH).fill(null);
+    wr = 0; rd = 0; cnt = 0; dout = null;
+    note = "Empty. Both pointers sit at slot 0.";
+  }
+
+  // Deliberately mirrors the coursework's intended logic, including the
+  // dropped write and the single count decision -- so what you see here
+  // is what a correct FIFO does, not a convenient cartoon.
+  function step(doWrite, doRead) {
+    const w = doWrite && cnt !== DEPTH;
+    const r = doRead && cnt !== 0;
+    const parts = [];
+    if (doWrite && !w) parts.push("write DROPPED — full");
+    if (doRead && !r) parts.push("read ignored — empty");
+    if (w) { mem[wr] = nextVal(); wr = (wr + 1) % DEPTH; }
+    if (r) { dout = mem[rd]; mem[rd] = null; rd = (rd + 1) % DEPTH; }
+    if (w && !r) cnt++;
+    else if (r && !w) cnt--;
+    if (w && r) parts.push("wrote and read on the same edge — count unchanged");
+    else if (w) parts.push("wrote " + mem[(wr - 1 + DEPTH) % DEPTH]);
+    else if (r) parts.push("read " + dout);
+    if (cnt === DEPTH) parts.push("FULL");
+    if (cnt === 0) parts.push("EMPTY");
+    note = parts.join(" · ") || "nothing happened";
+  }
+
+  let counter = 0;
+  function nextVal() { counter = (counter % 99) + 1; return counter; }
+
+  function draw() {
+    const R = 78, CX = 150, CY = 100, cell = 26;
+    const cells = mem.map((v, i) => {
+      const a = (2 * Math.PI * i) / DEPTH - Math.PI / 2;
+      const x = CX + R * Math.cos(a), y = CY + R * Math.sin(a);
+      const occupied = v !== null;
+      return `<rect x="${x - cell / 2}" y="${y - cell / 2}" width="${cell}" height="${cell}" rx="3"
+        fill="${occupied ? "rgba(57,255,159,0.18)" : VIZ_COLORS.panel}"
+        stroke="${occupied ? VIZ_COLORS.high : VIZ_COLORS.grid}" stroke-width="1.2"/>
+      <text x="${x}" y="${y + 4}" text-anchor="middle" font-family="ui-monospace,monospace"
+        font-size="11" fill="${occupied ? VIZ_COLORS.high : VIZ_COLORS.faint}">${occupied ? v : "·"}</text>`;
+    }).join("");
+
+    function ptr(idx, colour, label, out) {
+      const a = (2 * Math.PI * idx) / DEPTH - Math.PI / 2;
+      const rr = out ? R + 30 : R - 30;
+      const x = CX + rr * Math.cos(a), y = CY + rr * Math.sin(a);
+      return `<text x="${x}" y="${y + 4}" text-anchor="middle" font-family="ui-monospace,monospace"
+        font-size="10" fill="${colour}">${label}</text>`;
+    }
+
+    const together = wr === rd;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 300 200" style="display:block;width:100%;max-width:320px;margin:0 auto">
+        <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${VIZ_COLORS.grid}" stroke-width="1"/>
+        ${cells}
+        ${ptr(wr, VIZ_COLORS.warn, "wr", false)}
+        ${ptr(rd, VIZ_COLORS.clk, "rd", true)}
+        <text x="${CX}" y="${CY - 4}" text-anchor="middle" font-family="ui-monospace,monospace"
+          font-size="15" fill="${VIZ_COLORS.text}">${cnt}/${DEPTH}</text>
+        <text x="${CX}" y="${CY + 12}" text-anchor="middle" font-family="ui-monospace,monospace"
+          font-size="9" fill="${VIZ_COLORS.dim}">count</text>
+      </svg>
+      <div class="viz-note">
+        ${esc(note)}
+        ${together ? `<br><b style="color:${VIZ_COLORS.warn}">wr = rd = ${wr}</b> —
+          the pointers are in the same place, and only the count says whether that means
+          <b>${cnt === 0 ? "empty" : "full"}</b>.` : ""}
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "button", label: "WRITE", onClick: () => { step(true, false); draw(); } },
+    { type: "button", label: "READ", onClick: () => { step(false, true); draw(); } },
+    { type: "button", label: "WRITE + READ (same edge)", onClick: () => { step(true, true); draw(); } },
+    { type: "button", label: "↺ RESET", onClick: () => { reset(); counter = 0; draw(); } },
+  ]);
+
+  reset();
+  draw();
+};

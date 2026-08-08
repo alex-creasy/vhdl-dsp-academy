@@ -109,6 +109,14 @@ end process;`,
       cheaper — but only once you believe the first.</p>`,
     },
     {
+      kind: "viz",
+      viz: "fifoPointers",
+      config: { depth: 8 },
+      title: "Fill it, drain it, and watch the pointers meet twice",
+      caption:
+        "Press WRITE eight times: the write pointer travels all the way round and lands back on the read pointer. Now press READ eight times: they meet again, in the same place, meaning the opposite thing. The count in the middle is the only thing that distinguishes them. WRITE + READ on the same edge is the case the coursework's last check exists for \u2014 both pointers advance and the count does not move.",
+    },
+    {
       kind: "callout",
       tone: "stretch",
       label: "Try this yourself",
