@@ -192,3 +192,34 @@ it as its own stage with its own helper work.
 
 Do the §4 improvements opportunistically — M05's rounding section in
 particular is nearly free now that the analysis panel can show bias.
+
+---
+
+## 7. Verification status (August 2026)
+
+Four modules were added after this review: M21 image processing, M22
+memory/FIFOs, M23 datapath control, M24 high-speed I/O. Nine new VHDL
+designs between them.
+
+**All five worked examples now compile and pass under Vivado 2025.2
+(xsim).** Every commit message written while building them says "not
+compiled"; that is no longer true, and this section exists so nobody
+reads those messages later and repeats the claim.
+
+One defect was found by that verification: M22's RAM testbench expected
+a freshly written value one cycle early. The design was correct. The
+lesson generalised cleanly —
+
+> For M21, M23 and M24 I modelled the DUT **and its testbench together**
+> before committing, and that found real bugs each time: a producer
+> counting a transfer that never happened, a 3x3 window that was
+> actually a diagonal stripe, and a comma test that would have locked a
+> bit late. For M22's RAM I modelled only the DUT and reasoned about the
+> testbench by hand. That is the one that failed.
+
+Modelling the testbench alongside the design is now the rule, not an
+optional extra.
+
+Still unverified: the four coursework skeletons, which cannot pass until
+someone writes them, and their reference solutions, which have been
+modelled but not simulated.
