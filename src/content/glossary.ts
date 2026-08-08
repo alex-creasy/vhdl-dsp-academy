@@ -378,6 +378,21 @@ const RAW: GlossaryEntry[] = [
     def: `Why an FFT's inputs appear as 0, 4, 2, 6, 1, 5, 3, 7. Splitting by parity repeatedly sorts indices by their least significant bit first, so each lands at the position given by reversing its index bits. Costs wiring, not logic.`,
   },
   {
+    term: "R2SDF (radix-2 single-path delay feedback)",
+    module: "m29",
+    def: `The standard pipelined FFT shape: one butterfly per stage with a delay line between them, holding <code>N-1</code> words in total. Accepts one sample per clock forever, so it matches an ADC with no input buffer. The <code>N-1</code> words save no memory over buffering a block \u2014 what they buy is that no sample ever waits.`,
+  },
+  {
+    term: "radix-4",
+    module: "m29",
+    def: `Splitting by four instead of two: <code>log4(N)</code> stages rather than <code>log2(N)</code>, so half as many passes through memory and fewer non-trivial twiddles. Its internal twiddles are 1, -j, -1, j \u2014 all free. Costs a bigger butterfly and requires N to be a power of four.`,
+  },
+  {
+    term: "twiddle ROM",
+    module: "m29",
+    def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
+  },
+  {
     term: "restoring division",
     module: "m25",
     def: `Binary long division in hardware: shift, compare, conditionally subtract, one quotient bit per step. There is no combinational divider because the second quotient bit depends on what the first one caused you to subtract.`,

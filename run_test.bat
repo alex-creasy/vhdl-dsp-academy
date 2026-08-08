@@ -118,6 +118,8 @@ echo      72^) coursework_m27                       tick_gen_tb
 echo      73^) ex1_fft4                             fft4_radix2_tb
 echo      74^) coursework_m28                       fft4_stage2_tb
 echo      75^) coursework2_m28                      bitrev_addr_tb
+echo      76^) ex1_twiddle_rom                      twiddle_rom_tb
+echo      77^) coursework_m29                       cmult3_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -196,6 +198,8 @@ if "%CHOICE%"=="72" set KEY=coursework_m27
 if "%CHOICE%"=="73" set KEY=ex1_fft4
 if "%CHOICE%"=="74" set KEY=coursework_m28
 if "%CHOICE%"=="75" set KEY=coursework2_m28
+if "%CHOICE%"=="76" set KEY=ex1_twiddle_rom
+if "%CHOICE%"=="77" set KEY=coursework_m29
 if not defined KEY exit /b 0
 
 :run
@@ -573,6 +577,16 @@ if "%KEY%"=="coursework2_m28" (
   call xvhdl --2008 "modules\28-fft\coursework\coursework2_skeleton.vhd" "modules\28-fft\coursework\coursework2_tb.vhd"
   call xelab --debug typical bitrev_addr_tb -s bitrev_sim
   call xsim bitrev_sim -runall
+)
+if "%KEY%"=="ex1_twiddle_rom" (
+  call xvhdl --2008 "modules\29-fft-architecture\examples\ex1_twiddle_rom.vhd" "modules\29-fft-architecture\examples\ex1_twiddle_rom_tb.vhd"
+  call xelab --debug typical twiddle_rom_tb -s twrom_sim
+  call xsim twrom_sim -runall
+)
+if "%KEY%"=="coursework_m29" (
+  call xvhdl --2008 "modules\29-fft-architecture\coursework\coursework_skeleton.vhd" "modules\29-fft-architecture\coursework\coursework_tb.vhd"
+  call xelab --debug typical cmult3_tb -s cmult3_sim
+  call xsim cmult3_sim -runall
 )
 
 echo.

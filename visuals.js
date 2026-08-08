@@ -3405,3 +3405,192 @@ VIZ_RENDERERS.butterflyStep = function (root, cfg) {
 
   return vizPlayer(root, { frames: STEPS.length, fps: 0.7, render });
 };
+
+/* The three shapes an FFT core comes in, priced. Same algorithm, same
+   answer, three completely different machines -- and the choice is
+   decided by throughput, not by taste. */
+VIZ_RENDERERS.fftArchitectures = function (root, cfg) {
+  let lg = 10;          // log2(N)
+  let pick = 1;         // 0 parallel, 1 pipelined, 2 memory
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const N = 1 << lg;
+    const totalBflies = (N / 2) * lg;
+
+    const ARCH = [
+      {
+        name: "fully parallel",
+        blurb: "every butterfly in the network, built in silicon",
+        bflies: totalBflies,
+        cycles: 1,
+        mem: 0,
+        colour: VIZ_COLORS.bad,
+        note: `All ${totalBflies.toLocaleString()} butterflies exist at once. A transform every clock, which is
+               more throughput than almost anything needs — and at N=${N} it is far more hardware than most
+               devices have. Real designs use this shape only for tiny N, typically 8 or 16 inside something
+               larger.`,
+      },
+      {
+        name: "pipelined (streaming)",
+        blurb: "one butterfly per stage, samples flowing through",
+        bflies: lg,
+        cycles: N,
+        mem: N - 1,
+        colour: VIZ_COLORS.high,
+        note: `${lg} butterflies, one per stage, with delay lines between them holding
+               ${(N - 1).toLocaleString()} words in total. Accepts one sample per clock forever and produces one
+               per clock after the first transform — so it matches an ADC without any buffering. The standard
+               choice when data arrives continuously, which in radio and instrumentation it always does.`,
+      },
+      {
+        name: "memory-based",
+        blurb: "one butterfly, reused, with a RAM",
+        bflies: 1,
+        cycles: totalBflies,
+        mem: N,
+        colour: VIZ_COLORS.clk,
+        note: `One butterfly and a ${N.toLocaleString()}-word memory, reused
+               ${totalBflies.toLocaleString()} times. Smallest by a wide margin and slowest by the same margin.
+               This is Module 15's resource sharing at industrial scale, and it brings Module 15's problem with
+               it: nearly all the design effort goes into the address generator, not the arithmetic.`,
+      },
+    ];
+
+    const a = ARCH[pick];
+    const W = 620, H = 150;
+
+    // Bars comparing all three, so the choice is a shape rather than a number.
+    const maxB = totalBflies;
+    let rows = "";
+    ARCH.forEach((x, i) => {
+      const y = 34 + i * 34;
+      const bw = Math.max(2, (x.bflies / maxB) * 240);
+      const cw = Math.max(2, (x.cycles / totalBflies) * 240);
+      rows += `
+        <text x="128" y="${y + 4}" class="viz-tick" text-anchor="end"
+              fill="${i === pick ? x.colour : VIZ_COLORS.faint}">${x.name}</text>
+        <rect x="136" y="${y - 8}" width="${bw.toFixed(1)}" height="7"
+              fill="${x.colour}" opacity="${i === pick ? 0.95 : 0.35}"/>
+        <rect x="136" y="${y + 2}" width="${cw.toFixed(1)}" height="7"
+              fill="${VIZ_COLORS.dim}" opacity="${i === pick ? 0.9 : 0.3}"/>
+        <text x="392" y="${y - 2}" class="viz-tick"
+              fill="${i === pick ? VIZ_COLORS.text : VIZ_COLORS.faint}">${x.bflies.toLocaleString()} bfly</text>
+        <text x="392" y="${y + 9}" class="viz-tick"
+              fill="${i === pick ? VIZ_COLORS.dim : VIZ_COLORS.faint}">${x.cycles.toLocaleString()} clk</text>`;
+    });
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="136" y="18" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          N = ${N.toLocaleString()} — ${totalBflies.toLocaleString()} butterfly operations, however you arrange them
+        </text>
+        ${rows}
+        <text x="136" y="${34 + 3 * 34}" class="viz-tick" fill="${VIZ_COLORS.faint}">
+          bar 1: hardware · bar 2: clocks per transform
+        </text>
+      </svg>
+      <div class="viz-note">
+        <b style="color:${a.colour}">${a.name}</b> — ${a.blurb}.
+        <div style="margin-top:8px">${a.note}</div>
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          The product is nearly constant: hardware × time ≈ the ${totalBflies.toLocaleString()} butterflies the
+          algorithm requires. You are choosing where to spend, not how much.
+          ${a.mem > 0
+            ? ` This one also needs ${a.mem.toLocaleString()} words of storage — at 16-bit complex that is
+               ${((a.mem * 32) / 8 / 1024).toFixed(1)} kB, which is block RAM, which is Module 22.`
+            : ""}
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "log2(N)", min: 3, max: 12, step: 1, value: lg,
+      onChange: (v) => { lg = v; draw(); } },
+    { type: "button", label: "PARALLEL", onClick: () => { pick = 0; draw(); } },
+    { type: "button", label: "PIPELINED", onClick: () => { pick = 1; draw(); } },
+    { type: "button", label: "MEMORY", onClick: () => { pick = 2; draw(); } },
+  ]);
+  draw();
+};
+
+/* The twiddle ROM, and how much of it you do not need to store.
+   Symmetry turns N/2 stored constants into N/8 -- a factor of four on
+   top of the obvious halving, for the cost of a little addressing. */
+VIZ_RENDERERS.twiddleRom = function (root, cfg) {
+  let lg = 10;
+  let level = 0;   // 0 none, 1 half, 2 quarter, 3 eighth
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const N = 1 << lg;
+    const STEP = [
+      { n: N, name: "store all N", why: "Every twiddle W^0 … W^(N-1), no cleverness at all." },
+      { n: N / 2, name: "half-wave symmetry", why:
+        "W^(k+N/2) = −W^k, so the second half is the first half negated. Store half; recover the rest with a " +
+        "sign flip, which is an inverter." },
+      { n: N / 4, name: "quarter symmetry", why:
+        "Within the remaining half, the imaginary part of one quadrant is the real part of the next. Store a " +
+        "quarter; recover the rest by swapping real and imaginary — wiring, again." },
+      { n: N / 8, name: "eighth symmetry", why:
+        "Reflect about 45°: beyond an eighth of the circle, |re| and |im| simply exchange roles. Store an eighth " +
+        "and derive everything from an address transformation and two sign bits." },
+    ];
+    const s = STEP[level];
+    const bits = 18;   // 18-bit complex twiddle, a common choice
+    const bytes = (n) => (n * 2 * bits) / 8;
+
+    const W = 620, H = 156, cx = 108, cy = 82, R = 60;
+    // The stored arc.
+    const frac = s.n / N;
+    const end = -2 * Math.PI * frac;
+    const large = frac > 0.5 ? 1 : 0;
+    const arc = `M${cx},${cy} L${cx + R},${cy} A${R},${R} 0 ${large} 0
+                 ${(cx + R * Math.cos(end)).toFixed(2)},${(cy + R * Math.sin(end)).toFixed(2)} Z`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${VIZ_COLORS.grid}"/>
+        <path d="${arc}" fill="${VIZ_COLORS.high}" opacity="0.28" stroke="${VIZ_COLORS.high}"/>
+        <line x1="${cx - R - 10}" y1="${cy}" x2="${cx + R + 10}" y2="${cy}"
+              stroke="${VIZ_COLORS.faint}" stroke-width="0.7"/>
+        <line x1="${cx}" y1="${cy - R - 10}" x2="${cx}" y2="${cy + R + 10}"
+              stroke="${VIZ_COLORS.faint}" stroke-width="0.7"/>
+        <text x="210" y="34" class="viz-tick" fill="${VIZ_COLORS.high}">${s.name}</text>
+        <text x="210" y="60" class="viz-tick" fill="${VIZ_COLORS.text}">
+          ${s.n.toLocaleString()} of ${N.toLocaleString()} twiddles stored
+        </text>
+        <text x="210" y="80" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          ${bytes(s.n).toLocaleString()} bytes at ${bits}-bit complex
+        </text>
+        <text x="210" y="104" class="viz-tick" fill="${VIZ_COLORS.faint}">
+          down from ${bytes(N).toLocaleString()} bytes — a factor of ${(N / s.n)}×
+        </text>
+        <text x="210" y="128" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          ${bytes(s.n) <= 36864 ? "fits in one 36 kb block RAM" : "needs several block RAMs"}
+        </text>
+      </svg>
+      <div class="viz-note">
+        ${s.why}
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Everything recovered rather than stored costs a sign flip or a swap — an inverter and some wiring, the
+          same currency as Module 28's twiddle by −j and its bit reversal. The price is address arithmetic and a
+          harder time convincing yourself it is right, which is why plenty of real cores stop at the quarter.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "log2(N)", min: 4, max: 14, step: 1, value: lg,
+      onChange: (v) => { lg = v; draw(); } },
+    { type: "button", label: "ALL", onClick: () => { level = 0; draw(); } },
+    { type: "button", label: "HALF", onClick: () => { level = 1; draw(); } },
+    { type: "button", label: "QUARTER", onClick: () => { level = 2; draw(); } },
+    { type: "button", label: "EIGHTH", onClick: () => { level = 3; draw(); } },
+  ]);
+  draw();
+};

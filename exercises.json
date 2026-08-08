@@ -769,5 +769,25 @@
     ],
     "top": "bitrev_addr_tb",
     "snapshot": "bitrev_sim"
+  },
+  "ex1_twiddle_rom": {
+    "module": "29",
+    "label": "ex1 twiddle rom",
+    "files": [
+      "modules/29-fft-architecture/examples/ex1_twiddle_rom.vhd",
+      "modules/29-fft-architecture/examples/ex1_twiddle_rom_tb.vhd"
+    ],
+    "top": "twiddle_rom_tb",
+    "snapshot": "twrom_sim"
+  },
+  "coursework_m29": {
+    "module": "29",
+    "label": "coursework m29",
+    "files": [
+      "modules/29-fft-architecture/coursework/coursework_skeleton.vhd",
+      "modules/29-fft-architecture/coursework/coursework_tb.vhd"
+    ],
+    "top": "cmult3_tb",
+    "snapshot": "cmult3_sim"
   }
 }
