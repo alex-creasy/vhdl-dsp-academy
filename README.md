@@ -127,6 +127,30 @@ your browser, so it deliberately can't be talked into running anything other
 than your own testbenches. It also binds to `127.0.0.1` only, so nothing
 outside your machine can reach it. If you extend it, keep that property.
 
+### Option 0a - `run_all.bat` (compile and run EVERYTHING, once)
+
+Double-click `run_all.bat`, or:
+
+```
+python tools/waveform_server.py --run-all
+```
+
+It compiles and runs all 45 non-skeleton exercises and prints a table,
+followed by the first 25 transcript lines of anything that failed.
+Coursework skeletons are skipped by default because failing is their
+correct behaviour; `--skeletons` includes them, and `--only fft` narrows
+to keys containing a substring.
+
+**Why this exists.** `npm run check` verifies that every reference in
+every module resolves. It compiles no VHDL, because it has no simulator.
+That gap was not theoretical - seventeen testbenches once carried a
+character Vivado's analyser rejects and sat in the tree for months,
+because nobody had happened to run those particular exercises. "It
+compiles" is a property of the files you have actually compiled, and
+there are 81 of them here.
+
+Worth running after any batch of new modules.
+
 ### Option 0b — `run_test.bat` (no helper, still one double-click)
 
 Double-click `run_test.bat` for a numbered menu of all 36 exercises; pick one

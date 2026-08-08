@@ -841,6 +841,99 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json(result)
 
 
+def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
+    """Compile and run every exercise, and print a table of what happened.
+
+    WHY THIS EXISTS
+    ---------------
+    `npm run check` verifies that every file, exercise, visual and
+    checklist a module references actually resolves. It does not compile
+    a single line of VHDL, because it has no simulator.
+
+    That gap was not theoretical. Seventeen testbenches carried an em
+    dash inside a `report` string -- a hard analyser error -- and sat in
+    the tree for months, some of them since the original twenty modules,
+    because nobody had happened to run those particular exercises. The
+    ASCII check now catches that specific mistake. It cannot catch the
+    next one.
+
+    "It compiles" is a property of the files you have actually compiled,
+    and there are 81 exercises here. This runs all of them.
+
+    Coursework skeletons are SKIPPED by default: they are deliberately
+    incomplete, so failing is their correct behaviour and including them
+    would bury the real failures in expected ones. Pass --skeletons to
+    include them anyway -- worth doing once, since a skeleton that fails
+    to ELABORATE is a broken exercise rather than an unfinished one.
+    """
+    # Handler.exercises is only populated by the request path, so read the
+    # manifest directly rather than relying on the server having started.
+    exercises = load_exercises(force=True)
+    keys = sorted(exercises)
+    if only:
+        keys = [k for k in keys if only in k]
+
+    skipped = []
+    if not include_skeletons:
+        kept = []
+        for k in keys:
+            files = exercises[k].get("files", [])
+            if any("coursework_skeleton" in f or "coursework2_skeleton" in f
+                   for f in files):
+                skipped.append(k)
+            else:
+                kept.append(k)
+        keys = kept
+
+    print("=" * 74)
+    print(" Running %d exercise(s) on the %s backend" % (len(keys), backend))
+    if skipped:
+        print(" Skipping %d coursework skeleton(s) -- pass --skeletons to include"
+              % len(skipped))
+    print("=" * 74)
+
+    results = []
+    t_start = time.time()
+    for i, key in enumerate(keys, 1):
+        entry = exercises[key]
+        t0 = time.time()
+        try:
+            out = run_exercise(entry, settings, gui=False, waveform=False,
+                               backend=backend, ghdl=ghdl, vcd=False)
+            verdict = out.get("verdict", "unknown")
+            passes = out.get("passes", 0)
+            fails = out.get("fails", 0)
+            transcript = out.get("transcript", "")
+        except Exception as exc:              # a broken entry shouldn't stop the sweep
+            verdict, passes, fails = "error", 0, 0
+            transcript = "helper raised: %r" % (exc,)
+        dt = time.time() - t0
+
+        mark = {"pass": "ok  ", "fail": "FAIL", "error": "ERR ",
+                "unknown": "?   "}.get(verdict, "?   ")
+        print("%s [%2d/%2d] %-34s %2d pass %2d fail  %5.1fs"
+              % (mark, i, len(keys), key, passes, fails, dt))
+        results.append((key, verdict, passes, fails, transcript))
+
+    bad = [r for r in results if r[1] != "pass"]
+    print("-" * 74)
+    print(" %d of %d passed in %.0fs" % (len(results) - len(bad), len(results),
+                                         time.time() - t_start))
+
+    if bad:
+        print("\n" + "=" * 74)
+        print(" FAILURES -- first 25 transcript lines of each")
+        print("=" * 74)
+        for key, verdict, _p, _f, transcript in bad:
+            print("\n--- %s (%s) " % (key, verdict) + "-" * (60 - len(key)))
+            for line in transcript.splitlines()[:25]:
+                print("    " + line.rstrip())
+    if skipped:
+        print("\n Skeletons not run: " + ", ".join(skipped))
+
+    return 1 if bad else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Local helper for the Waveform VHDL & DSP Academy app.")
     ap.add_argument("--port", type=int, default=8756)
@@ -851,6 +944,13 @@ def main():
                     help="force a simulator instead of auto-detecting")
     ap.add_argument("--no-vcd", action="store_true",
                     help="skip VCD capture (use if the extra Tcl upsets your xsim)")
+    ap.add_argument("--run-all", action="store_true",
+                    help="compile and run every exercise, print a table, and exit")
+    ap.add_argument("--only", default=None,
+                    help="with --run-all, only keys containing this substring")
+    ap.add_argument("--skeletons", action="store_true",
+                    help="with --run-all, include coursework skeletons (they are "
+                         "meant to fail until you fill them in)")
     args = ap.parse_args()
 
     if not os.path.exists(EXERCISES_PATH):
@@ -861,6 +961,13 @@ def main():
     Handler.ghdl = find_ghdl(args.ghdl)
     Handler.backend = choose_backend(Handler.settings, Handler.ghdl, args.backend)
     Handler.vcd = not args.no_vcd and config_value("vcd", True) is not False
+
+    if args.run_all:
+        if Handler.backend is None:
+            print("ERROR: no simulator found. Install Vivado or pass --ghdl.")
+            return 1
+        return run_all(Handler.settings, Handler.ghdl, Handler.backend,
+                       only=args.only, include_skeletons=args.skeletons)
 
     url = "http://127.0.0.1:%d/" % args.port
     print("=" * 66)
