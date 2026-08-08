@@ -281,6 +281,7 @@ export type QuizQuestion = z.infer<typeof QuizQuestion>;
 
 export const ModuleGroup = z.enum([
   "FOUNDATIONS",
+  "BUILDING BLOCKS",
   "DSP CORE",
   "INTEGRATION",
   "CAPSTONE",

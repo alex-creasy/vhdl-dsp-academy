@@ -96,6 +96,9 @@ echo      50^) ex2_pwm_glitchless                   pwm_glitchless_tb
 echo      51^) coursework_m20                       pwm_breathe_coursework_tb
 echo      52^) stim_m07                             fir_stim_tb
 echo      53^) stim_m08                             iir_stim_tb
+echo      54^) ex1_sync_ram                         sync_ram_tb
+echo      55^) ex2_sine_rom                         sine_rom_tb
+echo      56^) coursework_m22                       fifo_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -152,6 +155,9 @@ if "%CHOICE%"=="50" set KEY=ex2_pwm_glitchless
 if "%CHOICE%"=="51" set KEY=coursework_m20
 if "%CHOICE%"=="52" set KEY=stim_m07
 if "%CHOICE%"=="53" set KEY=stim_m08
+if "%CHOICE%"=="54" set KEY=ex1_sync_ram
+if "%CHOICE%"=="55" set KEY=ex2_sine_rom
+if "%CHOICE%"=="56" set KEY=coursework_m22
 if not defined KEY exit /b 0
 
 :run
@@ -419,6 +425,21 @@ if "%KEY%"=="stim_m08" (
   call xvhdl --2008 "modules\08-iir-filters\examples\ex1_iir_leaky_integrator.vhd" "modules\08-iir-filters\generated\iir_stim_tb.vhd"
   call xelab --debug typical iir_stim_tb -s iir_stim_sim
   call xsim iir_stim_sim -runall
+)
+if "%KEY%"=="ex1_sync_ram" (
+  call xvhdl --2008 "modules\22-memory-fifos\examples\ex1_sync_ram.vhd" "modules\22-memory-fifos\examples\ex1_sync_ram_tb.vhd"
+  call xelab --debug typical sync_ram_tb -s sync_ram_sim
+  call xsim sync_ram_sim -runall
+)
+if "%KEY%"=="ex2_sine_rom" (
+  call xvhdl --2008 "modules\22-memory-fifos\examples\ex2_sine_rom.vhd" "modules\22-memory-fifos\examples\ex2_sine_rom_tb.vhd"
+  call xelab --debug typical sine_rom_tb -s sine_rom_sim
+  call xsim sine_rom_sim -runall
+)
+if "%KEY%"=="coursework_m22" (
+  call xvhdl --2008 "modules\22-memory-fifos\coursework\coursework_skeleton.vhd" "modules\22-memory-fifos\coursework\coursework_tb.vhd"
+  call xelab --debug typical fifo_tb -s fifo_sim
+  call xsim fifo_sim -runall
 )
 
 echo.

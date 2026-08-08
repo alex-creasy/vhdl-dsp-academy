@@ -34,12 +34,14 @@ import m17 from "./m17.ts";
 import m18 from "./m18.ts";
 import m19 from "./m19.ts";
 import m20 from "./m20.ts";
+import m22 from "./m22.ts";
 
 /* ---------- migrated ---------- */
 
 const MIGRATED: Module[] = [
   m01, m02, m03, m04, m05, m06, m07, m08, m09, m10,
   m11, m12, m13, m14, m15, m16, m17, m18, m19, m20,
+  m22,
 ].map(validateModule);
 
 /* ---------- roadmap (no content yet) ---------- */
@@ -80,6 +82,12 @@ export function isBuilt(m: Module): boolean {
 
 export const GROUP_ORDER: ModuleGroup[] = [
   "FOUNDATIONS",
+  // Memory sits between the language foundations and the DSP work
+  // because M09 and M15 both assume it. Added as a new group rather than
+  // renumbering: module ids appear in exercises.json, in 56 exercise
+  // keys, in generated file paths and in saved progress, and reordering
+  // for tidiness is not worth migrating all of that.
+  "BUILDING BLOCKS",
   "DSP CORE",
   "INTEGRATION",
   "CAPSTONE",

@@ -545,5 +545,35 @@
     ],
     "top": "iir_stim_tb",
     "snapshot": "iir_stim_sim"
+  },
+  "ex1_sync_ram": {
+    "module": "22",
+    "label": "ex1 sync ram",
+    "files": [
+      "modules/22-memory-fifos/examples/ex1_sync_ram.vhd",
+      "modules/22-memory-fifos/examples/ex1_sync_ram_tb.vhd"
+    ],
+    "top": "sync_ram_tb",
+    "snapshot": "sync_ram_sim"
+  },
+  "ex2_sine_rom": {
+    "module": "22",
+    "label": "ex2 sine rom",
+    "files": [
+      "modules/22-memory-fifos/examples/ex2_sine_rom.vhd",
+      "modules/22-memory-fifos/examples/ex2_sine_rom_tb.vhd"
+    ],
+    "top": "sine_rom_tb",
+    "snapshot": "sine_rom_sim"
+  },
+  "coursework_m22": {
+    "module": "22",
+    "label": "coursework m22",
+    "files": [
+      "modules/22-memory-fifos/coursework/coursework_skeleton.vhd",
+      "modules/22-memory-fifos/coursework/coursework_tb.vhd"
+    ],
+    "top": "fifo_tb",
+    "snapshot": "fifo_sim"
   }
 }
