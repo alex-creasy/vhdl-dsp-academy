@@ -246,6 +246,53 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
+    { kind: "heading", level: 2, text: "Drive it with something that moves" },
+    { kind: "prose", html: `<p>The testbench above checks two boxcar sums you can verify on paper, which is the right way to know the
+    design is correct. It says nothing about what the design is <em>for</em>.</p>
+    <p>A chirp does. It starts slow and ends fast, so one run sweeps the input across the whole band — and at
+    <code>R=4</code> the new Nyquist frequency is a quarter of what it was. Everything above it has to go somewhere,
+    and section 9.2's whole argument is about where.</p>` },
+    {
+      kind: "stimulus",
+      exercise: "stim_m09",
+      file: "modules/09-cic-filters/generated/cic_stim_tb.vhd",
+      entity: "cic_stim_tb",
+      dut: "cic_decimator",
+      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16], ["R", 4]],
+      inputWidth: 8,
+      outputWidth: 16,
+      resetPort: "reset",
+      validPort: "valid_out",
+      shape: "chirp",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 12,
+      endCycles: 200,
+      seed: 20260808,
+      title: "Sweep it across the band",
+      caption:
+        "The chirp climbs from slow to fast over 512 samples. Watch the output amplitude fall away as the input " +
+        "passes the decimated Nyquist frequency — that is the comb doing its job. Then try a plain sine well " +
+        "above that frequency and look at what comes out: not silence, but a slow wave that was never in the " +
+        "input. That is aliasing, and it is the reason the filtering has to happen BEFORE the rate change rather " +
+        "than after.",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m09",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "valid_out",
+      model: { fn: "cicDecimate", rate: 4 },
+      title: "512 samples instead of eight",
+      caption:
+        "The model sees the full-rate input and decimates alongside the design, so the two are compared only " +
+        "where valid_out says there is an answer. Expect an exact match — a single-stage CIC is integer " +
+        "arithmetic with nothing thrown away, so unlike M08's truncating integrator there is no bias to find " +
+        "here. What the long run buys you is the frequency behaviour: the same design, the same maths, and now " +
+        "you can see what it does to a signal rather than to two hand-picked windows.",
+    },
     {
       kind: "callout",
       tone: "stretch",

@@ -263,3 +263,55 @@ actual `synth_design` / `report_timing` backend that would let the app
 say "your 8-tap filter used 3 DSP48s and closed at 143 MHz". M27's
 stretch task sends the student to Vivado to get that number by hand,
 which is the honest substitute.
+
+---
+
+## 9. Section 4 follow-through (August 2026)
+
+### Done
+
+**M05 rounding modes.** Section 5.13 asserted a bias; it now measures
+one. The thing that was missing entirely is that truncation in two's
+complement is *floor*, not chop-toward-zero — so every value moves down
+regardless of sign and the error is a DC offset rather than noise that
+cancels. Convergent rounding added. New Example 3 sweeps every input and
+accumulates each mode's total error, because bias is invisible in any
+single sample; the three totals are hand-derivable and asserted exactly.
+
+**M15 re-scoped to characterise.** Needed a streaming wrapper, which
+turned out to teach what the coursework alone doesn't: a shared datapath
+reads its inputs over several cycles, so the window must be held still
+while it is walked. The expected result is an *exact* match — worth
+seeing, because every other trade in the course costs something
+numerical and resource sharing costs only throughput.
+
+**M09 generated stimulus.** A chirp across the band, so the decimated
+Nyquist frequency stops being a claim in section 9.2.
+
+**Enabling fix.** The stimulus generator only mapped
+clk/reset/input/output. A DUT with a valid strobe had that port left
+unassociated — legal VHDL, elaborates, runs, and the analysis block's
+gate silently has nothing to gate on. `validPort` is now part of the
+block, wired through schema, emitter, generator and panel.
+
+### Not done, with reasons
+
+**M14 (QPSK).** `qpsk_baseband` takes a 2-bit symbol and produces
+*two* outputs, I and Q. The generator drives one input and reads one
+output, and none of the four reference models (`fir`, `iirLeaky`,
+`cicDecimate`, `runningSum`) describes a QPSK mapper. What would
+actually be worth looking at is a constellation or an eye diagram, and
+the analysis panel draws neither. Forcing a fit here would produce a
+plot that means nothing.
+
+**M21 (2D convolution).** Two blockers, and the second is the real one.
+`conv3x3` has an `en` input the generator doesn't drive — small, an
+optional `enablePort` would fix it. But the reference would have to be a
+2D convolution that replicates the design's **boundary handling
+exactly**. Get that wrong and every row edge shows a large error, and
+the plot accuses a correct design of being broken at regular intervals.
+That is precisely the failure mode this whole feature exists to prevent,
+so it needs the model written and tested against the design's actual
+edge behaviour rather than bolted on.
+
+Both are worth doing. Neither is worth doing quickly.

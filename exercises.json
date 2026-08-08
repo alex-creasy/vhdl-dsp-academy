@@ -209,6 +209,16 @@
     "top": "cic_decimator_tb",
     "snapshot": "cic_sim"
   },
+  "stim_m09": {
+    "module": "09",
+    "label": "stimulus sweep (generated)",
+    "files": [
+      "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
+      "modules/09-cic-filters/generated/cic_stim_tb.vhd"
+    ],
+    "top": "cic_stim_tb",
+    "snapshot": "cic_stim_sim"
+  },
   "ex1_cordic_stage": {
     "module": "10",
     "label": "ex1 cordic stage",
