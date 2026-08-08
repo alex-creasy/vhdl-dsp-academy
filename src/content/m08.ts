@@ -229,6 +229,20 @@ end process;`,
       noticeably slower. This is the leaky integrator's version of a "time constant," directly tunable by a single
       generic.`,
     },
+    { kind: "heading", text: "Beyond five steps: 512 samples of noise", level: 2 },
+    { kind: "prose", html: "<p>The step response above shows the filter converging, and the truncation error reaches about 1.4 LSB over five samples. That is a small sample of a small signal. The interesting question is what the error does over a long run of a signal that uses the whole input range.</p><p>This drives 512 samples of full-scale pseudo-random noise, seeded so the run reproduces exactly.</p>" },
+    { kind: "run", exercise: "stim_m08", label: "Run the generated sweep" },
+    {
+      kind: "analysis",
+      exercise: "stim_m08",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "iirLeaky", alpha: 0.25 },
+      title: "512 samples instead of ten",
+      caption:
+        "An IIR feeds its own output back, so a truncation error is not a one-off \u2014 it enters the state and influences every sample after it. Compare the bias here with the five-step run above: a systematic downward error, sustained over hundreds of samples, is what a design review means by \u201cthis filter has a DC offset\u201d. Rounding instead of truncating would centre it near zero for the cost of one adder, and that trade is the whole lesson of this module.",
+    },
   ],
 
   coursework: [

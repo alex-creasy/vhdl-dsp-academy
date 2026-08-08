@@ -525,5 +525,25 @@
     ],
     "top": "pwm_breathe_coursework_tb",
     "snapshot": "pwm_breathe_sim"
+  },
+  "stim_m07": {
+    "module": "07",
+    "label": "stimulus sweep (generated)",
+    "files": [
+      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/07-fir-filters/generated/fir_stim_tb.vhd"
+    ],
+    "top": "fir_stim_tb",
+    "snapshot": "fir_stim_sim"
+  },
+  "stim_m08": {
+    "module": "08",
+    "label": "stimulus sweep (generated)",
+    "files": [
+      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
+      "modules/08-iir-filters/generated/iir_stim_tb.vhd"
+    ],
+    "top": "iir_stim_tb",
+    "snapshot": "iir_stim_sim"
   }
 }

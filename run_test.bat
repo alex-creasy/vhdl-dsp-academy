@@ -94,6 +94,8 @@ echo      48^) coursework_m19                       i2c_transaction_coursework_t
 echo      49^) ex1_pwm_basic                        pwm_basic_tb
 echo      50^) ex2_pwm_glitchless                   pwm_glitchless_tb
 echo      51^) coursework_m20                       pwm_breathe_coursework_tb
+echo      52^) stim_m07                             fir_stim_tb
+echo      53^) stim_m08                             iir_stim_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -148,6 +150,8 @@ if "%CHOICE%"=="48" set KEY=coursework_m19
 if "%CHOICE%"=="49" set KEY=ex1_pwm_basic
 if "%CHOICE%"=="50" set KEY=ex2_pwm_glitchless
 if "%CHOICE%"=="51" set KEY=coursework_m20
+if "%CHOICE%"=="52" set KEY=stim_m07
+if "%CHOICE%"=="53" set KEY=stim_m08
 if not defined KEY exit /b 0
 
 :run
@@ -405,6 +409,16 @@ if "%KEY%"=="coursework_m20" (
   call xvhdl --2008 "modules\20-pwm-generation\examples\ex2_pwm_glitchless.vhd" "modules\20-pwm-generation\coursework\coursework_skeleton.vhd" "modules\20-pwm-generation\coursework\coursework_tb.vhd"
   call xelab --debug typical pwm_breathe_coursework_tb -s pwm_breathe_sim
   call xsim pwm_breathe_sim -runall
+)
+if "%KEY%"=="stim_m07" (
+  call xvhdl --2008 "modules\07-fir-filters\examples\ex2_fir_generic.vhd" "modules\07-fir-filters\generated\fir_stim_tb.vhd"
+  call xelab --debug typical fir_stim_tb -s fir_stim_sim
+  call xsim fir_stim_sim -runall
+)
+if "%KEY%"=="stim_m08" (
+  call xvhdl --2008 "modules\08-iir-filters\examples\ex1_iir_leaky_integrator.vhd" "modules\08-iir-filters\generated\iir_stim_tb.vhd"
+  call xelab --debug typical iir_stim_tb -s iir_stim_sim
+  call xsim iir_stim_sim -runall
 )
 
 echo.
