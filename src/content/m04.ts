@@ -153,6 +153,82 @@ end if;`,
       once simulation-based verification feels comfortable.</p>
 
     </div>` },
+    { kind: "heading", level: 2, text: "4.7 — Delta cycles, and the 1 ns you keep writing" },
+    {
+      kind: "prose",
+      html: `<p>Every testbench in this course does the same thing after a clock edge:</p>`,
+    },
+    {
+      kind: "code",
+      name: "the idiom you have been using since Module 1",
+      lang: "vhdl",
+      source: `wait until rising_edge(clk);
+wait for 1 ns;                -- why?
+if to_integer(signed(y_out)) = expected(i) then`,
+    },
+    {
+      kind: "prose",
+      html: `<p>That second wait is not superstition and it is not about real hardware timing. It exists because of
+      how a VHDL simulator actually works, which is the one piece of the language most people use for years without
+      ever being told.</p>
+      <p><strong>A signal assignment does not assign.</strong> It <em>schedules</em>. When a process executes
+      <code>y &lt;= x;</code>, nothing about <code>y</code> changes at that moment — a future value is queued. The
+      process keeps running, and every subsequent read of <code>y</code> in that same execution still sees the
+      <em>old</em> value.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "The two-phase loop",
+      html: `<p>At a given simulation time the simulator repeats two phases until nothing more changes:</p>
+      <ol>
+        <li><strong>Execute</strong> every process that has been woken, letting them schedule new signal values.
+        No signal changes during this phase.</li>
+        <li><strong>Update</strong> all scheduled signals at once, and wake any process sensitive to one that
+        actually changed.</li>
+      </ol>
+      <p>One pass through both phases is a <strong>delta cycle</strong>. Simulation time does not advance. Only
+      when a pass produces no further changes does the clock move on to the next real timestamp.</p>`,
+    },
+    {
+      kind: "prose",
+      html: `<p>So when <code>wait until rising_edge(clk)</code> returns, you are standing at the start of that
+      edge's <em>first</em> delta. The DUT's clocked processes have been woken but their assignments have not landed
+      yet. Read <code>y_out</code> now and you get the value from <em>before</em> the edge.</p>
+      <p><code>wait for 1 ns</code> steps past all of it. Any small delay would do — the point is to arrive after
+      the dust has settled rather than during. This is also exactly why the analysis machinery in the DSP modules
+      samples the output slightly after each edge and the input <em>on</em> it: a flip-flop captures what is
+      present at the edge and presents its result just after, and those are two different instants.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "Why swapping two signals just works",
+      html: `<p>Inside a clocked process, <code>a &lt;= b; b &lt;= a;</code> swaps them. Both right-hand sides are
+      read during the execute phase, before either update lands, so each gets the other's old value. In a language
+      where assignment were immediate this would need a temporary. Written with <em>variables</em> instead it would
+      need one too — which is the whole signal-versus-variable distinction, stated in terms of the scheduler
+      rather than as a rule to memorise.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "wait for 0 ns is not a no-op",
+      html: `<p>It advances exactly one delta cycle: it lets pending updates land without moving simulation time.
+      Occasionally that is precisely what you want. More often, seeing it in code is a sign someone was fighting
+      the scheduler rather than understanding it — and a combinational loop that keeps scheduling itself will spin
+      through deltas forever at one timestamp, which the simulator reports as an iteration-limit error rather than
+      a hang.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "Try this yourself",
+      html: `<p>In any example's testbench, delete the <code>wait for 1 ns</code> and re-run. Every check that reads
+      a registered output will now compare against the previous cycle's value, and a correct design will report
+      failures that look exactly like an off-by-one in the DUT. That is worth seeing once, because it is the same
+      shape as a real bug you will eventually chase.</p>`,
+    },
   ],
 
   examples: [

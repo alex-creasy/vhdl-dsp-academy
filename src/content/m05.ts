@@ -277,6 +277,16 @@ product_full <= a_s * b_s;`,
       source: `rounded_full <= product_full + to_signed(64, 16);  -- 64 = 2^6, half of the 7 bits being dropped
 result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but it's already rounded`,
     },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "You can now measure this, not just believe it",
+      html: `<p>Module 8's leaky integrator truncates on every sample. Run it with waveforms and the analysis panel
+      reports a bias of about <strong>-0.9</strong> over six samples — negative, every time, never positive. That
+      is this section's "small systematic downward bias" as a number rather than a claim.</p>
+      <p>Then drive it with 512 samples of noise from the stimulus generator and watch what the bias does when the
+      error is fed back through the filter's own state rather than landing once.</p>`,
+    },
     { kind: "heading", level: 2, text: "5.14 — Saturation vs wraparound" },
     { kind: "prose", html: `<p>Recall Module 2's callout about <code>count_i + 1</code> silently wrapping on overflow — fine for a
     free-running counter, but genuinely dangerous for a signal you're going to listen to or actuate: an unsaturated
