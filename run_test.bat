@@ -105,6 +105,8 @@ echo      59^) ex1_line_buffer                      line_buffer_tb
 echo      60^) coursework_m21                       conv3x3_tb
 echo      61^) ex1_serialiser                       serialiser_tb
 echo      62^) coursework_m24                       word_aligner_tb
+echo      63^) ex1_divider                          divider_tb
+echo      64^) coursework_m25                       isqrt_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -170,6 +172,8 @@ if "%CHOICE%"=="59" set KEY=ex1_line_buffer
 if "%CHOICE%"=="60" set KEY=coursework_m21
 if "%CHOICE%"=="61" set KEY=ex1_serialiser
 if "%CHOICE%"=="62" set KEY=coursework_m24
+if "%CHOICE%"=="63" set KEY=ex1_divider
+if "%CHOICE%"=="64" set KEY=coursework_m25
 if not defined KEY exit /b 0
 
 :run
@@ -482,6 +486,16 @@ if "%KEY%"=="coursework_m24" (
   call xvhdl --2008 "modules\24-high-speed-io\coursework\coursework_skeleton.vhd" "modules\24-high-speed-io\coursework\coursework_tb.vhd"
   call xelab --debug typical word_aligner_tb -s aligner_sim
   call xsim aligner_sim -runall
+)
+if "%KEY%"=="ex1_divider" (
+  call xvhdl --2008 "modules\25-division-sqrt\examples\ex1_divider.vhd" "modules\25-division-sqrt\examples\ex1_divider_tb.vhd"
+  call xelab --debug typical divider_tb -s div_sim
+  call xsim div_sim -runall
+)
+if "%KEY%"=="coursework_m25" (
+  call xvhdl --2008 "modules\25-division-sqrt\coursework\coursework_skeleton.vhd" "modules\25-division-sqrt\coursework\coursework_tb.vhd"
+  call xelab --debug typical isqrt_tb -s isqrt_sim
+  call xsim isqrt_sim -runall
 )
 
 echo.

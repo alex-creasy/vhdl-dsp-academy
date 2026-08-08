@@ -636,5 +636,25 @@
     ],
     "top": "word_aligner_tb",
     "snapshot": "aligner_sim"
+  },
+  "ex1_divider": {
+    "module": "25",
+    "label": "ex1 divider",
+    "files": [
+      "modules/25-division-sqrt/examples/ex1_divider.vhd",
+      "modules/25-division-sqrt/examples/ex1_divider_tb.vhd"
+    ],
+    "top": "divider_tb",
+    "snapshot": "div_sim"
+  },
+  "coursework_m25": {
+    "module": "25",
+    "label": "coursework m25",
+    "files": [
+      "modules/25-division-sqrt/coursework/coursework_skeleton.vhd",
+      "modules/25-division-sqrt/coursework/coursework_tb.vhd"
+    ],
+    "top": "isqrt_tb",
+    "snapshot": "isqrt_sim"
   }
 }
