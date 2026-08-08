@@ -103,6 +103,8 @@ echo      57^) ex1_skid_buffer                      skid_buffer_tb
 echo      58^) coursework_m23                       sum4_tb
 echo      59^) ex1_line_buffer                      line_buffer_tb
 echo      60^) coursework_m21                       conv3x3_tb
+echo      61^) ex1_serialiser                       serialiser_tb
+echo      62^) coursework_m24                       word_aligner_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -166,6 +168,8 @@ if "%CHOICE%"=="57" set KEY=ex1_skid_buffer
 if "%CHOICE%"=="58" set KEY=coursework_m23
 if "%CHOICE%"=="59" set KEY=ex1_line_buffer
 if "%CHOICE%"=="60" set KEY=coursework_m21
+if "%CHOICE%"=="61" set KEY=ex1_serialiser
+if "%CHOICE%"=="62" set KEY=coursework_m24
 if not defined KEY exit /b 0
 
 :run
@@ -468,6 +472,16 @@ if "%KEY%"=="coursework_m21" (
   call xvhdl --2008 "modules\21-image-processing\examples\ex1_line_buffer.vhd" "modules\21-image-processing\coursework\coursework_skeleton.vhd" "modules\21-image-processing\coursework\coursework_tb.vhd"
   call xelab --debug typical conv3x3_tb -s conv3x3_sim
   call xsim conv3x3_sim -runall
+)
+if "%KEY%"=="ex1_serialiser" (
+  call xvhdl --2008 "modules\24-high-speed-io\examples\ex1_serialiser.vhd" "modules\24-high-speed-io\examples\ex1_serialiser_tb.vhd"
+  call xelab --debug typical serialiser_tb -s ser_sim
+  call xsim ser_sim -runall
+)
+if "%KEY%"=="coursework_m24" (
+  call xvhdl --2008 "modules\24-high-speed-io\coursework\coursework_skeleton.vhd" "modules\24-high-speed-io\coursework\coursework_tb.vhd"
+  call xelab --debug typical word_aligner_tb -s aligner_sim
+  call xsim aligner_sim -runall
 )
 
 echo.

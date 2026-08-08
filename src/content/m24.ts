@@ -1,0 +1,252 @@
+/* ============================================================
+   Module 24 — Source-Synchronous & High-Speed I/O
+
+   Deliberately scoped to the LOGIC around a fast link rather than the
+   primitives inside it. OSERDES, ISERDES and ODDR are device-specific,
+   need vendor libraries to simulate, and pin a design to one part. What
+   they are wired to is ordinary RTL, and it is where the bugs are.
+   ============================================================ */
+
+import type { ModuleInput } from "../schema.ts";
+
+const M24: ModuleInput = {
+  id: "m24",
+  index: 24,
+  group: "EMBEDDED INTERFACES",
+  title: "Source-Synchronous & High-Speed I/O",
+  tagline:
+    "Bits arrive with no punctuation. Finding where one word ends and the next begins is the whole problem.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "24.1 — Why fast links stop looking like M16–M20" },
+    {
+      kind: "prose",
+      html: `<p>UART, SPI and I2C all share a comfort: the clock and the data travel together, slowly enough that the
+      receiver can sample in the middle of a bit and be confident. At a few hundred megabits that stops working. A
+      bit is a nanosecond wide, the trace delay between clock and data is a meaningful fraction of that, and there is
+      no "middle" you can rely on without measuring.</p>
+      <p>The answers come in layers: <strong>source-synchronous</strong> clocking, where the transmitter forwards a
+      clock alongside the data so both suffer the same trace delay; hard <strong>SERDES</strong> blocks that shift
+      at rates the fabric cannot reach; and, above both, framing and alignment logic. This module is about that top
+      layer — because it is the part that is portable, the part you write yourself, and the part that goes wrong.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "What this module deliberately does not cover",
+      html: `<p><code>OSERDES</code>, <code>ISERDES</code>, <code>ODDR</code> and <code>IDELAY</code> are
+      <em>device primitives</em>. They need vendor simulation libraries, they differ between families, and they tie
+      a design to one part. Everything in this course so far has been portable VHDL that runs on any simulator, and
+      that is worth keeping.</p>
+      <p>This is the same honest limit as synthesis and timing analysis: real, important, and not something a
+      simulator-only course can teach without pretending. When you reach a real high-speed interface you will
+      instantiate those primitives from the vendor's template — and the logic around them is what you will actually
+      have to get right.</p>`,
+    },
+    { kind: "heading", level: 2, text: "24.2 — Bit order is a protocol, not a preference" },
+    {
+      kind: "prose",
+      html: `<p>A serialiser has to send one bit at a time, so someone has to decide which end goes first. There is
+      no correct answer — UART and Ethernet send LSB first, most SPI devices send MSB first, and 8b/10b has its own
+      convention.</p>
+      <p>What matters is that both ends agree. Get it wrong and the link locks perfectly, delivers a steady stream
+      of bytes, and every one of them is bit-reversed. That reads as data corruption and is actually a convention
+      mismatch, which is a very different thing to debug.</p>`,
+    },
+    { kind: "heading", level: 2, text: "24.3 — The receiver's real problem: no punctuation" },
+    {
+      kind: "prose",
+      html: `<p>Here is the thing that surprises people. A serial link delivers
+      <code>…1011001110…</code> and <strong>nothing in it says where one byte ends and the next begins.</strong>
+      There is no gap, no start bit, no framing at all once you are past the low-speed protocols.</p>
+      <p>Guess the boundary wrong by a single bit and every byte you produce is a blend of two real ones. The data
+      looks plausible. It is entirely wrong. And no word-level parity or checksum will explain why, because the
+      words being checked are not the words that were sent.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "The comma",
+      html: `<p>The standard answer is a <strong>comma</strong>: a bit pattern the transmitter sends that cannot
+      occur anywhere else in the encoded stream — including <em>across</em> a word boundary, which is the hard
+      part and the reason line codes like 8b/10b exist at all. The receiver shifts bits in continuously and
+      watches for it.</p>
+      <p>Alignment is a state you <em>enter</em>, not a thing you re-check every word. Once the boundary is known
+      it stays known until something breaks the link, at which point you re-hunt.</p>`,
+    },
+    { kind: "heading", level: 2, text: "24.4 — Why a variable, again" },
+    {
+      kind: "prose",
+      html: `<p>The comma test has to see the shift register <em>including</em> the bit arriving on this edge. Read
+      the register signal instead and you are testing the previous seven bits plus one stale one, so the match fires
+      one bit late and the receiver locks to the wrong boundary — permanently, steadily, and producing perfectly
+      consistent wrong bytes.</p>
+      <p>That is the third time in this course a signal-versus-variable choice has decided whether a design is
+      right: Module 22's FIFO count, Module 23's running total, and now this. The pattern is always the same —
+      whenever a decision made <em>this cycle</em> depends on a value computed <em>this cycle</em>, a signal is one
+      delta too slow.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "Try this yourself",
+      html: `<p>Once your aligner works, add a loss-of-lock path: if no comma has been seen for, say, 64 words,
+      drop <code>aligned</code> and start hunting again. Real receivers need it, because a cable being unplugged
+      and replugged mid-stream is not a rare event. Then ask yourself what happens if a comma pattern appears in
+      the data by chance — and what a line code does about that.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — An 8:1 serialiser" },
+    {
+      kind: "prose",
+      html: `<p>Takes a byte, emits it one bit per clock, least-significant first, with a start-of-word strobe. It
+      refuses a new word while it is still shifting — a load mid-word would corrupt the word in flight without the
+      receiver noticing anything unusual, since it would still count eight bits.</p>`,
+    },
+    { kind: "code", file: "modules/24-high-speed-io/examples/ex1_serialiser.vhd" },
+    { kind: "code", file: "modules/24-high-speed-io/examples/ex1_serialiser_tb.vhd" },
+    { kind: "run", exercise: "ex1_serialiser", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "0x53 is 0101_0011",
+      html: `<p>So LSB-first it goes out as <code>1, 1, 0, 0, 1, 0, 1, 0</code> — worth reading off the binary
+      yourself before running it, because the reversed version looks just as reasonable on a waveform and you want
+      to know which one you are expecting.</p>`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — find the word boundary" },
+    {
+      kind: "prose",
+      html: `<p>Your receiver joins a stream already in progress. It gets bits, one per clock, and no help. Somewhere
+      in there is a comma — <code>0xBC</code>, which is K28.5's value in 8b/10b — and after it, data.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Spec" },
+    {
+      kind: "prose",
+      html: `<p>The shift register is given, and so is the variable holding it including this cycle's bit. Fill in
+      the rest:</p>
+      <ol>
+        <li>Default <code>valid</code> low. It is a one-cycle strobe, not a level you leave high.</li>
+        <li>While <strong>not</strong> locked: compare the register against the comma. On a match, lock and reset
+        the bit counter. <strong>Do not emit the comma as data</strong> — it is punctuation.</li>
+        <li>Once locked: count bits, and every eighth one latch the register into <code>d_out</code> and pulse
+        <code>valid</code>.</li>
+      </ol>
+      <p>The stream is 5 garbage bits, then <code>0xBC</code>, then <code>0x53</code>, then <code>0xC1</code>. Two
+      words should come out.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "The garbage is chosen, not random",
+      html: `<p>No eight-bit window before the real comma matches <code>0xBC</code>. A false lock would be a far
+      more confusing failure than no lock — and fixing it would mean redesigning the stream, not the receiver. That
+      is exactly the problem a line code solves properly, by making the comma unrepresentable in data.</p>`,
+    },
+    {
+      kind: "code",
+      file: "modules/24-high-speed-io/coursework/coursework_skeleton.vhd",
+      name: "coursework_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
+    { kind: "run", exercise: "coursework_m24", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "why_align", label: "I can explain why a serial stream has no inherent word boundary" },
+        { id: "bitorder", label: "I understand that bit order is an agreement, and what a mismatch looks like" },
+        { id: "comma", label: "I can say why a comma must be impossible in data, including across word boundaries" },
+        { id: "variable", label: "I can explain why the comma test needs a variable rather than the register signal" },
+        { id: "works", label: "My aligner passes all four checks, including not locking early" },
+      ],
+    },
+    {
+      kind: "solution",
+      html: `<p>Note what is <em>absent</em>: the comma is never emitted as data, and <code>valid</code> is defaulted
+      low at the top of the branch rather than cleared in an else. Both are the kind of thing that works by accident
+      until the one cycle where it doesn't.</p>`,
+      files: ["modules/24-high-speed-io/solutions/coursework_solution.vhd"],
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "Where this goes next",
+      html: `<p>Put Module 22's FIFO after the aligner and you have an elastic buffer, which is how a receiver
+      copes with its recovered clock being a few parts per million away from its own. That combination — align,
+      then absorb the rate difference — is the shape of essentially every high-speed receiver.</p>`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "Why does a high-speed serial receiver need comma detection at all?",
+      options: [
+        "To detect transmission errors",
+        "Because the bit stream contains nothing that marks where one word ends and the next begins — guess wrong by one bit and every byte is a blend of two real ones",
+        "To recover the clock from the data",
+        "To decide the bit order",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What must be true of a comma pattern?",
+      options: [
+        "It must be all ones, for maximum transition density",
+        "It must be impossible in encoded data — including across a word boundary, which is a large part of why line codes like 8b/10b exist",
+        "It must appear at least once per byte",
+        "It must be the same on every link in the system",
+      ],
+      correct: 1,
+    },
+    {
+      q: "The transmitter sends LSB-first and the receiver assumes MSB-first. What do you see?",
+      options: [
+        "The link never achieves alignment",
+        "A perfectly stable link delivering a steady stream of bit-reversed bytes — which reads as corruption but is a convention mismatch",
+        "Intermittent errors that increase with cable length",
+        "A CRC failure on every frame",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why must the comma comparison use a variable holding this cycle's shift register?",
+      options: [
+        "For simulation speed",
+        "Reading the register signal tests the previous seven bits plus one stale one, so the match fires a bit late and the receiver locks to the wrong boundary — steadily and consistently wrong",
+        "Because signals cannot be compared to constants",
+        "It doesn't matter; either works",
+      ],
+      correct: 1,
+      explain:
+        "Same shape as M22's FIFO count and M23's running total: a decision made this cycle that depends on a value computed this cycle.",
+    },
+    {
+      q: "Why does this module avoid OSERDES, ISERDES and ODDR?",
+      options: [
+        "They are obsolete on modern parts",
+        "They are device primitives needing vendor libraries and a specific family, which would end the course's portability — the same honest limit as synthesis and timing analysis",
+        "They cannot be used in VHDL, only Verilog",
+        "They are covered in Module 20",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does the serialiser refuse a load while it is still shifting?",
+      options: [
+        "To save power",
+        "A mid-word load would corrupt the word in flight without the receiver noticing anything unusual — it still counts eight bits and still produces a byte",
+        "Because the shift register is read-only during shifting",
+        "To keep the start-of-word strobe aligned to the clock",
+      ],
+      correct: 1,
+    },
+  ],
+};
+
+export default M24;

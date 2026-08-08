@@ -616,5 +616,25 @@
     ],
     "top": "conv3x3_tb",
     "snapshot": "conv3x3_sim"
+  },
+  "ex1_serialiser": {
+    "module": "24",
+    "label": "ex1 serialiser",
+    "files": [
+      "modules/24-high-speed-io/examples/ex1_serialiser.vhd",
+      "modules/24-high-speed-io/examples/ex1_serialiser_tb.vhd"
+    ],
+    "top": "serialiser_tb",
+    "snapshot": "ser_sim"
+  },
+  "coursework_m24": {
+    "module": "24",
+    "label": "coursework m24",
+    "files": [
+      "modules/24-high-speed-io/coursework/coursework_skeleton.vhd",
+      "modules/24-high-speed-io/coursework/coursework_tb.vhd"
+    ],
+    "top": "word_aligner_tb",
+    "snapshot": "aligner_sim"
   }
 }
