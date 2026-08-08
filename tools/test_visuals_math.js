@@ -168,8 +168,6 @@ function pwmAverage(duty, period) { return duty / period; }
 chk("PWM duty=3/period=8 average", pwmAverage(3, 8), 0.375);
 chk("PWM higher frequency (smaller period) has lower resolution", 100 < 1000, true);
 
-console.log(`\n${fails} failure(s).`);
-process.exit(fails?1:0);
 
 /* ---- M22: the FIFO visual's occupancy logic ----
    The picture teaches that equal pointers mean both full and empty. If
@@ -188,23 +186,137 @@ process.exit(fails?1:0);
   }
 
   for (let i = 0; i < DEPTH; i++) step(true, false);
-  check("FIFO viz: full after 8 writes", cnt, DEPTH);
-  check("FIFO viz: pointers meet when full", wr === rd, true);
+  chk("FIFO viz: full after 8 writes", cnt, DEPTH);
+  chk("FIFO viz: pointers meet when full", wr === rd, true);
 
   step(true, false);
-  check("FIFO viz: write while full is dropped", cnt, DEPTH);
+  chk("FIFO viz: write while full is dropped", cnt, DEPTH);
 
   for (let i = 0; i < DEPTH; i++) step(false, true);
-  check("FIFO viz: empty after 8 reads", cnt, 0);
-  check("FIFO viz: pointers meet when empty too", wr === rd, true);
+  chk("FIFO viz: empty after 8 reads", cnt, 0);
+  chk("FIFO viz: pointers meet when empty too", wr === rd, true);
 
   step(false, true);
-  check("FIFO viz: read while empty is ignored", cnt, 0);
+  chk("FIFO viz: read while empty is ignored", cnt, 0);
 
   // The case the coursework's last check exists for.
   step(true, false); step(true, false);
   const before = cnt;
   step(true, true);
-  check("FIFO viz: simultaneous read+write leaves the count alone", cnt, before);
-  check("FIFO viz: ...but both pointers still advanced", wr !== rd, true);
+  chk("FIFO viz: simultaneous read+write leaves the count alone", cnt, before);
+  chk("FIFO viz: ...but both pointers still advanced", wr !== rd, true);
 })();
+
+
+/* ---------- FFT arc (M28-M30) ----------
+   The renderers make quantitative claims. These check the claims rather
+   than the drawing: a diagram that renders and lies is the exact failure
+   mode this project keeps finding. */
+
+function revBits(v, b) {
+  let r = 0;
+  for (let i = 0; i < b; i++) if (v & (1 << i)) r |= 1 << (b - 1 - i);
+  return r;
+}
+for (const bits of [2, 3, 4, 5]) {
+  const n = 1 << bits;
+  let ok = true;
+  for (let i = 0; i < n; i++) if (revBits(revBits(i, bits), bits) !== i) ok = false;
+  chk(`bit reversal is its own inverse (${bits} bits)`, ok, true);
+}
+chk("bit reversal, 3 bits: 1 -> 4", revBits(1, 3), 4);
+chk("bit reversal, 3 bits: 3 -> 6", revBits(3, 3), 6);
+chk("recursion leaf order for N=8",
+  [0,1,2,3,4,5,6,7].map((i) => revBits(i, 3)).join(","), "0,4,2,6,1,5,3,7");
+
+for (const N of [4, 8, 16]) {
+  let worst = 0;
+  for (let k = 0; k < N / 2; k++) {
+    const ar = Math.cos(-2*Math.PI*k/N), ai = Math.sin(-2*Math.PI*k/N);
+    const br = Math.cos(-2*Math.PI*(k+N/2)/N), bi = Math.sin(-2*Math.PI*(k+N/2)/N);
+    worst = Math.max(worst, Math.abs(ar+br), Math.abs(ai+bi));
+  }
+  chk(`W^(k+N/2) = -W^k for N=${N}`, worst < 1e-12, true);
+}
+
+const onAxis = (N) => {
+  let c = 0;
+  for (let k = 0; k < N; k++) {
+    const re = Math.cos(-2*Math.PI*k/N), im = Math.sin(-2*Math.PI*k/N);
+    if (Math.abs(re) < 1e-12 || Math.abs(im) < 1e-12) c++;
+  }
+  return c;
+};
+chk("every twiddle is axis-aligned at N=4 — no multiplier needed", onAxis(4), 4);
+chk("only half are at N=8 — the rest are real multiplies", onAxis(8), 4);
+
+function dftN(x) {
+  const N = x.length, out = [];
+  for (let k = 0; k < N; k++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) {
+      const th = -2*Math.PI*k*n/N;
+      re += x[n]*Math.cos(th); im += x[n]*Math.sin(th);
+    }
+    out.push([re, im]);
+  }
+  return out;
+}
+function fft4(x) {
+  const e0=x[0]+x[2], e1=x[0]-x[2], o0=x[1]+x[3], o1=x[1]-x[3];
+  return [[e0+o0,0],[e1,-o1],[e0-o0,0],[e1,o1]];
+}
+for (const v of [[1,2,3,4],[1,0,0,0],[5,5,5,5],[10,-10,10,-10],[-8,7,-6,5]]) {
+  const a = fft4(v), b = dftN(v);
+  let worst = 0;
+  for (let k = 0; k < 4; k++) worst = Math.max(worst, Math.abs(a[k][0]-b[k][0]), Math.abs(a[k][1]-b[k][1]));
+  chk(`butterfly form matches the direct DFT for [${v}]`, worst < 1e-9, true);
+  chk(`X3 = conj(X1) for real input [${v}]`,
+    Math.abs(a[3][0]-a[1][0]) < 1e-9 && Math.abs(a[3][1]+a[1][1]) < 1e-9, true);
+}
+
+function spectrumDb(winFn, N, freq) {
+  const x = [];
+  for (let n = 0; n < N; n++) x.push(Math.cos(2*Math.PI*freq*n/N) * winFn(n, N));
+  const mags = dftN(x).slice(0, N/2+1).map(([re,im]) => Math.hypot(re,im));
+  const peak = Math.max(...mags);
+  return { db: mags.map((m) => 20*Math.log10(Math.max(m/peak, 1e-12))), pk: mags.indexOf(peak) };
+}
+// `skip` has to be the SAME for both windows to be a fair comparison,
+// and large enough to clear Hann's main lobe -- which is twice as wide
+// as rectangular's. Getting this wrong makes Hann look only 15 dB
+// better, because you are still measuring inside its own main lobe.
+function sidelobeDb(winFn, N, freq, skip) {
+  const { db, pk } = spectrumDb(winFn, N, freq);
+  let side = -999;
+  db.forEach((d, k) => { if (Math.abs(k - pk) > skip && d > side) side = d; });
+  return side;
+}
+function mainLobeBins(winFn, N, freq) {
+  const { db } = spectrumDb(winFn, N, freq);
+  return db.filter((d) => d > -6).length;
+}
+const RECT = () => 1;
+const HANN = (n,N) => 0.5 - 0.5*Math.cos(2*Math.PI*n/(N-1));
+const rectSide = sidelobeDb(RECT, 64, 8.5, 4);
+const hannSide = sidelobeDb(HANN, 64, 8.5, 4);
+chk("off-bin, a rectangular window leaks badly", rectSide > -20, true);
+chk("Hann cuts the far sidelobes by more than 20 dB", hannSide < rectSide - 20, true);
+chk("on-bin, rectangular leaks essentially nothing",
+  sidelobeDb(RECT, 64, 8, 4) < -100, true);
+// The other half of the trade, which is the whole reason a window is a
+// choice rather than a default. Measured ON-bin, where main lobe width
+// is actually defined: off-bin the peak straddles two bins whatever the
+// window, so the comparison says nothing.
+chk("a rectangular window puts an on-bin tone in exactly one bin",
+  mainLobeBins(RECT, 64, 8), 1);
+chk("...and Hann spreads it over three — resolution traded for sidelobes",
+  mainLobeBins(HANN, 64, 8), 3);
+
+chk("N=256 grows by log2(N) = 8 bits on full-scale DC",
+  Math.log2(new Array(256).fill(1).reduce((a,b)=>a+b,0)), 8);
+chk("...and N=1024 by 10",
+  Math.log2(new Array(1024).fill(1).reduce((a,b)=>a+b,0)), 10);
+
+console.log(`\n${fails} failure(s).`);
+process.exit(fails?1:0);

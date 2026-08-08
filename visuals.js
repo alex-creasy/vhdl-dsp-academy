@@ -2582,3 +2582,535 @@ VIZ_RENDERERS.roundingModes = function (root, cfg) {
   ]);
   draw();
 };
+
+// ============================================================
+//  MODULES 28-30 — the FFT arc
+// ============================================================
+
+/* The single most useful thing to understand about the DFT, and the one
+   the equation hides: each output bin is a CORRELATION. You multiply the
+   signal by a test sinusoid and add up the result. If they line up the
+   sum is large; if they don't, the products cancel.
+
+   Slide the test frequency and watch the sum. Nothing here is an
+   approximation or a visualisation aid -- these are the actual products
+   the actual equation sums. */
+VIZ_RENDERERS.dftCorrelation = function (root, cfg) {
+  const N = 32;
+  let sigK = 3;        // frequency present in the signal
+  let testK = 3;       // frequency being tested for
+  let showIm = false;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const x = [];
+    for (let n = 0; n < N; n++) x.push(Math.cos(2 * Math.PI * sigK * n / N));
+
+    // The test sinusoid, and the products the DFT actually sums.
+    const re = [], im = [], pr = [], pi = [];
+    let sre = 0, sim = 0;
+    for (let n = 0; n < N; n++) {
+      const th = -2 * Math.PI * testK * n / N;
+      re.push(Math.cos(th)); im.push(Math.sin(th));
+      pr.push(x[n] * Math.cos(th)); pi.push(x[n] * Math.sin(th));
+      sre += pr[n]; sim += pi[n];
+    }
+    const mag = Math.sqrt(sre * sre + sim * sim);
+
+    const W = 620, rowH = 62, padL = 44;
+    const plotW = W - padL - 16;
+    const bar = (vals, y, colour, label) => {
+      const w = plotW / N;
+      let s = `<text x="${padL - 8}" y="${y + 4}" class="viz-tick" text-anchor="end"
+                     fill="${colour}">${label}</text>
+               <line x1="${padL}" y1="${y}" x2="${W - 16}" y2="${y}"
+                     stroke="${VIZ_COLORS.faint}" stroke-width="0.7"/>`;
+      vals.forEach((v, i) => {
+        const h = v * (rowH / 2 - 6);
+        s += `<rect x="${(padL + i * w + 1).toFixed(1)}" y="${(y - Math.max(0, h)).toFixed(1)}"
+                    width="${(w - 2).toFixed(1)}" height="${Math.abs(h).toFixed(1)}"
+                    fill="${colour}" opacity="0.8"/>`;
+      });
+      return s;
+    };
+
+    const H = rowH * 3 + 40;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        ${bar(x, rowH * 0.75, VIZ_COLORS.clk, "signal")}
+        ${bar(showIm ? im : re, rowH * 1.75, VIZ_COLORS.warn, showIm ? "test (im)" : "test (re)")}
+        ${bar(showIm ? pi : pr, rowH * 2.75, VIZ_COLORS.high, "product")}
+      </svg>
+      <div class="viz-note">
+        Signal is a cosine at bin <b>${sigK}</b>. Testing for bin <b style="color:${VIZ_COLORS.warn}">${testK}</b>.
+        <div style="margin-top:8px;font-family:ui-monospace,monospace">
+          &Sigma; product = <b style="color:${VIZ_COLORS.high}">${sre.toFixed(2)}</b>
+          ${showIm ? "" : ` + j&middot;${sim.toFixed(2)}`}
+          &nbsp;&rarr;&nbsp; |X[${testK}]| = <b>${mag.toFixed(2)}</b>
+        </div>
+        <div style="margin-top:8px">
+          ${Math.abs(testK - sigK) < 0.5
+            ? `The test frequency matches the signal. Every product is positive, nothing cancels, and the
+               sum is large — that is what "energy at this frequency" means.`
+            : `The test frequency doesn't match. The products swing above and below zero in equal measure
+               and cancel almost exactly, leaving a sum near nothing. <b>That cancellation is the whole
+               mechanism.</b> The DFT isn't detecting anything clever; it is relying on mismatched sinusoids
+               to average to zero.`}
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "signal bin", min: 0, max: 8, step: 1, value: sigK,
+      onChange: (v) => { sigK = v; draw(); } },
+    { type: "slider", label: "testing bin", min: 0, max: 8, step: 1, value: testK,
+      onChange: (v) => { testK = v; draw(); } },
+    { type: "toggle", label: "imaginary part", value: showIm,
+      onChange: (v) => { showIm = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* The N-th roots of unity, and the two symmetries that turn an O(N^2)
+   sum into an O(N log N) one. Worth clicking through: the saving is not
+   a trick, it is these two facts. */
+VIZ_RENDERERS.twiddleWheel = function (root, cfg) {
+  let N = 8;
+  let k = 1;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const R = 82, cx = 110, cy = 105;
+    const ang = (i) => -2 * Math.PI * i / N;      // W^i = e^(-j2pi i/N)
+    const px = (i) => cx + R * Math.cos(ang(i));
+    const py = (i) => cy + R * Math.sin(ang(i));
+
+    let dots = "";
+    for (let i = 0; i < N; i++) {
+      const on = i === k % N;
+      const opp = i === (k + N / 2) % N;
+      dots += `<circle cx="${px(i).toFixed(1)}" cy="${py(i).toFixed(1)}"
+                       r="${on || opp ? 5.5 : 3}"
+                       fill="${on ? VIZ_COLORS.high : opp ? VIZ_COLORS.bad : VIZ_COLORS.faint}"/>`;
+      if (on || opp) {
+        dots += `<line x1="${cx}" y1="${cy}" x2="${px(i).toFixed(1)}" y2="${py(i).toFixed(1)}"
+                       stroke="${on ? VIZ_COLORS.high : VIZ_COLORS.bad}" stroke-width="1.4"/>
+                 <text x="${(cx + (R + 18) * Math.cos(ang(i))).toFixed(1)}"
+                       y="${(cy + (R + 18) * Math.sin(ang(i)) + 4).toFixed(1)}"
+                       class="viz-tick" text-anchor="middle"
+                       fill="${on ? VIZ_COLORS.high : VIZ_COLORS.bad}">W^${i}</text>`;
+      }
+    }
+
+    const kk = k % N;
+    const opp = (k + N / 2) % N;
+    const re = Math.cos(ang(kk)), im = Math.sin(ang(kk));
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 560 215" class="viz-svg">
+        <circle cx="${cx}" cy="${cy}" r="${R}" fill="none"
+                stroke="${VIZ_COLORS.grid}" stroke-width="1"/>
+        <line x1="${cx - R - 14}" y1="${cy}" x2="${cx + R + 14}" y2="${cy}"
+              stroke="${VIZ_COLORS.faint}" stroke-width="0.7"/>
+        <line x1="${cx}" y1="${cy - R - 14}" x2="${cx}" y2="${cy + R + 14}"
+              stroke="${VIZ_COLORS.faint}" stroke-width="0.7"/>
+        ${dots}
+        <text x="250" y="46" class="viz-tick" fill="${VIZ_COLORS.dim}">N = ${N}, so there are ${N} twiddles,</text>
+        <text x="250" y="64" class="viz-tick" fill="${VIZ_COLORS.dim}">evenly spaced around the unit circle.</text>
+        <text x="250" y="96" class="viz-tick" fill="${VIZ_COLORS.high}">W^${kk} = ${re.toFixed(4)} ${im < 0 ? "-" : "+"} j&middot;${Math.abs(im).toFixed(4)}</text>
+        <text x="250" y="118" class="viz-tick" fill="${VIZ_COLORS.bad}">W^${opp} = its exact opposite</text>
+        <text x="250" y="150" class="viz-tick" fill="${VIZ_COLORS.dim}">Half-wave symmetry:</text>
+        <text x="250" y="168" class="viz-tick" fill="${VIZ_COLORS.text}">W^(k + N/2) = -W^k</text>
+        <text x="250" y="192" class="viz-tick" fill="${VIZ_COLORS.dim}">Periodicity: W^(k+N) = W^k</text>
+      </svg>
+      <div class="viz-note">
+        ${(re === 1 || re === -1 || Math.abs(re) < 1e-9)
+          ? `<b style="color:${VIZ_COLORS.high}">This one is free.</b> It lands exactly on an axis, so it is
+             1, -1, j or -j — no multiplier, just wiring and a sign. At N=4 <em>every</em> twiddle is like
+             this, which is why Module 28's 4-point FFT needs no multiplier at all.`
+          : `This one is a real multiplication: ${re.toFixed(4)} and ${im.toFixed(4)} are irrational, have to be
+             quantised to fixed-point constants, and cost DSP blocks. Slide to k=0 or k=${N / 4} to find the
+             free ones.`}
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Those two symmetries are the entire O(N log N) saving. The direct DFT computes
+          <b>${N * N}</b> products for N=${N}; because half of them are the negatives of the other half and the
+          sequence repeats, only <b>${(N / 2) * Math.log2(N)}</b> butterflies are actually needed.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "N", min: 4, max: 32, step: 4, value: N,
+      onChange: (v) => { N = v; if (k >= N) k = 1; draw(); } },
+    { type: "slider", label: "k", min: 0, max: 15, step: 1, value: k,
+      onChange: (v) => { k = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* Divide and conquer, drawn. An 8-point DFT becomes two 4-points, then
+   four 2-points, then eight 1-points -- and a 1-point DFT is the sample
+   itself, which is where the recursion bottoms out and why the leaves
+   are in bit-reversed order. */
+VIZ_RENDERERS.fftRecursion = function (root, cfg) {
+  let depth = 0;     // how far the split has gone
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function split(arr, level) {
+    if (level === 0) return [arr];
+    const ev = arr.filter((_, i) => i % 2 === 0);
+    const od = arr.filter((_, i) => i % 2 === 1);
+    return [...split(ev, level - 1), ...split(od, level - 1)];
+  }
+
+  function draw() {
+    const all = [0, 1, 2, 3, 4, 5, 6, 7];
+    const W = 620, H = 210;
+    let rows = "";
+    for (let lv = 0; lv <= depth; lv++) {
+      const groups = split(all, lv);
+      const y = 34 + lv * 44;
+      let x = 40;
+      const gw = (W - 80) / groups.length;
+      groups.forEach((g, gi) => {
+        rows += `<rect x="${(40 + gi * gw + 3).toFixed(1)}" y="${y - 15}"
+                       width="${(gw - 6).toFixed(1)}" height="26" rx="3"
+                       fill="${lv === depth ? VIZ_COLORS.panel : "none"}"
+                       stroke="${lv === depth ? VIZ_COLORS.high : VIZ_COLORS.grid}" stroke-width="1"/>
+                 <text x="${(40 + gi * gw + gw / 2).toFixed(1)}" y="${y + 3}"
+                       class="viz-tick" text-anchor="middle"
+                       fill="${lv === depth ? VIZ_COLORS.text : VIZ_COLORS.dim}">${g.join(" ")}</text>`;
+      });
+      rows += `<text x="${W - 34}" y="${y + 3}" class="viz-tick"
+                     fill="${VIZ_COLORS.faint}" text-anchor="start">${groups.length}&times;${8 / groups.length}pt</text>`;
+    }
+
+    const leaves = split(all, 3).map((g) => g[0]);
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="40" y="16" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          each row splits every group into its even-indexed and odd-indexed halves
+        </text>
+        ${rows}
+      </svg>
+      <div class="viz-note">
+        ${depth === 0
+          ? `One 8-point DFT: 64 complex multiplies if you compute it as written. Press SPLIT.`
+          : depth < 3
+            ? `${split(all, depth).length} DFTs of ${8 / depth === 8 ? 8 / Math.pow(2, depth) : 8 / Math.pow(2, depth)} points each.
+               Two half-size DFTs plus a combining pass is cheaper than one full-size DFT — and the halves
+               can be split again by the same argument.`
+            : `Eight 1-point DFTs, and <b>the DFT of a single sample is that sample</b>. There is nothing left to
+               compute; all the work is now in the combining passes on the way back up.
+               <div style="margin-top:8px">The leaves are in the order
+               <b style="color:${VIZ_COLORS.high}">${leaves.join(", ")}</b> — not sorted, and not arbitrary.
+               Repeatedly sorting by the lowest bit leaves each index at the position given by reversing its bits.
+               That is where bit-reversed addressing comes from, and it is a consequence of the recursion rather
+               than a design choice.</div>`}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "button", label: "SPLIT", onClick: () => { if (depth < 3) { depth++; draw(); } } },
+    { type: "button", label: "RESET", onClick: () => { depth = 0; draw(); } },
+  ]);
+  draw();
+};
+
+/* Bit-reversed addressing, made concrete. The rule is one sentence and
+   nobody believes it until they watch an index turn into its reverse. */
+VIZ_RENDERERS.bitReversal = function (root, cfg) {
+  let bits = 3;
+  let idx = 3;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  const rev = (v, b) => {
+    let r = 0;
+    for (let i = 0; i < b; i++) if (v & (1 << i)) r |= 1 << (b - 1 - i);
+    return r;
+  };
+  const bin = (v, b) => v.toString(2).padStart(b, "0");
+
+  function draw() {
+    const N = 1 << bits;
+    if (idx >= N) idx = N - 1;
+    const r = rev(idx, bits);
+
+    // The whole permutation, so the pairing is visible at a glance.
+    const cell = 30, W = Math.max(560, N * cell + 80);
+    let map = "";
+    for (let i = 0; i < N; i++) {
+      const ri = rev(i, bits);
+      const on = i === idx;
+      const partner = ri === idx;
+      map += `<rect x="${(40 + i * cell).toFixed(0)}" y="26" width="${cell - 3}" height="20" rx="2"
+                    fill="${on ? VIZ_COLORS.high : VIZ_COLORS.panel}"
+                    stroke="${on || partner ? VIZ_COLORS.high : VIZ_COLORS.grid}"/>
+              <text x="${(40 + i * cell + (cell - 3) / 2).toFixed(0)}" y="41" class="viz-tick"
+                    text-anchor="middle" fill="${on ? VIZ_COLORS.panel : VIZ_COLORS.dim}">${i}</text>
+              <text x="${(40 + i * cell + (cell - 3) / 2).toFixed(0)}" y="76" class="viz-tick"
+                    text-anchor="middle" fill="${on ? VIZ_COLORS.high : VIZ_COLORS.dim}">${ri}</text>`;
+      map += `<line x1="${(40 + i * cell + (cell - 3) / 2).toFixed(0)}" y1="48"
+                    x2="${(40 + i * cell + (cell - 3) / 2).toFixed(0)}" y2="62"
+                    stroke="${on ? VIZ_COLORS.high : VIZ_COLORS.grid}" stroke-width="${on ? 1.6 : 0.8}"/>`;
+    }
+
+    // The bits themselves, flipping.
+    const bw = 34;
+    let bitsIn = "", bitsOut = "";
+    for (let i = 0; i < bits; i++) {
+      const b = (idx >> (bits - 1 - i)) & 1;
+      bitsIn += `<rect x="${160 + i * bw}" y="108" width="${bw - 5}" height="24" rx="2"
+                       fill="${b ? VIZ_COLORS.clk : VIZ_COLORS.panel}" stroke="${VIZ_COLORS.grid}"/>
+                 <text x="${160 + i * bw + (bw - 5) / 2}" y="125" class="viz-tick" text-anchor="middle"
+                       fill="${b ? VIZ_COLORS.panel : VIZ_COLORS.dim}">${b}</text>`;
+      const o = (r >> (bits - 1 - i)) & 1;
+      bitsOut += `<rect x="${160 + i * bw}" y="156" width="${bw - 5}" height="24" rx="2"
+                        fill="${o ? VIZ_COLORS.high : VIZ_COLORS.panel}" stroke="${VIZ_COLORS.grid}"/>
+                  <text x="${160 + i * bw + (bw - 5) / 2}" y="173" class="viz-tick" text-anchor="middle"
+                        fill="${o ? VIZ_COLORS.panel : VIZ_COLORS.dim}">${o}</text>`;
+      const x1 = 160 + i * bw + (bw - 5) / 2;
+      const x2 = 160 + (bits - 1 - i) * bw + (bw - 5) / 2;
+      bitsIn += `<path d="M${x1},134 C${x1},146 ${x2},142 ${x2},154"
+                       fill="none" stroke="${VIZ_COLORS.faint}" stroke-width="0.9"/>`;
+    }
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} 200" class="viz-svg">
+        <text x="34" y="41" class="viz-tick" text-anchor="end" fill="${VIZ_COLORS.dim}">in</text>
+        <text x="34" y="76" class="viz-tick" text-anchor="end" fill="${VIZ_COLORS.dim}">out</text>
+        ${map}
+        <text x="152" y="125" class="viz-tick" text-anchor="end" fill="${VIZ_COLORS.clk}">${idx}</text>
+        <text x="152" y="173" class="viz-tick" text-anchor="end" fill="${VIZ_COLORS.high}">${r}</text>
+        <text x="${170 + bits * bw}" y="125" class="viz-tick" fill="${VIZ_COLORS.dim}">= ${bin(idx, bits)}</text>
+        <text x="${170 + bits * bw}" y="173" class="viz-tick" fill="${VIZ_COLORS.dim}">= ${bin(r, bits)}, read backwards</text>
+      </svg>
+      <div class="viz-note">
+        Index <b style="color:${VIZ_COLORS.clk}">${idx}</b> = <code>${bin(idx, bits)}</code> reversed is
+        <code>${bin(r, bits)}</code> = <b style="color:${VIZ_COLORS.high}">${r}</b>.
+        ${idx === r
+          ? `<span style="color:${VIZ_COLORS.warn}"> This one is a palindrome, so it stays put.</span>`
+          : ` It swaps with ${r}, and ${r} swaps back with ${idx} — the permutation is its own inverse, which
+              is why an in-place FFT can do it with simple pairwise swaps and no second buffer.`}
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          In hardware this costs <b>nothing</b>: reversing a bus is how you wire it, not something you compute.
+          A counter whose outputs are connected backwards IS a bit-reversed address generator.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "address bits", min: 2, max: 5, step: 1, value: bits,
+      onChange: (v) => { bits = v; draw(); } },
+    { type: "slider", label: "index", min: 0, max: 31, step: 1, value: idx,
+      onChange: (v) => { idx = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* Spectral leakage and windows. The most common way to get an FFT that
+   is arithmetically perfect and answers the wrong question. */
+VIZ_RENDERERS.spectralLeakage = function (root, cfg) {
+  const N = 64;
+  let freq = 8;          // in bins; fractional = not periodic in the window
+  let win = "rect";
+
+  const WINDOWS = {
+    rect: { name: "rectangular (none)", f: () => 1 },
+    hann: { name: "Hann", f: (n) => 0.5 - 0.5 * Math.cos(2 * Math.PI * n / (N - 1)) },
+    hamming: { name: "Hamming", f: (n) => 0.54 - 0.46 * Math.cos(2 * Math.PI * n / (N - 1)) },
+    blackman: {
+      name: "Blackman",
+      f: (n) => 0.42 - 0.5 * Math.cos(2 * Math.PI * n / (N - 1)) + 0.08 * Math.cos(4 * Math.PI * n / (N - 1)),
+    },
+  };
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const w = WINDOWS[win];
+    const x = [];
+    for (let n = 0; n < N; n++) x.push(Math.cos(2 * Math.PI * freq * n / N) * w.f(n));
+
+    const mags = [];
+    for (let k = 0; k <= N / 2; k++) {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const th = -2 * Math.PI * k * n / N;
+        re += x[n] * Math.cos(th); im += x[n] * Math.sin(th);
+      }
+      mags.push(Math.sqrt(re * re + im * im));
+    }
+    const peak = Math.max(...mags, 1e-9);
+    const dB = mags.map((m) => 20 * Math.log10(Math.max(m / peak, 1e-6)));
+
+    const W = 620, H = 190, padL = 46, padB = 26, floor = -80;
+    const bw = (W - padL - 16) / dB.length;
+    const yOf = (d) => 14 + (d / floor) * (H - padB - 20);
+
+    let bars = "";
+    dB.forEach((d, k) => {
+      const y = yOf(Math.max(d, floor));
+      bars += `<rect x="${(padL + k * bw).toFixed(1)}" y="${y.toFixed(1)}"
+                     width="${Math.max(1, bw - 1.2).toFixed(1)}"
+                     height="${(H - padB - y).toFixed(1)}"
+                     fill="${VIZ_COLORS.high}" opacity="${d > -6 ? 0.95 : 0.55}"/>`;
+    });
+    let grid = "";
+    [0, -20, -40, -60, -80].forEach((d) => {
+      grid += `<line x1="${padL}" y1="${yOf(d).toFixed(1)}" x2="${W - 16}" y2="${yOf(d).toFixed(1)}"
+                     stroke="${VIZ_COLORS.grid}" stroke-width="0.7"/>
+               <text x="${padL - 6}" y="${(yOf(d) + 4).toFixed(1)}" class="viz-tick"
+                     text-anchor="end" fill="${VIZ_COLORS.faint}">${d}</text>`;
+    });
+
+    // Worst sidelobe, ignoring the main lobe.
+    const pk = mags.indexOf(peak);
+    let side = -999;
+    dB.forEach((d, k) => { if (Math.abs(k - pk) > 2 && d > side) side = d; });
+
+    const onBin = Math.abs(freq - Math.round(freq)) < 1e-9;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        ${grid}${bars}
+        <text x="${W - 16}" y="${H - 6}" class="viz-tick" text-anchor="end"
+              fill="${VIZ_COLORS.faint}">frequency bin →</text>
+        <text x="${padL}" y="${H - 6}" class="viz-tick" fill="${VIZ_COLORS.faint}">dB</text>
+      </svg>
+      <div class="viz-note">
+        Input: a sine at bin <b>${freq.toFixed(2)}</b>, window: <b>${w.name}</b>.
+        Worst sidelobe <b style="color:${side > -30 ? VIZ_COLORS.bad : VIZ_COLORS.high}">${side.toFixed(1)} dB</b>.
+        <div style="margin-top:8px">
+          ${onBin
+            ? `Exactly on a bin, so the sine fits a whole number of cycles in the window and the transform is a
+               single clean spike. This is the case textbooks draw and real signals almost never do.`
+            : `<b style="color:${VIZ_COLORS.warn}">Not on a bin.</b> The sine doesn't complete a whole number of
+               cycles, so the window's edges are a discontinuity — and the transform of a discontinuity is
+               energy everywhere. That smear is <b>leakage</b>. The arithmetic is perfect; the question was
+               wrong.`}
+        </div>
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          ${win === "rect"
+            ? `A window fixes it by tapering the ends to zero so there is no discontinuity to transform. Try
+               Hann and watch the sidelobes drop by 30 dB — at the cost of a main lobe twice as wide, which is
+               resolution you have given away.`
+            : `Sidelobes are much lower, and the main lobe is wider. That is the trade in one picture: you can
+               see a weak tone next to a strong one (needs low sidelobes) or two tones close together (needs a
+               narrow main lobe), and every window is a position on that line.`}
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "input bin", min: 6, max: 10, step: 0.25, value: freq,
+      fmt: (v) => v.toFixed(2),
+      onChange: (v) => { freq = v; draw(); } },
+    { type: "button", label: "RECT", onClick: () => { win = "rect"; draw(); } },
+    { type: "button", label: "HANN", onClick: () => { win = "hann"; draw(); } },
+    { type: "button", label: "HAMMING", onClick: () => { win = "hamming"; draw(); } },
+    { type: "button", label: "BLACKMAN", onClick: () => { win = "blackman"; draw(); } },
+  ]);
+  draw();
+};
+
+/* Bit growth through an FFT, and the three ways of dealing with it.
+   The numbers are exact: each radix-2 stage can double the magnitude,
+   so an N-point transform can grow by log2(N) bits. */
+VIZ_RENDERERS.fftScaling = function (root, cfg) {
+  let stages = 10;      // log2(N)
+  let mode = "grow";    // grow | scale | bfp
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const inW = 16;
+    const W = 620, H = 172, padL = 44;
+    const colW = (W - padL - 90) / (stages + 1);
+
+    let bars = "", note = "";
+    let widths = [], snr = [];
+    for (let s = 0; s <= stages; s++) {
+      let w;
+      if (mode === "grow") w = inW + s;                 // keep every bit
+      else if (mode === "scale") w = inW;               // >>1 each stage
+      else w = inW;                                     // BFP: width fixed, exponent tracked
+      widths.push(w);
+      // Rough SNR model: full growth loses nothing; scale-every-stage
+      // throws away one LSB per stage.
+      snr.push(mode === "scale" ? 6.02 * (inW - 1 - s) : 6.02 * (inW - 1));
+    }
+
+    const maxW = Math.max(...widths);
+    widths.forEach((w, s) => {
+      const h = (w / (maxW + 2)) * (H - 60);
+      bars += `<rect x="${(padL + s * colW).toFixed(1)}" y="${(H - 34 - h).toFixed(1)}"
+                     width="${(colW - 4).toFixed(1)}" height="${h.toFixed(1)}"
+                     fill="${mode === "grow" ? VIZ_COLORS.warn : mode === "scale" ? VIZ_COLORS.bad : VIZ_COLORS.high}"
+                     opacity="0.8"/>
+               <text x="${(padL + s * colW + (colW - 4) / 2).toFixed(1)}" y="${H - 20}"
+                     class="viz-tick" text-anchor="middle" fill="${VIZ_COLORS.faint}">${s}</text>`;
+    });
+
+    const finalW = widths[widths.length - 1];
+    const N = Math.pow(2, stages);
+
+    if (mode === "grow") {
+      note = `<b style="color:${VIZ_COLORS.warn}">Full growth.</b> Keep every bit and nothing is ever lost —
+              the transform is exact. The price is the datapath: ${inW} bits in becomes <b>${finalW}</b> bits out
+              for an ${N}-point transform, and every adder, multiplier and memory downstream has to be that wide.
+              Fine at N=8; at N=1024 you are carrying ${finalW}-bit complex values through ten stages.`;
+    } else if (mode === "scale") {
+      note = `<b style="color:${VIZ_COLORS.bad}">Scale every stage.</b> Shift right by one after each butterfly,
+              so the width never changes. Overflow is impossible and the hardware is uniform — but you throw away
+              an LSB per stage, so a ${inW}-bit input arrives at the output with roughly
+              <b>${(inW - stages)} bits</b> of signal left. Small inputs are destroyed. This is the default in a
+              lot of IP and the reason people complain that "the FFT is noisy".`;
+    } else {
+      note = `<b style="color:${VIZ_COLORS.high}">Block floating point.</b> Keep the width fixed, but check each
+              stage for how close it came to overflowing and shift only when it actually needs it — recording how
+              many shifts happened as a shared exponent for the whole block. Uniform hardware, and the precision
+              of full growth for signals that don't need the headroom. The cost is the detection logic and an
+              exponent everything downstream must honour.`;
+    }
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="${padL - 8}" y="24" class="viz-tick" text-anchor="end" fill="${VIZ_COLORS.dim}">bits</text>
+        <text x="${padL}" y="24" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          ${inW}-bit input, ${stages} stages, N = ${N}
+        </text>
+        ${bars}
+        <text x="${W - 80}" y="${H - 34}" class="viz-tick" fill="${VIZ_COLORS.dim}">stage →</text>
+        <text x="${W - 80}" y="60" class="viz-tick" fill="${VIZ_COLORS.text}">out: ${finalW} bits</text>
+        <text x="${W - 80}" y="80" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          SNR ≈ ${Math.max(0, snr[snr.length - 1]).toFixed(0)} dB
+        </text>
+      </svg>
+      <div class="viz-note">${note}
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Where the growth comes from: a butterfly is <code>A ± W·B</code> with |W| = 1, so the result can be up
+          to twice either input. One bit per stage, log2(N) bits total. It is not a modelling assumption — it is
+          the worst case, and a full-scale DC input hits it exactly.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "log2(N)", min: 2, max: 12, step: 1, value: stages,
+      onChange: (v) => { stages = v; draw(); } },
+    { type: "button", label: "FULL GROWTH", onClick: () => { mode = "grow"; draw(); } },
+    { type: "button", label: "SCALE EACH STAGE", onClick: () => { mode = "scale"; draw(); } },
+    { type: "button", label: "BLOCK FLOATING POINT", onClick: () => { mode = "bfp"; draw(); } },
+  ]);
+  draw();
+};
