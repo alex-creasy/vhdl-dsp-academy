@@ -142,7 +142,12 @@ end process;`,
       label: "Read the testbench's timing carefully",
       html: `<p>Notice that the stimulus presents an address, waits an edge, and only <em>then</em> checks the data —
       and that the first address produces no check at all. That gap is the read latency, made visible. A testbench
-      written without it would fail against a perfectly correct memory.</p>`,
+      written without it would fail against a perfectly correct memory.</p>
+      <p>Checks 3 and 4 are the pair worth studying. Check 3 is the collision edge and expects the
+      <strong>old</strong> value, 30; check 4 reads the same address one cycle later and gets the new one, 99. The
+      write landed immediately — it just wasn't what the simultaneous read returned. Against a write-first RAM,
+      check 3 would expect 99 instead, from an otherwise identical testbench. That difference is what "know which
+      mode you built" costs you if you get it wrong.</p>`,
     },
 
     { kind: "heading", level: 2, text: "Example 2 — A sine table, computed at elaboration" },

@@ -21,9 +21,14 @@ architecture sim of sync_ram_tb is
     signal pass_count, fail_count : integer := 0;
 
     type int_array is array (natural range <>) of integer;
-    -- Read addresses 0,1,2 then 2 again after a colliding write.
-    -- Read-first: the collision cycle returns the OLD contents, 30.
-    constant expected : int_array(0 to 3) := (10, 20, 30, 99);
+    -- Reads of addresses 0, 1, 2; then the collision edge, which
+    -- returns the OLD contents because this RAM is read-first; then a
+    -- plain read showing the write did land.
+    --
+    -- That fourth entry is the point of the whole example. A write-first
+    -- RAM would put 99 there instead, from exactly the same testbench --
+    -- which is what "know which mode you built" means in practice.
+    constant expected : int_array(0 to 4) := (10, 20, 30, 30, 99);
 begin
     clk <= not clk after 5 ns;
 
@@ -47,15 +52,18 @@ begin
         addr <= std_logic_vector(to_unsigned(0, AW));
         wait until rising_edge(clk); wait for 1 ns;
 
-        for i in 0 to 3 loop
-            -- Set up the address for the following cycle while checking
-            -- the data that arrived from the previous one.
+        for i in 0 to 4 loop
+            -- Set up the NEXT edge while checking the data that arrived
+            -- from the previous one. The two are one cycle apart, and
+            -- keeping that straight is most of the work in a testbench
+            -- for anything with a registered output.
             case i is
                 when 0 => addr <= std_logic_vector(to_unsigned(1, AW));
-                when 1 =>
-                    addr <= std_logic_vector(to_unsigned(2, AW));
+                when 1 => addr <= std_logic_vector(to_unsigned(2, AW));
                 when 2 =>
-                    -- Collide: write 99 to address 2 while reading it.
+                    -- Set up the collision: write 99 to address 2 while
+                    -- reading it. It happens on the NEXT edge, so its
+                    -- result is what check 3 sees.
                     addr <= std_logic_vector(to_unsigned(2, AW));
                     din  <= std_logic_vector(to_unsigned(99, DW));
                     we   <= '1';
@@ -64,11 +72,11 @@ begin
             end case;
 
             if to_integer(unsigned(dout)) = expected(i) then
-                report "PASS: read " & integer'image(i) & "  dout=" &
+                report "PASS: check " & integer'image(i) & "  dout=" &
                        integer'image(to_integer(unsigned(dout)));
                 pass_count <= pass_count + 1;
             else
-                report "FAIL: read " & integer'image(i) & "  expected=" &
+                report "FAIL: check " & integer'image(i) & "  expected=" &
                        integer'image(expected(i)) & " got=" &
                        integer'image(to_integer(unsigned(dout)))
                     severity error;
