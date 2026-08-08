@@ -595,5 +595,26 @@
     ],
     "top": "sum4_tb",
     "snapshot": "sum4_sim"
+  },
+  "ex1_line_buffer": {
+    "module": "21",
+    "label": "ex1 line buffer",
+    "files": [
+      "modules/21-image-processing/examples/ex1_line_buffer.vhd",
+      "modules/21-image-processing/examples/ex1_line_buffer_tb.vhd"
+    ],
+    "top": "line_buffer_tb",
+    "snapshot": "linebuf_sim"
+  },
+  "coursework_m21": {
+    "module": "21",
+    "label": "coursework m21",
+    "files": [
+      "modules/21-image-processing/examples/ex1_line_buffer.vhd",
+      "modules/21-image-processing/coursework/coursework_skeleton.vhd",
+      "modules/21-image-processing/coursework/coursework_tb.vhd"
+    ],
+    "top": "conv3x3_tb",
+    "snapshot": "conv3x3_sim"
   }
 }
