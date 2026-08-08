@@ -819,5 +819,15 @@
     ],
     "top": "decim2_poly_tb",
     "snapshot": "decim2_sim"
+  },
+  "coursework_m33": {
+    "module": "33",
+    "label": "coursework m33 (Barker correlator)",
+    "files": [
+      "modules/33-correlation/coursework/coursework_skeleton.vhd",
+      "modules/33-correlation/coursework/coursework_tb.vhd"
+    ],
+    "top": "barker_correlator_tb",
+    "snapshot": "barker_sim"
   }
 }

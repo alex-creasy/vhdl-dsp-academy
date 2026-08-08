@@ -393,6 +393,21 @@ const RAW: GlossaryEntry[] = [
     def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
   },
   {
+    term: "matched filter",
+    module: "m33",
+    def: `The filter that maximises signal-to-noise ratio at the sampling instant when you know what you are looking for and the noise is white: the known signal, time-reversed. Provably optimal rather than merely a good choice \u2014 and since correlation is convolution with reversed coefficients, it is an ordinary FIR filter.`,
+  },
+  {
+    term: "Barker code",
+    module: "m33",
+    def: `A short sequence whose autocorrelation is <code>N</code> at zero lag and 0 or &plusmn;1 everywhere else. Barker-7 is <code>+1 +1 +1 -1 -1 +1 -1</code>. That peak-to-sidelobe ratio is the whole reason to send a code rather than a pulse, and with &plusmn;1 coefficients the correlator needs no multiplier.`,
+  },
+  {
+    term: "LMS",
+    module: "m33",
+    def: `Least Mean Squares: <code>w[k] += mu &middot; e[n] &middot; x[n-k]</code>. Each coefficient moves in proportion to the error AND to the sample it multiplied, so a tap that contributed to a wrong answer gets corrected. Step size is bounded by roughly <code>2/(N &middot; input power)</code> \u2014 which depends on the signal, so a design stable on a quiet input can diverge on a loud one.`,
+  },
+  {
     term: "polyphase decomposition",
     module: "m32",
     def: `Splitting a filter's coefficients by index parity (or mod M) so each branch runs at the OUTPUT rate rather than the input rate. Bit-identical results to filtering at full rate and discarding \u2014 the same multiplies, grouped so none is wasted.`,
