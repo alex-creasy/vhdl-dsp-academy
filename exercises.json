@@ -789,5 +789,15 @@
     ],
     "top": "cmult3_tb",
     "snapshot": "cmult3_sim"
+  },
+  "coursework_m30": {
+    "module": "30",
+    "label": "coursework m30 (windowing)",
+    "files": [
+      "modules/30-fixed-point-fft/coursework/coursework_skeleton.vhd",
+      "modules/30-fixed-point-fft/coursework/coursework_tb.vhd"
+    ],
+    "top": "window_mult_tb",
+    "snapshot": "window_sim"
   }
 }

@@ -43,13 +43,14 @@ import m26 from "./m26.ts";
 import m27 from "./m27.ts";
 import m28 from "./m28.ts";
 import m29 from "./m29.ts";
+import m30 from "./m30.ts";
 
 /* ---------- migrated ---------- */
 
 const MIGRATED: Module[] = [
   m01, m02, m03, m04, m05, m06, m07, m08, m09, m10,
   m11, m12, m13, m14, m15, m16, m17, m18, m19, m20,
-  m21, m22, m23, m24, m25, m26, m27, m28, m29,
+  m21, m22, m23, m24, m25, m26, m27, m28, m29, m30,
 ].map(validateModule);
 
 /* ---------- roadmap (no content yet) ---------- */

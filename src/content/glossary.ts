@@ -393,6 +393,36 @@ const RAW: GlossaryEntry[] = [
     def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
   },
   {
+    term: "spectral leakage",
+    module: "m30",
+    def: `The DFT can only assume its <code>N</code> samples are one period of something periodic. If the signal doesn't complete a whole number of cycles the block's ends don't match, and the transform of a discontinuity has energy everywhere. Survives infinite precision \u2014 it is a wrong question, not a rounding error.`,
+  },
+  {
+    term: "window function",
+    module: "m30",
+    def: `A taper applied to a block before transforming, so its ends reach zero and there is no discontinuity to smear. One multiply per sample. Every window trades peak sidelobe against main-lobe width, and none wins both.`,
+  },
+  {
+    term: "coherent gain",
+    module: "m30",
+    def: `The mean of a window's coefficients \u2014 what it does to a tone's amplitude. Hann's is 0.5, so a windowed sine reads half its true height and you divide by 0.5 to recover it. Forgetting this is the most common windowing mistake, and it looks like a units error rather than a bug.`,
+  },
+  {
+    term: "scalloping loss",
+    module: "m30",
+    def: `How much a tone loses by sitting exactly between two bins: 3.9 dB for a rectangular window (a tone can read 36% low purely from where it landed), 0.01 dB for a flat-top. The entire reason instruments measuring amplitude use a flat-top and nothing else.`,
+  },
+  {
+    term: "ENBW",
+    module: "m30",
+    def: `Equivalent noise bandwidth: how many bins' worth of noise each bin collects. What you divide by when converting a spectrum to a noise density, and why a noise measurement and a tone measurement need different corrections from the same data.`,
+  },
+  {
+    term: "block floating point",
+    module: "m30",
+    def: `Keeping an FFT's datapath a fixed width but shifting only when a stage actually needs it, recording the shift count as one exponent shared by the whole block. Uniform hardware with close to full-growth precision \u2014 and the exponent must reach everything downstream, or the magnitudes are meaningless.`,
+  },
+  {
     term: "restoring division",
     module: "m25",
     def: `Binary long division in hardware: shift, compare, conditionally subtract, one quotient bit per step. There is no combinational divider because the second quotient bit depends on what the first one caused you to subtract.`,

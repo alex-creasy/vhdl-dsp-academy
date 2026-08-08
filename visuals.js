@@ -3594,3 +3594,135 @@ VIZ_RENDERERS.twiddleRom = function (root, cfg) {
   ]);
   draw();
 };
+
+/* Window functions, side by side, with the four numbers that actually
+   decide which one to use. Every figure here is computed from the
+   window's own coefficients rather than quoted -- and they agree with
+   Harris's 1978 table, which is the check that matters. */
+VIZ_RENDERERS.windowCompare = function (root, cfg) {
+  const N = 64;
+  let pick = 1;
+
+  const cosSum = (a) => (n) =>
+    a.reduce((s, c, i) => s + (i % 2 ? -c : c) * Math.cos((2 * Math.PI * i * n) / (N - 1)), 0);
+
+  const WINS = [
+    { name: "Rectangular", f: () => 1,
+      use: "None at all. Correct only when the signal is exactly periodic in the window — a synthetic test, or a tone locked to the sample clock." },
+    { name: "Hann", f: cosSum([0.5, 0.5]),
+      use: "The default, and usually right. Sidelobes fall away fast, the main lobe is tolerable, and nobody ever got fired for choosing it." },
+    { name: "Hamming", f: cosSum([0.54, 0.46]),
+      use: "Lower nearest sidelobe than Hann, but the far ones decay more slowly. Better for a strong tone right next to a weak one; worse for broadband leakage." },
+    { name: "Blackman", f: cosSum([0.42, 0.5, 0.08]),
+      use: "When you need to see something 60 dB down next to something loud, and can afford to lose the resolution." },
+    { name: "Blackman-Harris", f: cosSum([0.35875, 0.48829, 0.14128, 0.01168]),
+      use: "Sidelobes below 90 dB — beyond the dynamic range of most ADCs, so this is usually more window than the data deserves." },
+    { name: "Flat-top", f: cosSum([0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368]),
+      use: "For MEASURING AMPLITUDE, not for resolving frequency. Its scalloping loss is 0.01 dB, so a tone's height is right wherever it falls between bins. Calibration instruments use nothing else." },
+  ];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  // Figures, computed once.
+  const stats = WINS.map((W) => {
+    const w = Array.from({ length: N }, (_, n) => W.f(n));
+    const S = w.reduce((a, b) => a + b, 0);
+    const S2 = w.reduce((a, b) => a + b * b, 0);
+    const ZP = 16, M = N * ZP;
+    const mag = [];
+    for (let k = 0; k <= M / 2; k++) {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const th = (-2 * Math.PI * k * n) / M;
+        re += w[n] * Math.cos(th); im += w[n] * Math.sin(th);
+      }
+      mag.push(Math.hypot(re, im));
+    }
+    const peak = mag[0];
+    const db = mag.map((m) => 20 * Math.log10(Math.max(m / peak, 1e-12)));
+    let i = 1;
+    while (i < db.length - 1 && !(db[i] < db[i - 1] && db[i] < db[i + 1])) i++;
+    const side = Math.max(...db.slice(i));
+    let j = 0;
+    while (j < db.length && db[j] > -3.0103) j++;
+    return {
+      w, db,
+      side,
+      bw: (2 * j) / ZP,
+      cg: S / N,
+      enbw: (N * S2) / (S * S),
+      scallop: 20 * Math.log10(mag[ZP / 2] / peak),
+    };
+  });
+
+  function draw() {
+    const s = stats[pick];
+    const W = 620, H = 210, padL = 44;
+    const halfW = (W - padL - 24) / 2;
+
+    // Shape, left.
+    let shape = "";
+    s.w.forEach((v, n) => {
+      const x = padL + (n / (N - 1)) * (halfW - 10);
+      const y = 150 - v * 100;
+      shape += `${n ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    // Spectrum, right, in dB.
+    const sx = padL + halfW + 24;
+    const floor = -110;
+    let spec = "";
+    s.db.slice(0, 16 * 8).forEach((d, k) => {
+      const x = sx + (k / (16 * 8)) * (halfW - 10);
+      const y = 30 + (Math.max(d, floor) / floor) * 120;
+      spec += `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    let grid = "";
+    [0, -30, -60, -90].forEach((d) => {
+      const y = 30 + (d / floor) * 120;
+      grid += `<line x1="${sx}" y1="${y.toFixed(1)}" x2="${sx + halfW - 10}" y2="${y.toFixed(1)}"
+                     stroke="${VIZ_COLORS.grid}" stroke-width="0.7"/>
+               <text x="${sx - 5}" y="${(y + 4).toFixed(1)}" class="viz-tick" text-anchor="end"
+                     fill="${VIZ_COLORS.faint}">${d}</text>`;
+    });
+
+    const cell = (label, val, colour) =>
+      `<div style="flex:1"><div style="color:${VIZ_COLORS.faint};font-size:10px">${label}</div>
+       <div style="color:${colour};font-family:ui-monospace,monospace">${val}</div></div>`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="${padL}" y="20" class="viz-tick" fill="${VIZ_COLORS.dim}">shape</text>
+        <line x1="${padL}" y1="150" x2="${padL + halfW - 10}" y2="150"
+              stroke="${VIZ_COLORS.grid}" stroke-width="0.7"/>
+        <path d="${shape}" fill="none" stroke="${VIZ_COLORS.clk}" stroke-width="1.6"/>
+        <text x="${sx}" y="20" class="viz-tick" fill="${VIZ_COLORS.dim}">spectrum (dB)</text>
+        ${grid}
+        <path d="${spec}" fill="none" stroke="${VIZ_COLORS.high}" stroke-width="1.3"/>
+        <text x="${padL}" y="180" class="viz-tick" fill="${VIZ_COLORS.text}">${WINS[pick].name}</text>
+      </svg>
+      <div class="viz-note">
+        <div style="display:flex;gap:12px;margin-bottom:10px">
+          ${cell("peak sidelobe", s.side.toFixed(1) + " dB", VIZ_COLORS.high)}
+          ${cell("-3 dB width", s.bw.toFixed(2) + " bins", VIZ_COLORS.warn)}
+          ${cell("coherent gain", s.cg.toFixed(3), VIZ_COLORS.clk)}
+          ${cell("ENBW", s.enbw.toFixed(3) + " bins", VIZ_COLORS.clk)}
+          ${cell("scalloping", s.scallop.toFixed(2) + " dB", VIZ_COLORS.bad)}
+        </div>
+        ${WINS[pick].use}
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Read the first two together: every dB of sidelobe suppression is paid for in main-lobe width, and
+          there is no window that wins both. <b>Coherent gain</b> is what the window does to a tone's amplitude
+          — divide by it to get the real level back. <b>Scalloping</b> is how much a tone can lose by sitting
+          between bins, and it is why an instrument measuring amplitude uses a flat-top and nothing else.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, WINS.map((w, i) => ({
+    type: "button", label: w.name.toUpperCase(),
+    onClick: () => { pick = i; draw(); },
+  })));
+  draw();
+};

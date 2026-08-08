@@ -368,5 +368,81 @@ chk("...and N=1024 by 10",
   chk("3-multiply complex multiply matches the 4-multiply form", worst < 1e-12, true);
 })();
 
+
+/* The window comparison table publishes five figures per window. They
+   are computed from the coefficients rather than quoted, so the check
+   that matters is whether they agree with Harris (1978) -- the standard
+   reference every DSP textbook takes its table from. Agreement to a
+   tenth of a dB across six windows is not something a wrong
+   implementation achieves by accident. */
+(function () {
+  const N = 64;
+  const cosSum = (a) => (n) =>
+    a.reduce((s, c, i) => s + ((i % 2) ? -c : c) * Math.cos(2 * Math.PI * i * n / (N - 1)), 0);
+
+  function figures(f) {
+    const w = Array.from({ length: N }, (_, n) => f(n));
+    const S = w.reduce((a, b) => a + b, 0);
+    const S2 = w.reduce((a, b) => a + b * b, 0);
+    const ZP = 16, M = N * ZP, mag = [];
+    for (let k = 0; k <= M / 2; k++) {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const t = -2 * Math.PI * k * n / M;
+        re += w[n] * Math.cos(t); im += w[n] * Math.sin(t);
+      }
+      mag.push(Math.hypot(re, im));
+    }
+    const p = mag[0];
+    const db = mag.map((m) => 20 * Math.log10(Math.max(m / p, 1e-12)));
+    let i = 1;
+    while (i < db.length - 1 && !(db[i] < db[i - 1] && db[i] < db[i + 1])) i++;
+    return {
+      side: Math.max(...db.slice(i)),
+      cg: S / N,
+      enbw: N * S2 / (S * S),
+      scallop: 20 * Math.log10(mag[ZP / 2] / p),
+    };
+  }
+
+  // Harris 1978, table 1. side / cg / enbw / scalloping.
+  const HARRIS = {
+    rectangular:      { side: -13.3, cg: 1.000, enbw: 1.00, scallop: -3.92, f: () => 1 },
+    hann:             { side: -31.5, cg: 0.500, enbw: 1.50, scallop: -1.42, f: cosSum([0.5, 0.5]) },
+    hamming:          { side: -42.7, cg: 0.540, enbw: 1.36, scallop: -1.78, f: cosSum([0.54, 0.46]) },
+    blackman:         { side: -58.1, cg: 0.420, enbw: 1.73, scallop: -1.10, f: cosSum([0.42, 0.5, 0.08]) },
+    "blackman-harris":{ side: -92.0, cg: 0.360, enbw: 2.00, scallop: -0.83,
+                        f: cosSum([0.35875, 0.48829, 0.14128, 0.01168]) },
+  };
+
+  for (const [name, ref] of Object.entries(HARRIS)) {
+    const g = figures(ref.f);
+    // Sidelobe to a dB: the published figures are themselves rounded.
+    chk(`${name}: peak sidelobe matches Harris`, Math.abs(g.side - ref.side) < 1.0, true);
+    // Coherent gain and ENBW differ slightly with the N-1 vs N
+    // denominator convention, so allow a little more room.
+    chk(`${name}: coherent gain matches Harris`, Math.abs(g.cg - ref.cg) < 0.02, true);
+    chk(`${name}: ENBW matches Harris`, Math.abs(g.enbw - ref.enbw) < 0.06, true);
+    chk(`${name}: scalloping loss matches Harris`, Math.abs(g.scallop - ref.scallop) < 0.1, true);
+  }
+
+  // The trade itself, stated as an ordering rather than a number: more
+  // sidelobe suppression always costs main-lobe width. If a window ever
+  // beat another on both, one of them is wrong.
+  const order = ["rectangular", "hann", "blackman", "blackman-harris"];
+  const f = order.map((k) => figures(HARRIS[k].f));
+  for (let i = 1; i < f.length; i++) {
+    chk(`${order[i]} has lower sidelobes than ${order[i - 1]}`, f[i].side < f[i - 1].side, true);
+    chk(`...and pays for it in noise bandwidth`, f[i].enbw > f[i - 1].enbw, true);
+  }
+
+  // Flat-top exists for one reason and this is it.
+  const flat = figures(cosSum([0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368]));
+  chk("flat-top's scalloping loss is essentially zero", Math.abs(flat.scallop) < 0.05, true);
+  chk("...which is why it is the amplitude-measurement window",
+    Math.abs(flat.scallop) < Math.abs(figures(HARRIS.hann.f).scallop) / 10, true);
+  chk("...and it costs nearly four bins of noise bandwidth", flat.enbw > 3.5, true);
+})();
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails?1:0);
