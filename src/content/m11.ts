@@ -108,6 +108,20 @@ const M11: ModuleInput = {
       Without it, the tools might "optimize" your carefully-built synchronizer in ways that break the very property
       it exists to provide.</p>`,
     },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "The other half of this lives in Module 27",
+      html: `<p><code>ASYNC_REG</code> is one of three things a crossing needs from the constraints file, and the
+      other two matter just as much. The tool still sees a path between two clocks whose relationship you have never
+      declared, so it either computes a meaningless requirement from their arbitrary alignment and reports enormous
+      negative slack, or tries to <em>fix</em> what it finds. <code>set_clock_groups -asynchronous</code> tells it
+      the clocks are unrelated; <code>set_max_delay -datapath_only</code> bounds the skew on a multi-bit crossing
+      without demanding synchronous behaviour.</p>
+      <p style="margin-bottom:0;">This is the awkward part of CDC: the circuits on this page are correct, they
+      simulate correctly, and they can still fail on hardware because of a file that contains no VHDL at all.
+      Module 27 covers that file.</p>`,
+    },
   ],
 
   examples: [

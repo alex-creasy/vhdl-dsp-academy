@@ -223,3 +223,43 @@ optional extra.
 Still unverified: the four coursework skeletons, which cannot pass until
 someone writes them, and their reference solutions, which have been
 modelled but not simulated.
+
+---
+
+## 8. Revision to §2 — synthesis and timing (August 2026)
+
+Section 2 concluded that synthesis and timing analysis "cannot be taught
+by this app as it stands", and costed them as a stage of their own. That
+conclusion answered a question nobody had asked.
+
+The scoping was clarified: the app does **not** need to run synthesis.
+It needs to teach what the stages *are* — so that a real Vivado run, done
+outside the app, stops being opaque. That is a very different and much
+cheaper thing, and the three objections in §2 (new backend, slow runs,
+device-specific results) all apply only to *running* it.
+
+Three modules followed:
+
+| Module | Group | Covers |
+|---|---|---|
+| M25 Division & square root | DSP CORE | restoring division, integer sqrt, the start/busy/done shape |
+| M26 What an FPGA actually is | FPGA FUNDAMENTALS | LUTs and INIT values, flip-flops, carry chains, DSP blocks, BRAM, clock regions, I/O banks |
+| M27 The build flow | FPGA FUNDAMENTALS | synthesis vs implementation vs bitstream, XDC and `create_clock`, MMCM/PLL/BUFG, setup/hold/slack/WNS, CDC constraints, utilisation |
+
+M26 exists because an audit found "LUT" used in 21 of 25 modules and
+explained in none. FPGA FUNDAMENTALS is placed *first* in the group
+order for that reason.
+
+M27 closes a real gap in M11 rather than just adding new material. M11
+teaches the two-flip-flop synchroniser and mentions `ASYNC_REG` in
+passing, but never says that the timing tool has to be told the two
+clocks are unrelated at all — so a student could follow M11 exactly, be
+correct in RTL and in simulation, and still fail on hardware.
+`set_clock_groups` and `set_max_delay -datapath_only` are the missing
+half, and M11 now carries a forward pointer to them.
+
+What is still deferred, and now genuinely is a stage of its own: an
+actual `synth_design` / `report_timing` backend that would let the app
+say "your 8-tap filter used 3 DSP48s and closed at 143 MHz". M27's
+stretch task sends the student to Vivado to get that number by hand,
+which is the honest substitute.

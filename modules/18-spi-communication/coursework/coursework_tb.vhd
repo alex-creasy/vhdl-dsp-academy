@@ -21,7 +21,6 @@ architecture sim of spi_loopback_coursework_tb is
     signal master_rx_data : std_logic_vector(7 downto 0);
     signal slave_rx_data  : std_logic_vector(7 downto 0);
     signal busy           : std_logic;
-    signal pass_count, fail_count : integer := 0;
 begin
     clk <= not clk after 5 ns;
 
@@ -31,6 +30,10 @@ begin
                    slave_rx_data => slave_rx_data, busy => busy);
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -46,20 +49,20 @@ begin
 
         if to_integer(unsigned(master_rx_data)) = 16#C3# then
             report "PASS: master_rx_data=0xC3 — recovered the slave's preloaded byte";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected master_rx_data=0xC3, got " & integer'image(to_integer(unsigned(master_rx_data)))
                 severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if to_integer(unsigned(slave_rx_data)) = 16#5A# then
             report "PASS: slave_rx_data=0x5A — recovered the master's transmitted byte";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected slave_rx_data=0x5A, got " & integer'image(to_integer(unsigned(slave_rx_data)))
                 severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

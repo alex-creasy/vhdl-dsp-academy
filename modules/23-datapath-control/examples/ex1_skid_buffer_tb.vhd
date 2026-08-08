@@ -30,7 +30,6 @@ architecture sim of skid_buffer_tb is
     signal out_ready : std_logic := '0';
     signal out_data  : std_logic_vector(DW-1 downto 0);
 
-    signal pass_count, fail_count : integer := 0;
     signal sent_count, recv_count : integer := 0;
     signal order_ok  : std_logic := '1';
     signal running   : std_logic := '0';
@@ -87,6 +86,10 @@ begin
     end process;
 
     checker: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk);
         reset   <= '0';
@@ -100,28 +103,28 @@ begin
 
         if recv_count = N then
             report "PASS: all " & integer'image(N) & " items came out";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected " & integer'image(N) & " out, got " &
                    integer'image(recv_count) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if order_ok = '1' then
             report "PASS: in order, nothing lost or duplicated";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: out of order, or a value was lost or duplicated" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if sent_count = recv_count then
             report "PASS: accepted = delivered (" & integer'image(sent_count) & ")";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: accepted " & integer'image(sent_count) & " but delivered " &
                    integer'image(recv_count) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

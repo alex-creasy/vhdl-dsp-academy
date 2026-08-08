@@ -2309,3 +2309,161 @@ VIZ_RENDERERS.fpgaFabric = function (root, cfg) {
 
   draw();
 };
+
+/* ============================================================
+   timingSlack — where the number in a timing report comes from.
+
+   Drag the logic delay and the clock period and watch slack go
+   negative. Static timing analysis is one subtraction, done for every
+   path in the design; seeing it as a subtraction rather than a verdict
+   makes a timing report readable.
+   ============================================================ */
+VIZ_RENDERERS.timingSlack = function (cfg_root, cfg) {
+  const root = cfg_root;
+  let period = 10.0;      // ns
+  let logic = 6.0;        // ns of combinational delay
+  let routing = 1.5;      // ns
+  const CLK_Q = 0.4, SETUP = 0.2;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const ctrlWrap = document.createElement("div");
+  root.appendChild(ctrlWrap);
+
+  function draw() {
+    const arrival = CLK_Q + logic + routing;      // data ready at
+    const required = period - SETUP;              // must be ready by
+    const slack = required - arrival;
+    const met = slack >= 0;
+
+    const W = 620, H = 150, L = 90, R = 20;
+    const scale = (W - L - R) / Math.max(period, arrival) * 0.92;
+    const x = (t) => L + t * scale;
+    const bar = (t0, t1, y, colour, label) => `
+      <rect x="${x(t0)}" y="${y}" width="${Math.max(1, (t1 - t0) * scale)}" height="16"
+            fill="${colour}" opacity="0.75" rx="2"/>
+      <text x="${x(t0) + 4}" y="${y + 12}" font-family="ui-monospace,monospace"
+            font-size="9" fill="${VIZ_COLORS.panel}">${label}</text>`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%">
+        <line x1="${x(0)}" y1="18" x2="${x(0)}" y2="${H - 24}"
+              stroke="${VIZ_COLORS.high}" stroke-width="1.5"/>
+        <text x="${x(0)}" y="12" font-family="ui-monospace,monospace" font-size="9"
+              fill="${VIZ_COLORS.high}" text-anchor="middle">launch edge</text>
+
+        <line x1="${x(period)}" y1="18" x2="${x(period)}" y2="${H - 24}"
+              stroke="${VIZ_COLORS.high}" stroke-width="1.5"/>
+        <text x="${x(period)}" y="12" font-family="ui-monospace,monospace" font-size="9"
+              fill="${VIZ_COLORS.high}" text-anchor="middle">capture edge</text>
+
+        <text x="8" y="42" font-family="ui-monospace,monospace" font-size="10"
+              fill="${VIZ_COLORS.dim}">data path</text>
+        ${bar(0, CLK_Q, 32, VIZ_COLORS.dim, "clk→Q")}
+        ${bar(CLK_Q, CLK_Q + logic, 32, VIZ_COLORS.clk, "logic " + logic.toFixed(1))}
+        ${bar(CLK_Q + logic, arrival, 32, VIZ_COLORS.stretch, "route")}
+
+        <text x="8" y="76" font-family="ui-monospace,monospace" font-size="10"
+              fill="${VIZ_COLORS.dim}">required</text>
+        ${bar(0, required, 66, "rgba(57,255,159,0.25)", "")}
+        <line x1="${x(required)}" y1="60" x2="${x(required)}" y2="90"
+              stroke="${VIZ_COLORS.warn}" stroke-width="1.2" stroke-dasharray="3 2"/>
+        <text x="${x(required)}" y="100" font-family="ui-monospace,monospace" font-size="9"
+              fill="${VIZ_COLORS.warn}" text-anchor="middle">setup</text>
+
+        <line x1="${x(Math.min(arrival, required))}" y1="118"
+              x2="${x(Math.max(arrival, required))}" y2="118"
+              stroke="${met ? VIZ_COLORS.high : VIZ_COLORS.bad}" stroke-width="3"/>
+        <text x="${x((arrival + required) / 2)}" y="134"
+              font-family="ui-monospace,monospace" font-size="10"
+              fill="${met ? VIZ_COLORS.high : VIZ_COLORS.bad}" text-anchor="middle">
+          slack ${slack >= 0 ? "+" : ""}${slack.toFixed(2)} ns
+        </text>
+      </svg>
+      <div class="viz-note">
+        <b style="color:${met ? VIZ_COLORS.high : VIZ_COLORS.bad}">
+          ${met ? "MET" : "VIOLATED"}
+        </b>
+        &nbsp; required (${required.toFixed(2)}) &minus; arrival (${arrival.toFixed(2)})
+        = <b>${slack >= 0 ? "+" : ""}${slack.toFixed(2)} ns</b>.
+        ${met
+          ? "Positive slack is the margin you have. A report showing +0.02 ns has met timing and is telling you not to add anything."
+          : "Negative slack is what &quot;failing timing&quot; means. The fix is fewer levels of logic between registers — which is pipelining."}
+      </div>
+      <div class="viz-note" style="color:${VIZ_COLORS.dim}">
+        The tool does this subtraction for every path in the design and reports the
+        worst one. That is the whole of static timing analysis: no simulation, no
+        stimulus, just arithmetic on delays.
+      </div>`;
+  }
+
+  vizControls(ctrlWrap, [
+    { type: "slider", label: "clock period (ns)", min: 4, max: 20, step: 0.5, value: period,
+      onChange: (v) => { period = Number(v); draw(); } },
+    { type: "slider", label: "logic delay (ns)", min: 0.5, max: 16, step: 0.5, value: logic,
+      onChange: (v) => { logic = Number(v); draw(); } },
+    { type: "slider", label: "routing (ns)", min: 0, max: 6, step: 0.5, value: routing,
+      onChange: (v) => { routing = Number(v); draw(); } },
+  ]);
+
+  draw();
+};
+
+/* ============================================================
+   buildFlow — the four stages, and what each one decides.
+   ============================================================ */
+VIZ_RENDERERS.buildFlow = function (root, cfg) {
+  const STAGES = [
+    ["RTL", "Your VHDL. Behaviour, no device in sight — this is everything the course has written so far.",
+     "nothing yet"],
+    ["Synthesis", "Works out what logic your description implies and maps it onto LUTs, flip-flops, block RAMs and DSP blocks. Decides WHAT is needed, not where it goes.",
+     "a netlist of device primitives"],
+    ["Implementation", "Placement chooses which physical LUT and which physical block RAM. Routing chooses which wires connect them. This is where delay is actually decided.",
+     "a placed and routed design, and real timing numbers"],
+    ["Bitstream", "The configuration data itself: LUT contents, routing switches, block RAM initial values. Loaded into the device at power-up.",
+     "a .bit file"],
+  ];
+  let sel = 0;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const W = 620, H = 90, boxW = 128, gap = (W - 4 * boxW) / 3;
+    let boxes = "";
+    STAGES.forEach((s, i) => {
+      const x = i * (boxW + gap);
+      const on = i === sel;
+      boxes += `
+        <rect data-i="${i}" x="${x}" y="20" width="${boxW}" height="42" rx="4"
+              fill="${on ? "rgba(57,255,159,0.18)" : VIZ_COLORS.panel}"
+              stroke="${on ? VIZ_COLORS.high : VIZ_COLORS.grid}" stroke-width="1.4"
+              style="cursor:pointer"/>
+        <text data-i="${i}" x="${x + boxW / 2}" y="46" text-anchor="middle"
+              font-family="ui-monospace,monospace" font-size="11"
+              fill="${on ? VIZ_COLORS.high : VIZ_COLORS.text}" style="cursor:pointer">${s[0]}</text>`;
+      if (i < 3) {
+        boxes += `<path d="M${x + boxW + 4},41 L${x + boxW + gap - 4},41"
+          stroke="${VIZ_COLORS.faint}" stroke-width="1.2" marker-end="url(#bfArrow)"/>`;
+      }
+    });
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%">
+        <defs><marker id="bfArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="${VIZ_COLORS.faint}"/>
+        </marker></defs>
+        ${boxes}
+      </svg>
+      <div class="viz-note">
+        <b style="color:${VIZ_COLORS.high}">${esc(STAGES[sel][0])}</b> — ${esc(STAGES[sel][1])}
+        <br><span style="color:${VIZ_COLORS.dim}">produces: ${esc(STAGES[sel][2])}</span>
+      </div>`;
+
+    wrap.querySelectorAll("[data-i]").forEach((el) => {
+      el.addEventListener("click", () => { sel = Number(el.getAttribute("data-i")); draw(); });
+    });
+  }
+
+  draw();
+};

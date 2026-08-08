@@ -229,6 +229,21 @@ if to_integer(signed(y_out)) = expected(i) then`,
       failures that look exactly like an off-by-one in the DUT. That is worth seeing once, because it is the same
       shape as a real bug you will eventually chase.</p>`,
     },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Where this bit this very course",
+      html: `<p>Every testbench here ends with a tally — <code>ALL TESTS PASSED (3/3)</code>. Those counters were
+      originally <em>signals</em>, and where a testbench ran three checks back to back with no <code>wait</code>
+      between them, all three increments scheduled in the same process execution. All three read the same
+      pre-update count, all three wrote the same value, and only the last one survived. Seventeen testbenches
+      cheerfully announced <code>1/1</code>.</p>
+      <p>The verdict was never wrong — <code>fail_count = 0</code> is still false if anything failed, so nothing
+      passed that should not have. It was only the <em>reporting</em>, which is exactly why nobody noticed for
+      months. The counters are now variables, and <code>tools/verify_exercises.py</code> checks for it, but the
+      general lesson is the one from Module 2: a signal assigned twice in one process execution keeps the second
+      value, not the sum.</p>`,
+    },
   ],
 
   examples: [

@@ -109,6 +109,8 @@ echo      63^) ex1_divider                          divider_tb
 echo      64^) coursework_m25                       isqrt_tb
 echo      65^) ex1_lut4                             lut4_tb
 echo      66^) coursework_m26                       full_adder_lut_tb
+echo      67^) ex1_enabled_counter                  enabled_counter_tb
+echo      68^) coursework_m27                       tick_gen_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -178,6 +180,8 @@ if "%CHOICE%"=="63" set KEY=ex1_divider
 if "%CHOICE%"=="64" set KEY=coursework_m25
 if "%CHOICE%"=="65" set KEY=ex1_lut4
 if "%CHOICE%"=="66" set KEY=coursework_m26
+if "%CHOICE%"=="67" set KEY=ex1_enabled_counter
+if "%CHOICE%"=="68" set KEY=coursework_m27
 if not defined KEY exit /b 0
 
 :run
@@ -510,6 +514,16 @@ if "%KEY%"=="coursework_m26" (
   call xvhdl --2008 "modules\26-fpga-architecture\examples\ex1_lut4.vhd" "modules\26-fpga-architecture\coursework\coursework_skeleton.vhd" "modules\26-fpga-architecture\coursework\coursework_tb.vhd"
   call xelab --debug typical full_adder_lut_tb -s fa_lut_sim
   call xsim fa_lut_sim -runall
+)
+if "%KEY%"=="ex1_enabled_counter" (
+  call xvhdl --2008 "modules\27-build-flow\examples\ex1_enabled_counter.vhd" "modules\27-build-flow\examples\ex1_enabled_counter_tb.vhd"
+  call xelab --debug typical enabled_counter_tb -s enctr_sim
+  call xsim enctr_sim -runall
+)
+if "%KEY%"=="coursework_m27" (
+  call xvhdl --2008 "modules\27-build-flow\coursework\coursework_skeleton.vhd" "modules\27-build-flow\coursework\coursework_tb.vhd"
+  call xelab --debug typical tick_gen_tb -s tick_sim
+  call xsim tick_sim -runall
 )
 
 echo.

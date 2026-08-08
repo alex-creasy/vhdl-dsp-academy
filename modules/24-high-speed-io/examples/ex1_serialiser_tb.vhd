@@ -20,7 +20,6 @@ architecture sim of serialiser_tb is
     signal s_out : std_logic;
     signal sof   : std_logic;
 
-    signal pass_count, fail_count : integer := 0;
 
     type int_array is array (natural range <>) of integer;
     -- 0x53 = 0101_0011, least-significant bit first.
@@ -37,6 +36,10 @@ begin
         variable bits_ok : boolean := true;
         variable sof_ok  : boolean := true;
         variable got     : integer;
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -44,10 +47,10 @@ begin
 
         if ready = '1' then
             report "PASS: ready before any load";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: not ready when idle" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         d_in <= x"53";
@@ -81,17 +84,17 @@ begin
 
         if bits_ok then
             report "PASS: 0x53 serialised LSB-first, and no load accepted mid-word";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if sof_ok then
             report "PASS: sof marked exactly the first bit";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: sof did not mark exactly one bit" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

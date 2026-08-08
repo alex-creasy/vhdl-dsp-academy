@@ -24,6 +24,9 @@ So this validates rather than generates:
   4. top-level entity names look like they belong to the listed files
   5. run_test.bat, the no-Node fallback runner, still knows about every
      exercise
+  6. testbench pass/fail tallies aren't silently collapsing (two signal
+     increments in one process execution keep only the last, so "3
+     checks passed" reports as 1/1)
 
 Exit code 0 = all good.
 """
@@ -53,6 +56,69 @@ def warn(msg):
 
 def ok(msg):
     print("  ok:   %s" % msg)
+
+
+_TOK = re.compile(
+    r"(?P<open>\bif\b|\bcase\b)"
+    r"|(?P<branch>\belsif\b|\belse\b|\bwhen\b)"
+    r"|(?P<close>\bend\s+if\b|\bend\s+case\b)"
+    r"|(?P<wait>\bwait\b)"
+    r"|(?P<cnt>\b(pass_count|fail_count)\s*<=)"
+)
+
+
+def collapsing_tallies(path):
+    """Find pass_count/fail_count SIGNAL assignments that silently collapse.
+
+    Every testbench in this course ends with a tally: "ALL TESTS PASSED
+    (3/3)". When the counters are signals and two increments run in the
+    same process execution with no `wait` between them, VHDL keeps only
+    the LAST assignment — both schedule the same value, since both read
+    the same pre-update count. Three checks therefore report 1/1.
+
+    The verdict stays correct (`fail_count = 0` is still false if
+    anything failed), so this never turns a failure into a pass. It is
+    purely a reporting bug — which is exactly why it survived seventeen
+    files unnoticed. Use variables inside the process instead.
+
+    Returns a list of line numbers where a collapse would happen.
+    """
+    text = "\n".join(
+        line.split("--")[0]
+        for line in open(path, encoding="utf-8", errors="replace").read().split("\n")
+    )
+    stack, uid, events = [], 0, []
+    for m in _TOK.finditer(text):
+        kind = m.lastgroup
+        if kind == "open":
+            uid += 1
+            stack.append([uid, 0])
+        elif kind == "branch":
+            if stack:
+                stack[-1][1] += 1
+        elif kind == "close":
+            if stack:
+                stack.pop()
+        elif kind == "wait":
+            events.append(("wait", None, None, None))
+        else:
+            events.append(("cnt", tuple(map(tuple, stack)), m.start(), m.group(2)))
+
+    hits, last = [], {}
+    for kind, branches, pos, sig in events:
+        if kind == "wait":
+            last.clear()
+            continue
+        if sig in last:
+            prev = dict(last[sig][0])
+            here = dict(branches)
+            # Assignments in different arms of the same `if` can't both
+            # run, so they're fine. Only flag ones that share every
+            # enclosing decision.
+            if all(prev[k] == here[k] for k in set(prev) & set(here)):
+                hits.append(text[:pos].count("\n") + 1)
+        last[sig] = (branches, pos)
+    return hits
 
 
 def referenced_keys():
@@ -239,6 +305,24 @@ def main():
                  + (" ..." if len(absent) > 6 else ""))
         else:
             ok("all %d exercises present" % len(data))
+
+    # 6. testbench tallies that would under-report
+    print("\n[6] testbench pass/fail tallies actually count")
+    seen, broken = set(), 0
+    for e in data.values():
+        for rel in e["files"]:
+            if rel in seen or not rel.endswith("_tb.vhd"):
+                continue
+            seen.add(rel)
+            p = os.path.join(ROOT, rel)
+            if not os.path.exists(p):
+                continue
+            for line in collapsing_tallies(p):
+                fail("%s:%d — signal tally increment collapses; use a variable"
+                     % (rel, line))
+                broken += 1
+    if not broken:
+        ok("%d testbenches, no collapsing tallies" % len(seen))
 
     print("\n%s — %d failure(s), %d warning(s)."
           % ("PASS" if not failures else "FAIL", len(failures), len(warnings)))

@@ -677,5 +677,25 @@
     ],
     "top": "full_adder_lut_tb",
     "snapshot": "fa_lut_sim"
+  },
+  "ex1_enabled_counter": {
+    "module": "27",
+    "label": "ex1 enabled counter",
+    "files": [
+      "modules/27-build-flow/examples/ex1_enabled_counter.vhd",
+      "modules/27-build-flow/examples/ex1_enabled_counter_tb.vhd"
+    ],
+    "top": "enabled_counter_tb",
+    "snapshot": "enctr_sim"
+  },
+  "coursework_m27": {
+    "module": "27",
+    "label": "coursework m27",
+    "files": [
+      "modules/27-build-flow/coursework/coursework_skeleton.vhd",
+      "modules/27-build-flow/coursework/coursework_tb.vhd"
+    ],
+    "top": "tick_gen_tb",
+    "snapshot": "tick_sim"
   }
 }

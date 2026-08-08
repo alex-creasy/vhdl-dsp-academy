@@ -22,7 +22,6 @@ architecture sim of spi_master_tb is
     signal mosi     : std_logic;
     signal miso     : std_logic := '0';
     signal cs_n     : std_logic;
-    signal pass_count, fail_count : integer := 0;
 
     type bit_array is array (natural range <>) of std_logic;
     -- miso byte 0xC3 = 11000011, MSB first, held for each bit's 4-cycle window
@@ -49,6 +48,10 @@ begin
                    miso => miso, cs_n => cs_n);
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -64,15 +67,15 @@ begin
             if cs_n /= '0' then
                 report "FAIL: cs_n should stay low for the whole transfer (cycle " & integer'image(i) & ")"
                     severity error;
-                fail_count <= fail_count + 1;
+                fail_count := fail_count + 1;
             end if;
             if mosi = mosi_expected(i) then
-                pass_count <= pass_count + 1;
+                pass_count := pass_count + 1;
             else
                 report "FAIL: mosi cycle " & integer'image(i) & " expected=" & std_logic'image(mosi_expected(i)) &
                        " got=" & std_logic'image(mosi)
                     severity error;
-                fail_count <= fail_count + 1;
+                fail_count := fail_count + 1;
             end if;
         end loop;
 
@@ -80,19 +83,19 @@ begin
 
         if to_integer(unsigned(rx_data)) = 16#C3# then
             report "PASS: rx_data=0xC3 recovered exactly as driven on miso";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected rx_data=0xC3, got " & integer'image(to_integer(unsigned(rx_data)))
                 severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if cs_n = '1' then
             report "PASS: cs_n released after the transfer completed";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected cs_n=1 after transfer completion" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

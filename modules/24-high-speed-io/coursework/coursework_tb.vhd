@@ -29,7 +29,6 @@ architecture sim of word_aligner_tb is
     signal d_out   : std_logic_vector(W-1 downto 0);
     signal valid   : std_logic;
 
-    signal pass_count, fail_count : integer := 0;
 
     type bit_array is array (natural range <>) of integer;
     constant STREAM : bit_array(0 to 28) := (
@@ -68,6 +67,10 @@ begin
     end process;
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -90,33 +93,33 @@ begin
 
         if aligned = '1' then
             report "PASS: aligned to the comma";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: never aligned" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if locked_early = '0' then
             report "PASS: did not lock before the comma arrived";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: claimed alignment early" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if words_seen = 2 then
             report "PASS: two words emitted (the comma is not data)";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected 2 words, got " & integer'image(words_seen) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if values_ok = '1' then
             report "PASS: words are 0x53 then 0xC1";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

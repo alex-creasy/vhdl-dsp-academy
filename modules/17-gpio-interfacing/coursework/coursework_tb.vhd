@@ -17,7 +17,6 @@ architecture sim of button_toggle_coursework_tb is
     signal reset        : std_logic := '1';
     signal noisy_button : std_logic := '0';
     signal led_out      : std_logic;
-    signal pass_count, fail_count : integer := 0;
 
     type bit_array is array (natural range <>) of std_logic;
     -- press (bounce up), hold high, release (bounce down), hold low, press again (bounce up)
@@ -36,6 +35,10 @@ begin
         port map (clk => clk, reset => reset, noisy_button => noisy_button, led_out => led_out);
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -48,20 +51,20 @@ begin
             if i = 20 then
                 if led_out = '1' then
                     report "PASS: led_out=1 at cycle 20, after the first clean rising edge";
-                    pass_count <= pass_count + 1;
+                    pass_count := pass_count + 1;
                 else
                     report "FAIL: expected led_out=1 at cycle 20, got " & std_logic'image(led_out) severity error;
-                    fail_count <= fail_count + 1;
+                    fail_count := fail_count + 1;
                 end if;
             end if;
         end loop;
 
         if led_out = '0' then
             report "PASS: led_out=0 after 54 cycles, back off after the second clean rising edge";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected led_out=0 at end, got " & std_logic'image(led_out) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

@@ -20,7 +20,6 @@ architecture sim of i2c_transaction_coursework_tb is
     signal sda          : std_logic;
     signal ack_received : std_logic;
     signal tx_done      : std_logic;
-    signal pass_count, fail_count : integer := 0;
 
     signal saw_release : boolean := false;
     signal sda_ext      : std_logic := 'Z';
@@ -43,6 +42,10 @@ begin
 
     stim: process
         variable cycles : integer := 0;
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -60,18 +63,18 @@ begin
 
         if tx_done = '1' then
             report "PASS: tx_done pulsed within " & integer'image(cycles) & " cycles";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: tx_done never pulsed within 80 cycles" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if ack_received = '1' then
             report "PASS: ack_received='1' — the released ack bit was correctly pulled low and sampled";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected ack_received='1'" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

@@ -21,7 +21,6 @@ architecture sim of i2c_byte_shift_tb is
     signal scl          : std_logic;
     signal ack_received : std_logic;
     signal done         : std_logic;
-    signal pass_count, fail_count : integer := 0;
 
     type bit_array is array (natural range <>) of std_logic;
     -- 0x96 = 10010110, MSB first, one value held per 4-cycle bit window
@@ -36,6 +35,10 @@ begin
                    sda => sda, scl => scl, ack_received => ack_received, done => done);
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         -- ---- Scenario 1: ACK (something pulls sda low during the ack window) ----
         wait until rising_edge(clk); wait for 1 ns;
@@ -58,22 +61,22 @@ begin
 
             if i >= 1 and i <= 31 and (i - 1) mod 4 = 0 then
                 if sda = expected_bits((i - 1) / 4) then
-                    pass_count <= pass_count + 1;
+                    pass_count := pass_count + 1;
                 else
                     report "FAIL: sda bit " & integer'image((i-1)/4) & " expected=" &
                            std_logic'image(expected_bits((i-1)/4)) & " got=" & std_logic'image(sda)
                         severity error;
-                    fail_count <= fail_count + 1;
+                    fail_count := fail_count + 1;
                 end if;
             end if;
 
             if done = '1' then
                 if ack_received = '1' then
                     report "PASS: ack_received='1' (ACK) when sda was pulled low";
-                    pass_count <= pass_count + 1;
+                    pass_count := pass_count + 1;
                 else
                     report "FAIL: expected ack_received='1' (ACK)" severity error;
-                    fail_count <= fail_count + 1;
+                    fail_count := fail_count + 1;
                 end if;
                 exit;
             end if;
@@ -96,10 +99,10 @@ begin
             if done = '1' then
                 if ack_received = '0' then
                     report "PASS: ack_received='0' (NACK) when nothing drove sda low";
-                    pass_count <= pass_count + 1;
+                    pass_count := pass_count + 1;
                 else
                     report "FAIL: expected ack_received='0' (NACK)" severity error;
-                    fail_count <= fail_count + 1;
+                    fail_count := fail_count + 1;
                 end if;
                 exit;
             end if;

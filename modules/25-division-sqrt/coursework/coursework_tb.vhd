@@ -23,7 +23,6 @@ architecture sim of isqrt_tb is
     signal busy  : std_logic;
     signal done  : std_logic;
 
-    signal pass_count, fail_count : integer := 0;
 
     type int_array is array (natural range <>) of integer;
     constant X : int_array(0 to 6) := (    0,   1, 144,  255, 1000, 65535, 9999);
@@ -38,6 +37,10 @@ begin
 
     stim: process
         variable ok : boolean := true;
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
@@ -73,17 +76,17 @@ begin
 
         if ok then
             report "PASS: all seven roots correct";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if busy = '0' then
             report "PASS: idle once finished";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: still busy at the end" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

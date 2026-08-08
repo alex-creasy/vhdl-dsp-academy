@@ -288,6 +288,124 @@ const RAW: GlossaryEntry[] = [
     module: "m20",
     def: `Latching a new control value into the register actually used by logic ONLY at a safe boundary (e.g. a counter's wraparound), so a change arriving mid-cycle can't produce a corrupted, in-between output.`,
   },
+
+  /* ---- modules 21-27 ---- */
+
+  {
+    term: "line buffer",
+    module: "m21",
+    def: `A memory holding one full image row, so a 3x3 window can see the pixel above the current one without re-reading the image. Two line buffers plus the incoming row give you all three rows at once — which is why 2D convolution is a memory problem before it is an arithmetic one.`,
+  },
+  {
+    term: "window (kernel)",
+    module: "m21",
+    def: `The small neighbourhood — usually 3x3 — over which a 2D filter computes each output pixel. Every output depends on nine inputs, so the hardware question is how to have all nine available on the same clock.`,
+  },
+  {
+    term: "tap balancing",
+    module: "m21",
+    def: `Adding registers on the short paths of a 2D pipeline so every value arriving at the adder was computed from the same window. A pipeline that is right in every stage and wrong overall is almost always unbalanced.`,
+  },
+  {
+    term: "block RAM (BRAM)",
+    module: "m22",
+    def: `Dedicated on-chip memory blocks, separate from the LUT fabric. You don't instantiate them directly — you write a specific coding pattern and the synthesis tool <em>infers</em> them. Miss the pattern and the same code becomes hundreds of flip-flops instead.`,
+  },
+  {
+    term: "read-first vs write-first",
+    module: "m22",
+    def: `What a RAM returns when the same address is read and written on the same clock: the OLD value (read-first) or the NEW one (write-first). Not a preference — it changes the timing of a readback by one cycle, which is exactly the kind of off-by-one that a testbench can get wrong instead of the design.`,
+  },
+  {
+    term: "registered read latency",
+    module: "m22",
+    def: `Block RAM presents read data one clock AFTER the address, because the output port is registered. Any pipeline reading from BRAM has to account for that cycle, and code written as if the data were combinational will be one sample early everywhere.`,
+  },
+  {
+    term: "FIFO full/empty ambiguity",
+    module: "m22",
+    def: `With read and write pointers into a circular buffer, equal pointers mean both completely empty and completely full. Resolving it — an extra wrap bit, or a separate count — is the actual design content of a FIFO.`,
+  },
+  {
+    term: "valid / ready handshake",
+    module: "m23",
+    def: `A transfer happens on the one clock where both <code>valid</code> and <code>ready</code> are high. The producer may not withdraw <code>valid</code> while waiting, and <code>ready</code> must not depend combinationally on <code>valid</code> — that dependency is how the bus deadlocks.`,
+  },
+  {
+    term: "back-pressure",
+    module: "m23",
+    def: `A consumer refusing data by holding <code>ready</code> low, and the stall propagating upstream. The reason a design that works at full rate can fail the moment anything downstream slows down.`,
+  },
+  {
+    term: "skid buffer",
+    module: "m23",
+    def: `One register's worth of storage that absorbs the data already in flight when <code>ready</code> drops, so a pipeline can be registered on both directions without losing a word or creating a combinational path from <code>ready</code> back to <code>valid</code>.`,
+  },
+  {
+    term: "comma",
+    module: "m24",
+    def: `A bit pattern the transmitter sends that cannot occur in encoded data — including across a word boundary — so a receiver shifting bits in continuously can find where words begin. Alignment is a state you enter, not a check you repeat.`,
+  },
+  {
+    term: "source-synchronous",
+    module: "m24",
+    def: `Forwarding a clock alongside the data it belongs to, so both suffer the same trace delay. What replaces "sample in the middle of the bit" once a bit is only a nanosecond wide.`,
+  },
+  {
+    term: "restoring division",
+    module: "m25",
+    def: `Binary long division in hardware: shift, compare, conditionally subtract, one quotient bit per step. There is no combinational divider because the second quotient bit depends on what the first one caused you to subtract.`,
+  },
+  {
+    term: "start / busy / done",
+    module: "m25",
+    def: `The interface shape any operation takes when it needs more than one clock. <code>done</code> is a one-cycle strobe, never a level — leave it high and everything downstream counts one answer as several.`,
+  },
+  {
+    term: "LUT (look-up table)",
+    module: "m26",
+    def: `A small truth table held in configuration memory — a 4-input LUT is 16 bits that can implement any function of those 4 inputs. "The FPGA implements your logic" means it loads INIT values into these, which is why a complicated expression costs no more than a simple one until it needs more inputs.`,
+  },
+  {
+    term: "carry chain",
+    module: "m26",
+    def: `Dedicated silicon connecting adjacent logic cells vertically, bypassing general routing. It is why an adder is fast and why a wide comparison is cheap — and why the tool cares which column your adder lands in.`,
+  },
+  {
+    term: "clock region",
+    module: "m26",
+    def: `A rectangular area of the device served by its own set of clock buffers. Clocks are cheap within a region and cost a global resource to cross one, which is a placement constraint hiding inside what looks like a purely logical decision.`,
+  },
+  {
+    term: "synthesis vs implementation",
+    module: "m27",
+    def: `Synthesis decides WHAT logic you need (LUTs, flip-flops, DSPs) from your RTL. Implementation decides WHERE each piece goes and how it is wired — which is where delay is actually determined, and why post-synthesis timing estimates are guesses.`,
+  },
+  {
+    term: "constraints file (XDC)",
+    module: "m27",
+    def: `The non-VHDL file that tells the tools what your clocks are, which pins things go to, and which paths not to analyse. Nothing in VHDL expresses a frequency, so without <code>create_clock</code> timing analysis has no paths to check — and reports no violations, which reads exactly like success.`,
+  },
+  {
+    term: "slack (WNS)",
+    module: "m27",
+    def: `Required time minus arrival time on a path: positive is margin, negative is a timing failure. WNS is the worst of them across the whole design. Computed by adding up delays — timing analysis never simulates anything.`,
+  },
+  {
+    term: "setup vs hold",
+    module: "m27",
+    def: `Setup asks whether data arrived early enough before the edge; hold asks whether it stayed stable long enough after it. Slowing the clock fixes setup and does nothing for hold, because hold is independent of clock period entirely.`,
+  },
+  {
+    term: "clock enable",
+    module: "m27",
+    def: `A strobe that is high one cycle in N, gating a register that runs on the ONE system clock — the correct way to make something happen slowly. A clock divided in fabric simulates identically and is not a clock: no dedicated network, real skew, and a new clock domain per destination.`,
+  },
+  {
+    term: "set_clock_groups -asynchronous",
+    module: "m27",
+    def: `The constraint that tells the tools two clocks are unrelated, so paths between them are neither analysed nor "fixed". Module 11's synchroniser is correct RTL and still fails on hardware without it — a bug that lives entirely in a file containing no VHDL.`,
+  },
 ];
 
 export const GLOSSARY: GlossaryEntry[] = RAW.map((e) => GlossaryEntry.parse(e));

@@ -32,7 +32,6 @@ architecture sim of fifo_tb is
     signal empty : std_logic;
     signal count : std_logic_vector(DL downto 0);
 
-    signal pass_count, fail_count : integer := 0;
 begin
     clk <= not clk after 5 ns;
 
@@ -45,6 +44,10 @@ begin
 
     stim: process
         variable ok : boolean;
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         -- ---- reset ----
         wait until rising_edge(clk); wait for 1 ns;
@@ -53,10 +56,10 @@ begin
 
         if empty = '1' and full = '0' and to_integer(unsigned(count)) = 0 then
             report "PASS: empty after reset";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: after reset expected empty=1 full=0 count=0" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         -- ---- fill it ----
@@ -69,12 +72,12 @@ begin
 
         if full = '1' and to_integer(unsigned(count)) = DEPTH then
             report "PASS: full after " & integer'image(DEPTH) & " writes";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected full=1 count=" & integer'image(DEPTH) &
                    " got full=" & std_logic'image(full) & " count=" &
                    integer'image(to_integer(unsigned(count))) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         -- ---- a write while full must be dropped ----
@@ -85,11 +88,11 @@ begin
 
         if to_integer(unsigned(count)) = DEPTH then
             report "PASS: write while full was dropped";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: count changed on a write to a full FIFO: " &
                    integer'image(to_integer(unsigned(count))) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         -- ---- drain it, checking order ----
@@ -108,17 +111,17 @@ begin
 
         if ok then
             report "PASS: all " & integer'image(DEPTH) & " values came back in order";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if empty = '1' and to_integer(unsigned(count)) = 0 then
             report "PASS: empty after draining";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected empty=1 count=0 after draining" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         -- ---- simultaneous read and write ----
@@ -141,12 +144,12 @@ begin
 
         if to_integer(unsigned(count)) = 2 then
             report "PASS: simultaneous read+write left the count alone";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: simultaneous read+write moved the count to " &
                    integer'image(to_integer(unsigned(count))) &
                    " (expected 2)" severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;

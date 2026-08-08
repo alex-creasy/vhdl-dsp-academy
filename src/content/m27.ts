@@ -1,0 +1,341 @@
+/* ============================================================
+   Module 27 — The Build Flow: Synthesis, Timing & Constraints
+
+   Taught as concepts rather than run, deliberately. The app cannot
+   synthesise anything and does not pretend to; what it can do is make
+   the stages, the constraints and the arithmetic of slack legible, so
+   that a real Vivado run stops being opaque.
+   ============================================================ */
+
+import type { ModuleInput } from "../schema.ts";
+
+const M27: ModuleInput = {
+  id: "m27",
+  index: 27,
+  group: "FPGA FUNDAMENTALS",
+  title: "The Build Flow: Synthesis, Timing & Constraints",
+  tagline:
+    "What happens between your VHDL and a configured chip — and why the tool cannot check your timing until you tell it what a clock is.",
+
+  theory: [
+    { kind: "heading", level: 2, text: "27.1 — Four stages, four different questions" },
+    {
+      kind: "prose",
+      html: `<p>Everything this course has run so far is <em>simulation</em>: does this compute the right value?
+      The build flow asks a different question — will this fit, and will it be fast enough on a real device? — and
+      it answers it in four stages, each deciding something the previous one deliberately left open.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "buildFlow",
+      config: {},
+      title: "Click each stage",
+      caption:
+        "Synthesis decides WHAT logic you need. Implementation decides WHERE it goes and how it is wired — which is where delay is actually determined. Only then are the timing numbers real.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "Why post-synthesis timing estimates are not to be trusted",
+      html: `<p>Synthesis knows what logic exists but not where it will sit, so it guesses routing delay. On a
+      lightly-filled device those guesses are optimistic and on a congested one they are wildly optimistic. A design
+      that "meets timing after synthesis" and fails after implementation has not regressed — it has simply been
+      measured properly for the first time.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.2 — The tool knows nothing about your clock" },
+    {
+      kind: "prose",
+      html: `<p>This is the single most surprising thing about the flow. Your VHDL says <code>rising_edge(clk)</code>
+      hundreds of times, and the tool still does not know how fast <code>clk</code> runs. Nothing in the language
+      expresses a frequency.</p>
+      <p>You tell it in a <strong>constraints file</strong> — <code>.xdc</code> for Vivado:</p>`,
+    },
+    {
+      kind: "code",
+      name: "constraints.xdc",
+      lang: "tcl",
+      source: `# A 100 MHz clock on a pin. Without this line, timing analysis
+# has nothing to analyse.
+create_clock -period 10.000 -name sys_clk [get_ports clk]
+
+# Which physical pin, and what I/O standard that bank uses.
+set_property PACKAGE_PIN K17      [get_ports clk]
+set_property IOSTANDARD  LVCMOS33 [get_ports clk]`,
+      caption:
+        "An unconstrained design does not fail timing. It reports nothing, which reads like success.",
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "An unconstrained design always passes",
+      html: `<p>With no <code>create_clock</code>, static timing analysis has no paths to check, so it reports no
+      violations. That is not the same as meeting timing — it is the same as not having looked. Plenty of designs
+      have shipped on the strength of a clean report that was clean because it was empty.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.3 — Clocks on an FPGA" },
+    {
+      kind: "prose",
+      html: `<p>A clock arrives on a pin from an external oscillator. From there it usually goes through an
+      <strong>MMCM</strong> or <strong>PLL</strong> — a hard block that multiplies and divides it — and then onto a
+      <strong>global clock buffer</strong> (BUFG), which drives the dedicated low-skew network described in
+      Module 26.</p>
+      <p>Clocks made by the MMCM are <em>derived</em>, and the tool knows their relationship to the source
+      automatically. Clocks made any other way are not, and that distinction matters enormously.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Never divide a clock in fabric",
+      html: `<p>Writing <code>if rising_edge(clk) then slow_clk &lt;= not slow_clk;</code> produces a signal that
+      toggles. It is not a clock: it does not travel on the clock network, it arrives at different flip-flops at
+      noticeably different times, and every register it drives becomes a separate clock domain with all of Module
+      11's hazards.</p>
+      <p>Use a <strong>clock enable</strong> instead — one clock everywhere, and a strobe that is high one cycle in
+      N. Every flip-flop has an enable input already, so it costs nothing. This module's example and coursework are
+      exactly that pattern, and it is worth noticing that the wrong version <em>simulates perfectly</em>.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.4 — Timing analysis is one subtraction" },
+    {
+      kind: "prose",
+      html: `<p>Static timing analysis sounds forbidding and is arithmetic. For each path from one flip-flop to the
+      next:</p>
+      <ul>
+        <li><strong>Arrival time</strong> — when the data actually shows up: clock-to-Q of the launching
+        flip-flop, plus logic delay, plus routing delay.</li>
+        <li><strong>Required time</strong> — when it must be there by: the clock period, minus the capturing
+        flip-flop's setup time.</li>
+        <li><strong>Slack</strong> = required − arrival.</li>
+      </ul>
+      <p>Positive slack is margin. Negative slack is what "failing timing" means. The tool does this for every path
+      and reports the worst, which is the <strong>WNS</strong> (worst negative slack) you will see quoted.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "timingSlack",
+      config: {},
+      title: "Drag the sliders until it fails",
+      caption:
+        "Raise the logic delay or shorten the clock period and watch slack go negative. Notice there is no simulation here and no stimulus — timing analysis never runs your design, it only adds up delays.",
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "This is why pipelining works",
+      html: `<p>Module 6 said that splitting a long combinational path with a register buys clock frequency. Here is
+      the mechanism: fewer levels of logic between two flip-flops means a smaller arrival time, which means more
+      slack, which means the period can be shortened until slack returns to zero. Pipelining does not make the work
+      faster — it makes each <em>step</em> shorter, and the clock is limited by the longest step.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.5 — Hold time, and why it is a different kind of problem" },
+    {
+      kind: "prose",
+      html: `<p>Setup asks whether data arrives <em>early enough</em>. <strong>Hold</strong> asks whether it stays
+      stable <em>long enough after</em> the edge — whether the new value raced through and corrupted the capture.</p>
+      <p>The asymmetry is worth knowing: setup violations are fixed by slowing the clock, and hold violations are
+      not. Hold is independent of clock period, so a hold violation at 100 MHz is still there at 10 MHz. On modern
+      FPGAs the tools fix hold automatically by inserting routing delay, and if you ever see one that they could
+      not fix, the cause is almost always a clock domain crossing you have not told them about.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.6 — Constraining a clock domain crossing" },
+    {
+      kind: "prose",
+      html: `<p>Module 11 built a two-flip-flop synchroniser and argued it is the correct way to move a signal
+      between clock domains. It is. But the timing tool does not know that.</p>
+      <p>What the tool sees is a path from a register on clock A to a register on clock B, with no defined
+      relationship between the two clocks. It will either compute a meaningless requirement from their arbitrary
+      alignment and report enormous negative slack, or — worse — try to <em>fix</em> it, and in doing so undermine
+      the very structure that makes the synchroniser work.</p>`,
+    },
+    {
+      kind: "code",
+      name: "the constraints that go with Module 11's synchroniser",
+      lang: "tcl",
+      source: `# "These two clocks are unrelated. Do not analyse paths between
+#  them, and do not try to fix what you find."
+set_clock_groups -asynchronous \\
+    -group [get_clocks sys_clk] -group [get_clocks rx_clk]
+
+# For a data bus crossed with a handshake, bound the skew instead of
+# ignoring it entirely: the bits must arrive within one destination
+# period of each other, even though the paths are not synchronous.
+set_max_delay -datapath_only 8.000 \\
+    -from [get_cells cdc_src_reg*] -to [get_cells cdc_dst_reg*]`,
+      caption:
+        "ASYNC_REG on the synchroniser flip-flops is the third piece: it tells placement to put them adjacent, which maximises the time available for metastability to settle.",
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "A correct synchroniser plus no constraint is still a bug",
+      html: `<p>This is the part that is genuinely hard to discover on your own. The RTL is right, the simulation is
+      right, and the design can still fail on hardware because the tools were never told the two clocks are
+      unrelated — so they optimised, retimed or reported across a boundary that exists only in your head.</p>
+      <p>Module 11 taught the circuit. This is the other half, and neither is sufficient alone.</p>`,
+    },
+    { kind: "heading", level: 2, text: "27.7 — Reading a utilisation report" },
+    {
+      kind: "prose",
+      html: `<p>The other output of a build is what it cost. LUTs, flip-flops, block RAMs, DSP blocks — each with a
+      count and a percentage of what the part has.</p>
+      <p>The number that surprises people is that these run out <em>independently</em>. A filter that uses every
+      DSP block on the device while leaving 90% of the LUTs idle does not fit, and the fix is not a bigger part but
+      a different architecture — Module 15's resource sharing, trading cycles for multipliers. Utilisation is not a
+      score. It is a map of which resource you have run out of first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "Try this yourself",
+      html: `<p>Take Module 7's generic FIR into Vivado, add a <code>create_clock</code> with a 10 ns period, and
+      run synthesis and implementation. Look at the DSP count and the WNS. Then set the period to 4 ns and run it
+      again. Somewhere between those two the design stops closing, and finding where — and seeing which path the
+      report blames — is worth more than any amount of reading about it.</p>`,
+    },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — A counter with a clock enable" },
+    {
+      kind: "prose",
+      html: `<p>The right way to make something happen slowly. One clock, an enable that is high one cycle in four,
+      and a counter that advances only on those cycles.</p>`,
+    },
+    { kind: "code", file: "modules/27-build-flow/examples/ex1_enabled_counter.vhd" },
+    { kind: "run", exercise: "ex1_enabled_counter", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "The version you must not write",
+      html: `<p><code>if rising_edge(slow_clk)</code>, where <code>slow_clk</code> was made by a toggling flip-flop,
+      simulates <em>identically to this</em>. Every testbench passes. The difference appears only in the placed
+      design, as clock skew, as a domain the tools were never told about, and as timing reports that describe a
+      clock nobody declared. It is the same shape as Module 22's block-RAM inference and Module 26's LUT depth: a
+      correctness question that simulation cannot see.</p>`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — generate the enable" },
+    {
+      kind: "prose",
+      html: `<p>Produce a strobe that is high for exactly one clock in every <code>DIV</code>. Every real FPGA design
+      contains one of these, usually several.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Spec" },
+    {
+      kind: "prose",
+      html: `<ol>
+        <li><code>tick</code> defaults to <code>'0'</code> every cycle — it is a one-clock strobe, and leaving it
+        high makes everything downstream advance every clock.</li>
+        <li>Count <code>0 … DIV-1</code> and wrap.</li>
+        <li>Raise <code>tick</code> on the single cycle that completes each group. There are <code>DIV</code>
+        candidates and one right answer; the obvious two differ in whether the first tick lands after
+        <code>DIV</code> clocks or after <code>DIV-1</code>.</li>
+      </ol>
+      <p>The testbench checks the strobe width, the spacing between ticks, and the total over 200 clocks — because
+      an off-by-one still ticks, still looks periodic, and is simply the wrong rate.</p>`,
+    },
+    {
+      kind: "code",
+      file: "modules/27-build-flow/coursework/coursework_skeleton.vhd",
+      name: "coursework_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
+    { kind: "run", exercise: "coursework_m27", label: "Simulate your coursework attempt" },
+    {
+      kind: "checklist",
+      items: [
+        { id: "stages", label: "I can say what synthesis decides and what implementation decides, and why timing is only real after the second" },
+        { id: "constraints", label: "I understand that an unconstrained design reports no timing violations because there is nothing to check" },
+        { id: "slack", label: "I can compute slack as required minus arrival, and say what makes each term bigger or smaller" },
+        { id: "hold", label: "I can explain why slowing the clock fixes setup violations but not hold violations" },
+        { id: "cdc_con", label: "I can explain why a correct synchroniser still needs a constraint, and roughly what that constraint says" },
+        { id: "enable", label: "I use clock enables rather than divided clocks, and can say what goes wrong otherwise" },
+        { id: "tick", label: "My tick generator passes all three checks" },
+      ],
+    },
+    {
+      kind: "solution",
+      html: `<p>Six lines. The only decision is which cycle of the group raises <code>tick</code> — and the
+      testbench's spacing check is what tells you whether you chose the same one it did.</p>`,
+      files: ["modules/27-build-flow/solutions/coursework_solution.vhd"],
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "What this module deliberately does not do",
+      html: `<p>It does not synthesise anything. The app runs a simulator, and a synthesis flow would need a target
+      device, constraint files, runs measured in minutes rather than seconds, and results that mean nothing on a
+      different part. Rather than fake that, this module makes the concepts legible so a real Vivado run stops being
+      opaque — and the stretch task above is where you go and get the actual numbers.</p>`,
+    },
+  ],
+
+  quiz: [
+    {
+      q: "What does implementation decide that synthesis does not?",
+      options: [
+        "Which logic functions the design needs",
+        "Which PHYSICAL LUT, block RAM and DSP each piece lands on, and which wires connect them — which is where delay is actually determined",
+        "Whether the VHDL is syntactically valid",
+        "The clock frequency",
+      ],
+      correct: 1,
+    },
+    {
+      q: "A design with no create_clock constraint reports zero timing violations. What does that mean?",
+      options: [
+        "It comfortably meets timing",
+        "Timing analysis had no clock to analyse, so it checked nothing — a clean report because it is empty, not because the design is fast",
+        "The clock is being inferred automatically from the VHDL",
+        "The design is purely combinational",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Slack is:",
+      options: [
+        "The difference between the fastest and slowest path",
+        "Required time minus arrival time — how much margin a path has, computed by adding up delays with no simulation involved",
+        "The percentage of the device that is unused",
+        "The clock period divided by the number of logic levels",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does slowing the clock fix setup violations but not hold violations?",
+      options: [
+        "Hold violations are always caused by bad RTL",
+        "Setup is about arriving before the next edge, so a longer period helps; hold is about staying stable after the current edge, which is independent of the period entirely",
+        "Hold time only applies to block RAM",
+        "It does fix both, just more slowly",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does a correct two-flip-flop synchroniser still need a timing constraint?",
+      options: [
+        "It doesn't — correct RTL is sufficient",
+        "The tool sees a path between two clocks with no declared relationship, and will either report meaningless negative slack or try to 'fix' it, undermining the structure that makes it work",
+        "To reserve the ASYNC_REG primitives",
+        "Because synchronisers cannot be simulated",
+      ],
+      correct: 1,
+      explain:
+        "Module 11 taught the circuit; this is the other half. Neither is sufficient alone, and the missing half fails only on hardware.",
+    },
+    {
+      q: "Why use a clock enable rather than a divided clock?",
+      options: [
+        "It uses fewer flip-flops",
+        "A fabric-divided clock is a signal that toggles: no dedicated clock network, real skew, and every register on it becomes a separate clock domain — and the wrong version simulates identically to the right one",
+        "Divided clocks are not supported in VHDL",
+        "It makes the design run faster",
+      ],
+      correct: 1,
+    },
+  ],
+};
+
+export default M27;

@@ -13,7 +13,6 @@ architecture sim of lfsr4_tb is
     signal clk      : std_logic := '0';
     signal reset    : std_logic := '1';
     signal lfsr_out : std_logic_vector(3 downto 0);
-    signal pass_count, fail_count : integer := 0;
 
     type int_array is array (natural range <>) of integer;
     -- hand-verified: 8 -> 12 -> 14 -> 15 -> 7 -> 11 -> 5 -> 10 -> 13 -> 6 -> 3 -> 9 -> 4 -> 2 -> 1 -> back to 8
@@ -25,33 +24,37 @@ begin
         port map (clk => clk, reset => reset, lfsr_out => lfsr_out);
 
     stim: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk); wait for 1 ns;  -- reset pulse
         reset <= '0';
 
         if to_integer(unsigned(lfsr_out)) = 8 then
             report "PASS: seed state = 8";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected seed=8, got " & integer'image(to_integer(unsigned(lfsr_out))) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         for i in 0 to 14 loop
             wait until rising_edge(clk); wait for 1 ns;
             if to_integer(unsigned(lfsr_out)) = expected(i) then
                 report "PASS: step " & integer'image(i+1) & "  state=" & integer'image(to_integer(unsigned(lfsr_out)));
-                pass_count <= pass_count + 1;
+                pass_count := pass_count + 1;
             else
                 report "FAIL: step " & integer'image(i+1) & "  expected=" & integer'image(expected(i)) &
                        " got=" & integer'image(to_integer(unsigned(lfsr_out)))
                     severity error;
-                fail_count <= fail_count + 1;
+                fail_count := fail_count + 1;
             end if;
 
             if unsigned(lfsr_out) = 0 then
                 report "FAIL: LFSR reached the all-zero lockup state!" severity error;
-                fail_count <= fail_count + 1;
+                fail_count := fail_count + 1;
             end if;
         end loop;
 

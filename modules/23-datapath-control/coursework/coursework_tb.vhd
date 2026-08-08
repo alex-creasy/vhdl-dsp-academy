@@ -29,7 +29,6 @@ architecture sim of sum4_tb is
     signal out_ready : std_logic := '0';
     signal out_data  : std_logic_vector(DW+1 downto 0);
 
-    signal pass_count, fail_count : integer := 0;
     signal recv_count : integer := 0;
     signal values_ok  : std_logic := '1';
     signal hold_ok    : std_logic := '1';
@@ -112,6 +111,10 @@ begin
     end process;
 
     checker: process
+        -- Variables, not signals: three consecutive signal assignments in one
+        -- process execution collapse to the last one, so the tallies would
+        -- read 1/1 however many checks ran.
+        variable pass_count, fail_count : integer := 0;
     begin
         wait until rising_edge(clk);
         reset   <= '0';
@@ -124,24 +127,24 @@ begin
 
         if recv_count = 3 then
             report "PASS: three sums came out";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
             report "FAIL: expected 3 sums, got " & integer'image(recv_count) severity error;
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if values_ok = '1' then
             report "PASS: sums are 10, 26, 42";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         if hold_ok = '1' then
             report "PASS: out_valid held steady until each was taken";
-            pass_count <= pass_count + 1;
+            pass_count := pass_count + 1;
         else
-            fail_count <= fail_count + 1;
+            fail_count := fail_count + 1;
         end if;
 
         wait for 10 ns;
