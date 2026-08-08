@@ -161,6 +161,7 @@ function BlockView({
           outputPort={b.outputPort}
           outputWidth={b.outputWidth}
           resetPort={b.resetPort}
+          validPort={b.validPort}
           shape={b.shape}
           samples={b.samples}
           amplitude={b.amplitude}

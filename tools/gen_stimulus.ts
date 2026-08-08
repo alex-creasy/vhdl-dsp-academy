@@ -68,6 +68,7 @@ for (const mod of MODULES) {
       inputPort: b.inputPort, inputWidth: b.inputWidth,
       outputPort: b.outputPort, outputWidth: b.outputWidth,
       resetPort: b.resetPort,
+      validPort: b.validPort,
       samples: codes,
       description:
         `${b.samples}-sample ${b.shape} at ${Math.round(b.amplitude * 100)}% ` +

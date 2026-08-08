@@ -33,6 +33,7 @@ interface Props {
   outputPort: string;
   outputWidth: number;
   resetPort?: string;
+  validPort?: string;
   shape: ShapeName;
   samples: number;
   amplitude: number;
@@ -101,6 +102,7 @@ export default function StimulusPanel(props: Props) {
       outputPort: props.outputPort,
       outputWidth: props.outputWidth,
       resetPort: props.resetPort,
+      validPort: props.validPort,
       samples: codes,
       description:
         `${n}-sample ${shapeId} at ${Math.round(amp * 100)}% of full scale, ` +

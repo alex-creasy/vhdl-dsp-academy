@@ -156,6 +156,18 @@ export interface TestbenchSpec {
   outputWidth: number;
   /** Optional reset port, pulsed high for one cycle at the start. */
   resetPort?: string;
+  /**
+   * Optional output-valid strobe.
+   *
+   * A decimating or multi-cycle design holds stale data between results,
+   * so the analysis panel needs this signal to know which samples mean
+   * anything. Leaving the port unmapped is legal VHDL -- an unassociated
+   * output is simply unconnected -- and that is exactly the problem:
+   * it elaborates, it simulates, and the strobe may or may not reach the
+   * VCD depending on the simulator. Map it explicitly and it is a
+   * testbench-level signal that is always dumped.
+   */
+  validPort?: string;
   /** Clock port name. */
   clockPort?: string;
   /** The integer codes to drive, one per clock. */
@@ -197,6 +209,13 @@ export function emitTestbench(spec: TestbenchSpec): string {
     ? `    signal ${spec.resetPort} : std_logic := '1';\n`
     : "";
   const resetMap = spec.resetPort ? `            ${spec.resetPort} => ${spec.resetPort},\n` : "";
+  const validDecl = spec.validPort
+    ? `    signal ${spec.validPort} : std_logic;\n`
+    : "";
+  const validMap = spec.validPort
+    ? `,\n            ${spec.validPort} => ${spec.validPort}`
+    : "";
+
   const resetRelease = spec.resetPort
     ? `        wait until rising_edge(${clk});\n` +
       `        wait for 1 ns;\n` +
@@ -230,7 +249,7 @@ architecture sim of ${spec.entity} is
     signal ${clk} : std_logic := '0';
 ${resetDecl}    signal ${spec.inputPort}  : std_logic_vector(${spec.inputWidth - 1} downto 0) := (others => '0');
     signal ${spec.outputPort} : std_logic_vector(${spec.outputWidth - 1} downto 0);
-
+${validDecl}
     type stim_array_t is array (natural range <>) of integer;
     constant STIM : stim_array_t(0 to ${Math.max(0, n - 1)}) := (
 ${sampleBlock}
@@ -242,7 +261,7 @@ begin
 ${generics ? `        generic map (\n${generics}\n        )\n` : ""}        port map (
             ${clk} => ${clk},
 ${resetMap}            ${spec.inputPort} => ${spec.inputPort},
-            ${spec.outputPort} => ${spec.outputPort}
+            ${spec.outputPort} => ${spec.outputPort}${validMap}
         );
 
     -- Label deliberately NOT "stim": VHDL identifiers are case-insensitive,

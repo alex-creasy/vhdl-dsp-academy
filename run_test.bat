@@ -80,38 +80,40 @@ echo      34^) coursework_m14                       qpsk_baseband_tb
 echo      35^) ex1_shared_mult                      shared_multiplier_tb
 echo      36^) ex2_step_sequencer                   step_sequencer_tb
 echo      37^) coursework_m15                       fsm_shared_mac_filter_tb
-echo      38^) ex1_uart_tx                          uart_tx_tb
-echo      39^) ex2_uart_rx                          uart_rx_tb
-echo      40^) coursework_m16                       uart_loopback_coursework_tb
-echo      41^) ex1_gpio_port                        gpio_port_tb
-echo      42^) ex2_debounce                         debounce_tb
-echo      43^) coursework_m17                       button_toggle_coursework_tb
-echo      44^) ex1_spi_master                       spi_master_tb
-echo      45^) ex2_spi_slave_loopback               spi_slave_loopback_tb
-echo      46^) coursework_m18                       spi_loopback_coursework_tb
-echo      47^) ex1_i2c_start_stop_gen               i2c_start_stop_gen_tb
-echo      48^) ex2_i2c_byte_shift                   i2c_byte_shift_tb
-echo      49^) coursework_m19                       i2c_transaction_coursework_tb
-echo      50^) ex1_pwm_basic                        pwm_basic_tb
-echo      51^) ex2_pwm_glitchless                   pwm_glitchless_tb
-echo      52^) coursework_m20                       pwm_breathe_coursework_tb
-echo      53^) stim_m07                             fir_stim_tb
-echo      54^) stim_m08                             iir_stim_tb
-echo      55^) ex1_sync_ram                         sync_ram_tb
-echo      56^) ex2_sine_rom                         sine_rom_tb
-echo      57^) coursework_m22                       fifo_tb
-echo      58^) ex1_skid_buffer                      skid_buffer_tb
-echo      59^) coursework_m23                       sum4_tb
-echo      60^) ex1_line_buffer                      line_buffer_tb
-echo      61^) coursework_m21                       conv3x3_tb
-echo      62^) ex1_serialiser                       serialiser_tb
-echo      63^) coursework_m24                       word_aligner_tb
-echo      64^) ex1_divider                          divider_tb
-echo      65^) coursework_m25                       isqrt_tb
-echo      66^) ex1_lut4                             lut4_tb
-echo      67^) coursework_m26                       full_adder_lut_tb
-echo      68^) ex1_enabled_counter                  enabled_counter_tb
-echo      69^) coursework_m27                       tick_gen_tb
+echo      38^) ex3_shared_stream                    shared_fir_stream_tb
+echo      39^) stim_m15                             shared_stim_tb
+echo      40^) ex1_uart_tx                          uart_tx_tb
+echo      41^) ex2_uart_rx                          uart_rx_tb
+echo      42^) coursework_m16                       uart_loopback_coursework_tb
+echo      43^) ex1_gpio_port                        gpio_port_tb
+echo      44^) ex2_debounce                         debounce_tb
+echo      45^) coursework_m17                       button_toggle_coursework_tb
+echo      46^) ex1_spi_master                       spi_master_tb
+echo      47^) ex2_spi_slave_loopback               spi_slave_loopback_tb
+echo      48^) coursework_m18                       spi_loopback_coursework_tb
+echo      49^) ex1_i2c_start_stop_gen               i2c_start_stop_gen_tb
+echo      50^) ex2_i2c_byte_shift                   i2c_byte_shift_tb
+echo      51^) coursework_m19                       i2c_transaction_coursework_tb
+echo      52^) ex1_pwm_basic                        pwm_basic_tb
+echo      53^) ex2_pwm_glitchless                   pwm_glitchless_tb
+echo      54^) coursework_m20                       pwm_breathe_coursework_tb
+echo      55^) stim_m07                             fir_stim_tb
+echo      56^) stim_m08                             iir_stim_tb
+echo      57^) ex1_sync_ram                         sync_ram_tb
+echo      58^) ex2_sine_rom                         sine_rom_tb
+echo      59^) coursework_m22                       fifo_tb
+echo      60^) ex1_skid_buffer                      skid_buffer_tb
+echo      61^) coursework_m23                       sum4_tb
+echo      62^) ex1_line_buffer                      line_buffer_tb
+echo      63^) coursework_m21                       conv3x3_tb
+echo      64^) ex1_serialiser                       serialiser_tb
+echo      65^) coursework_m24                       word_aligner_tb
+echo      66^) ex1_divider                          divider_tb
+echo      67^) coursework_m25                       isqrt_tb
+echo      68^) ex1_lut4                             lut4_tb
+echo      69^) coursework_m26                       full_adder_lut_tb
+echo      70^) ex1_enabled_counter                  enabled_counter_tb
+echo      71^) coursework_m27                       tick_gen_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -152,38 +154,40 @@ if "%CHOICE%"=="34" set KEY=coursework_m14
 if "%CHOICE%"=="35" set KEY=ex1_shared_mult
 if "%CHOICE%"=="36" set KEY=ex2_step_sequencer
 if "%CHOICE%"=="37" set KEY=coursework_m15
-if "%CHOICE%"=="38" set KEY=ex1_uart_tx
-if "%CHOICE%"=="39" set KEY=ex2_uart_rx
-if "%CHOICE%"=="40" set KEY=coursework_m16
-if "%CHOICE%"=="41" set KEY=ex1_gpio_port
-if "%CHOICE%"=="42" set KEY=ex2_debounce
-if "%CHOICE%"=="43" set KEY=coursework_m17
-if "%CHOICE%"=="44" set KEY=ex1_spi_master
-if "%CHOICE%"=="45" set KEY=ex2_spi_slave_loopback
-if "%CHOICE%"=="46" set KEY=coursework_m18
-if "%CHOICE%"=="47" set KEY=ex1_i2c_start_stop_gen
-if "%CHOICE%"=="48" set KEY=ex2_i2c_byte_shift
-if "%CHOICE%"=="49" set KEY=coursework_m19
-if "%CHOICE%"=="50" set KEY=ex1_pwm_basic
-if "%CHOICE%"=="51" set KEY=ex2_pwm_glitchless
-if "%CHOICE%"=="52" set KEY=coursework_m20
-if "%CHOICE%"=="53" set KEY=stim_m07
-if "%CHOICE%"=="54" set KEY=stim_m08
-if "%CHOICE%"=="55" set KEY=ex1_sync_ram
-if "%CHOICE%"=="56" set KEY=ex2_sine_rom
-if "%CHOICE%"=="57" set KEY=coursework_m22
-if "%CHOICE%"=="58" set KEY=ex1_skid_buffer
-if "%CHOICE%"=="59" set KEY=coursework_m23
-if "%CHOICE%"=="60" set KEY=ex1_line_buffer
-if "%CHOICE%"=="61" set KEY=coursework_m21
-if "%CHOICE%"=="62" set KEY=ex1_serialiser
-if "%CHOICE%"=="63" set KEY=coursework_m24
-if "%CHOICE%"=="64" set KEY=ex1_divider
-if "%CHOICE%"=="65" set KEY=coursework_m25
-if "%CHOICE%"=="66" set KEY=ex1_lut4
-if "%CHOICE%"=="67" set KEY=coursework_m26
-if "%CHOICE%"=="68" set KEY=ex1_enabled_counter
-if "%CHOICE%"=="69" set KEY=coursework_m27
+if "%CHOICE%"=="38" set KEY=ex3_shared_stream
+if "%CHOICE%"=="39" set KEY=stim_m15
+if "%CHOICE%"=="40" set KEY=ex1_uart_tx
+if "%CHOICE%"=="41" set KEY=ex2_uart_rx
+if "%CHOICE%"=="42" set KEY=coursework_m16
+if "%CHOICE%"=="43" set KEY=ex1_gpio_port
+if "%CHOICE%"=="44" set KEY=ex2_debounce
+if "%CHOICE%"=="45" set KEY=coursework_m17
+if "%CHOICE%"=="46" set KEY=ex1_spi_master
+if "%CHOICE%"=="47" set KEY=ex2_spi_slave_loopback
+if "%CHOICE%"=="48" set KEY=coursework_m18
+if "%CHOICE%"=="49" set KEY=ex1_i2c_start_stop_gen
+if "%CHOICE%"=="50" set KEY=ex2_i2c_byte_shift
+if "%CHOICE%"=="51" set KEY=coursework_m19
+if "%CHOICE%"=="52" set KEY=ex1_pwm_basic
+if "%CHOICE%"=="53" set KEY=ex2_pwm_glitchless
+if "%CHOICE%"=="54" set KEY=coursework_m20
+if "%CHOICE%"=="55" set KEY=stim_m07
+if "%CHOICE%"=="56" set KEY=stim_m08
+if "%CHOICE%"=="57" set KEY=ex1_sync_ram
+if "%CHOICE%"=="58" set KEY=ex2_sine_rom
+if "%CHOICE%"=="59" set KEY=coursework_m22
+if "%CHOICE%"=="60" set KEY=ex1_skid_buffer
+if "%CHOICE%"=="61" set KEY=coursework_m23
+if "%CHOICE%"=="62" set KEY=ex1_line_buffer
+if "%CHOICE%"=="63" set KEY=coursework_m21
+if "%CHOICE%"=="64" set KEY=ex1_serialiser
+if "%CHOICE%"=="65" set KEY=coursework_m24
+if "%CHOICE%"=="66" set KEY=ex1_divider
+if "%CHOICE%"=="67" set KEY=coursework_m25
+if "%CHOICE%"=="68" set KEY=ex1_lut4
+if "%CHOICE%"=="69" set KEY=coursework_m26
+if "%CHOICE%"=="70" set KEY=ex1_enabled_counter
+if "%CHOICE%"=="71" set KEY=coursework_m27
 if not defined KEY exit /b 0
 
 :run
@@ -371,6 +375,16 @@ if "%KEY%"=="coursework_m15" (
   call xvhdl --2008 "modules\15-resource-shared-filter\coursework\coursework_skeleton.vhd" "modules\15-resource-shared-filter\coursework\coursework_tb.vhd"
   call xelab --debug typical fsm_shared_mac_filter_tb -s shared_filter_sim
   call xsim shared_filter_sim -runall
+)
+if "%KEY%"=="ex3_shared_stream" (
+  call xvhdl --2008 "modules\15-resource-shared-filter\coursework\coursework_skeleton.vhd" "modules\15-resource-shared-filter\bonus\shared_fir_stream.vhd" "modules\15-resource-shared-filter\bonus\shared_fir_stream_tb.vhd"
+  call xelab --debug typical shared_fir_stream_tb -s shared_stream_sim
+  call xsim shared_stream_sim -runall
+)
+if "%KEY%"=="stim_m15" (
+  call xvhdl --2008 "modules\15-resource-shared-filter\coursework\coursework_skeleton.vhd" "modules\15-resource-shared-filter\bonus\shared_fir_stream.vhd" "modules\15-resource-shared-filter\generated\shared_stim_tb.vhd"
+  call xelab --debug typical shared_stim_tb -s shared_stim_sim
+  call xsim shared_stim_sim -runall
 )
 if "%KEY%"=="ex1_uart_tx" (
   call xvhdl --2008 "modules\16-uart-communication\examples\ex1_uart_tx.vhd" "modules\16-uart-communication\examples\ex1_uart_tx_tb.vhd"

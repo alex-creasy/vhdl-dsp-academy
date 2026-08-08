@@ -223,6 +223,16 @@ const StimulusBlock = z.object({
   outputPort: z.string().min(1).default("y_out"),
   outputWidth: z.number().int().min(1).max(64),
   resetPort: z.string().min(1).optional(),
+  /**
+   * Output-valid strobe on the DUT, mapped so it reaches the VCD.
+   *
+   * Needed by anything that decimates or takes multiple cycles per
+   * result. Omitting it is legal VHDL -- an unassociated output port is
+   * just unconnected -- which means the testbench still elaborates and
+   * still runs, and the analysis block that references the strobe
+   * silently has nothing to gate on.
+   */
+  validPort: z.string().min(1).optional(),
   /** Opening settings; the panel lets you change them. */
   shape: z.enum(["impulse", "step", "ramp", "sine", "chirp", "prbs"]).default("chirp"),
   // Capped at 4096: every sample is a clock cycle and a VCD row, and an

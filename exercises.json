@@ -378,6 +378,28 @@
     "top": "fsm_shared_mac_filter_tb",
     "snapshot": "shared_filter_sim"
   },
+  "ex3_shared_stream": {
+    "module": "15",
+    "label": "ex3 streaming wrapper",
+    "files": [
+      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd",
+      "modules/15-resource-shared-filter/bonus/shared_fir_stream_tb.vhd"
+    ],
+    "top": "shared_fir_stream_tb",
+    "snapshot": "shared_stream_sim"
+  },
+  "stim_m15": {
+    "module": "15",
+    "label": "stimulus sweep (generated)",
+    "files": [
+      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd",
+      "modules/15-resource-shared-filter/generated/shared_stim_tb.vhd"
+    ],
+    "top": "shared_stim_tb",
+    "snapshot": "shared_stim_sim"
+  },
   "ex1_uart_tx": {
     "module": "16",
     "label": "ex1 uart tx",

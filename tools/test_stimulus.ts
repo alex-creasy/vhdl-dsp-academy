@@ -209,6 +209,25 @@ chk("reset is mapped", /reset => reset/.test(withReset), true);
 chk("reset is released before the stimulus",
   withReset.indexOf("reset <= '0'") < withReset.indexOf("for i in STIM'range"), true);
 
+// A valid strobe is optional too, and the failure mode when it's missing
+// is quiet: an unassociated output port is legal VHDL, so the testbench
+// elaborates and runs, and the analysis block that gates on the strobe
+// finds nothing to gate on.
+chk("no valid signal when the DUT has none", /signal y_valid/.test(vhdl), false);
+const withValid = emitTestbench({
+  entity: "stim_tb", dut: "shared_fir_stream",
+  inputPort: "x_in", inputWidth: 8, outputPort: "y_out", outputWidth: 16,
+  resetPort: "reset", validPort: "y_valid", samples: [1, 2, 3],
+});
+chk("valid declared when asked for",
+  /signal y_valid : std_logic;/.test(withValid), true);
+chk("valid is mapped, not left unassociated",
+  /y_valid => y_valid/.test(withValid), true);
+chk("...and the port map is still comma-separated correctly",
+  /y_out => y_out,\n\s+y_valid => y_valid\n\s+\);/.test(withValid), true);
+chk("valid is not driven by the testbench — it's an output",
+  /y_valid <=/.test(withValid), false);
+
 chk("an empty stimulus still emits valid structure",
   /entity stim_tb is/.test(emitTestbench({
     entity: "stim_tb", dut: "d", inputPort: "x", inputWidth: 4,

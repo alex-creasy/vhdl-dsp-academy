@@ -180,6 +180,8 @@ end case;`,
         { id: "clear", label: "accumulator correctly clears when a new computation starts" },
         { id: "accumulate", label: "accumulator correctly sums across all three MAC states" },
         { id: "reuse", label: "a second computation, right after the first, produces the correct new result — confirming genuine reuse" },
+        { id: "hold", label: "I can explain why the streaming wrapper must hold its window still, and what a smeared window would look like" },
+        { id: "characterise", label: "I have characterised my own filter against the ideal and seen the error plot sit at zero" },
       ],
     },
     {
@@ -188,6 +190,89 @@ end case;`,
         "modules/15-resource-shared-filter/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    { kind: "heading", level: 2, text: "Characterise it — the last step of the capstone" },
+    { kind: "prose", html: `<p>Ten vectors passing tells you the design isn't obviously broken. It doesn't tell you what the design
+    <em>is</em>. Everything the course has built since — generated stimulus, the analysis panel, the error plot —
+    exists so a design can be measured instead, and the capstone is the right place to use it.</p>
+    <p>One thing has to change first. The filter takes <code>x0</code>, <code>x1</code> and <code>x2</code> in
+    parallel and computes on demand; measuring it against an ideal FIR means feeding it a <em>stream</em>. So it
+    needs a wrapper — and writing that wrapper turns out to teach something the coursework alone doesn't.</p>` },
+    { kind: "code", file: "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd" },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Why the window has to be held still",
+      html: `<p>The shared datapath reads <code>x0</code>, then <code>x1</code>, then <code>x2</code>, on three
+      consecutive cycles. If the sliding window kept shifting underneath it, each tap would be taken from a
+      <em>different</em> window and the result would be a diagonal smear across three of them.</p>
+      <p>That failure is nasty precisely because it looks fine. The output is still smooth, still monotonic for a
+      monotonic input, still roughly the right magnitude. It is simply not a filter. Which is why the testbench
+      drives a ramp: with <code>x_in = 1, 2, 3, …</code> every correct result differs from the last by exactly 20 —
+      the window advances 5 samples and the kernel's DC gain is 4 — and a smeared window gets that spacing wrong
+      while still looking perfectly reasonable on a waveform.</p>
+      <p>This is Module 23's lesson arriving at the capstone from behind: a shared datapath needs its inputs held
+      for as long as it takes to walk them, and holding them is the controller's job, not the datapath's.</p>`,
+    },
+    { kind: "run", exercise: "ex3_shared_stream", label: "Check the wrapper" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "This compiles YOUR filter, not the reference solution",
+      html: `<p>The wrapper instantiates <code>fsm_shared_mac_filter</code> from
+      <code>coursework_skeleton.vhd</code> — the file you edited. If the coursework isn't finished, this won't
+      pass either, and that is deliberate: characterising the capstone should require having built the capstone.</p>`,
+    },
+    {
+      kind: "stimulus",
+      exercise: "stim_m15",
+      file: "modules/15-resource-shared-filter/generated/shared_stim_tb.vhd",
+      entity: "shared_stim_tb",
+      dut: "shared_fir_stream",
+      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16]],
+      inputWidth: 8,
+      outputWidth: 16,
+      resetPort: "reset",
+      validPort: "y_valid",
+      shape: "chirp",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 8,
+      endCycles: 200,
+      seed: 20260808,
+      title: "Feed it something worth measuring",
+      caption:
+        "A chirp sweeps from slow to fast, so one run shows the whole frequency response: [1,2,1] passes the low " +
+        "end at a gain of 4 and nulls the high end completely. Watch the output amplitude collapse as the input " +
+        "speeds up — that is the lowpass, drawn by the design rather than asserted by the theory tab.",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m15",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "y_valid",
+      latency: 6,
+      model: { fn: "fir", coefficients: [1, 2, 1] },
+      title: "Sharing costs cycles. Does it cost accuracy?",
+      caption:
+        "The answer is no, and that is worth seeing rather than being told. Every other trade-off in this course " +
+        "has cost you something numerical — truncation biased M08 low, quantisation cost M07 its last bits, " +
+        "M09's decimation aliased what it didn't filter. Resource sharing costs none of it: the arithmetic is " +
+        "identical to the parallel version, executed over more clocks. Expect an EXACT match, with the error plot " +
+        "flat at zero. The price was throughput, one result every 5 clocks, and nothing else.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "About that latency of 6",
+      html: `<p>Six clocks from a sample entering the window to its result appearing on <code>y_out</code>: one to
+      reach <code>w0</code>, up to five more for the pass that snapshots it, plus the output register. It was
+      derived by hand from the cadence rather than measured, so if the panel's latency hint offers you a different
+      number, believe the hint — it is reading your actual waveform, and it only speaks up when the alternative is
+      at least four times better. <code>npm run verify:analysis</code> checks the same thing from the command line
+      once you have simulated this.</p>`,
     },
     {
       kind: "callout",
