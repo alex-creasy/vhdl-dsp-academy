@@ -3114,3 +3114,294 @@ VIZ_RENDERERS.fftScaling = function (root, cfg) {
   ]);
   draw();
 };
+
+// ============================================================
+//  ANIMATED WALKTHROUGHS — the "video" the app can actually be
+// ============================================================
+
+/* A play/pause/scrub control bar over a frame-indexed render function.
+ *
+ * Deliberately starts PAUSED. Two reasons: motion that begins on its own
+ * is hostile when you are reading the paragraph above it, and the
+ * headless render test never calls the cleanup it is handed, so a
+ * renderer that started a timer would keep Node alive forever.
+ *
+ * opts = {
+ *   frames  : number of steps
+ *   fps     : playback rate (default 1.4 — this is a walkthrough, not
+ *             an animation; the reader has to keep up)
+ *   render  : (frame) => void
+ *   caption : (frame) => string   optional, shown in the bar
+ * }
+ */
+function vizPlayer(root, opts) {
+  const frames = Math.max(1, opts.frames | 0);
+  const fps = opts.fps || 1.4;
+  let frame = 0;
+  let playing = false;
+  let raf = 0;
+  let last = 0;
+  let acc = 0;
+
+  const bar = document.createElement("div");
+  bar.className = "viz-controls viz-player";
+  root.appendChild(bar);
+
+  const btn = (label, onClick) => {
+    const b = document.createElement("button");
+    b.className = "viz-btn";
+    b.textContent = label;
+    b.onclick = onClick;
+    bar.appendChild(b);
+    return b;
+  };
+
+  const playBtn = btn("▶ PLAY", () => (playing ? pause() : play()));
+  btn("STEP", () => { pause(); go(frame + 1 >= frames ? 0 : frame + 1); });
+  btn("↺ RESET", () => { pause(); go(0); });
+
+  const scrub = document.createElement("input");
+  scrub.type = "range";
+  scrub.min = "0";
+  scrub.max = String(frames - 1);
+  scrub.step = "1";
+  scrub.value = "0";
+  scrub.className = "viz-slider viz-scrub";
+  scrub.oninput = () => { pause(); go(Number(scrub.value)); };
+  bar.appendChild(scrub);
+
+  const counter = document.createElement("span");
+  counter.className = "viz-readout";
+  bar.appendChild(counter);
+
+  function go(f) {
+    frame = Math.max(0, Math.min(frames - 1, f));
+    scrub.value = String(frame);
+    counter.textContent = `${frame + 1} / ${frames}`;
+    opts.render(frame);
+  }
+
+  function tick(t) {
+    if (!playing) return;
+    if (!last) last = t;
+    acc += (t - last) / 1000;
+    last = t;
+    if (acc >= 1 / fps) {
+      acc = 0;
+      if (frame + 1 >= frames) { pause(); return; }
+      go(frame + 1);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function play() {
+    if (frame + 1 >= frames) go(0);
+    playing = true;
+    playBtn.textContent = "‖ PAUSE";
+    last = 0; acc = 0;
+    raf = requestAnimationFrame(tick);
+  }
+  function pause() {
+    playing = false;
+    playBtn.textContent = "▶ PLAY";
+    cancelAnimationFrame(raf);
+  }
+
+  go(0);
+  return () => pause();
+}
+
+/* An 8-point decimation-in-time FFT, animated butterfly by butterfly.
+   This is the real in-place algorithm on real numbers -- bit-reversed
+   input order, three stages, twiddles applied where they belong -- not a
+   schematic that stands in for one. Press PLAY and watch the values
+   change, or scrub back to the butterfly you didn't follow. */
+VIZ_RENDERERS.fftWalkthrough = function (root, cfg) {
+  const N = 8, STAGES = 3;
+  const INPUT = [4, 3, 2, 1, 0, 1, 2, 3];   // small, real, and hand-checkable
+
+  const revIdx = (v) => ((v & 1) << 2) | (v & 2) | ((v >> 2) & 1);
+
+  // Replay the algorithm once, recording a snapshot after every
+  // butterfly, so scrubbing is instant and the frames cannot disagree
+  // with each other.
+  const snaps = [];
+  {
+    const re = [], im = [];
+    for (let i = 0; i < N; i++) { re.push(INPUT[revIdx(i)]); im.push(0); }
+    snaps.push({ re: [...re], im: [...im], stage: -1, lo: -1, hi: -1, k: 0, note: "load" });
+
+    for (let s = 0; s < STAGES; s++) {
+      const span = 1 << s;              // distance between butterfly legs
+      for (let start = 0; start < N; start += span * 2) {
+        for (let j = 0; j < span; j++) {
+          const lo = start + j, hi = lo + span;
+          const k = j * (N / (span * 2));
+          const th = -2 * Math.PI * k / N;
+          const wr = Math.cos(th), wi = Math.sin(th);
+          const tr = re[hi] * wr - im[hi] * wi;
+          const ti = re[hi] * wi + im[hi] * wr;
+          const ar = re[lo], ai = im[lo];
+          re[lo] = ar + tr; im[lo] = ai + ti;
+          re[hi] = ar - tr; im[hi] = ai - ti;
+          snaps.push({ re: [...re], im: [...im], stage: s, lo, hi, k, note: "bfly" });
+        }
+      }
+    }
+  }
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  const fmt = (r, i) =>
+    Math.abs(i) < 5e-3
+      ? r.toFixed(2)
+      : `${r.toFixed(2)}${i < 0 ? "−" : "+"}${Math.abs(i).toFixed(2)}j`;
+
+  function render(f) {
+    const s = snaps[f];
+    const W = 620, H = 300, rowH = 30, padT = 44, padL = 96;
+
+    let rows = "";
+    for (let i = 0; i < N; i++) {
+      const y = padT + i * rowH;
+      const active = i === s.lo || i === s.hi;
+      rows += `
+        <text x="${padL - 56}" y="${y + 4}" class="viz-tick" text-anchor="end"
+              fill="${VIZ_COLORS.faint}">x[${revIdx(i)}]</text>
+        <rect x="${padL - 46}" y="${y - 11}" width="150" height="22" rx="3"
+              fill="${active ? VIZ_COLORS.raised : "none"}"
+              stroke="${active ? (i === s.lo ? VIZ_COLORS.high : VIZ_COLORS.warn) : VIZ_COLORS.grid}"/>
+        <text x="${padL + 29}" y="${y + 4}" class="viz-tick" text-anchor="middle"
+              fill="${active ? VIZ_COLORS.text : VIZ_COLORS.dim}">${fmt(s.re[i], s.im[i])}</text>`;
+    }
+
+    // The butterfly currently being computed.
+    let arm = "";
+    if (s.lo >= 0) {
+      const ylo = padT + s.lo * rowH, yhi = padT + s.hi * rowH;
+      arm = `
+        <path d="M${padL + 112},${ylo} C${padL + 150},${ylo} ${padL + 150},${yhi} ${padL + 188},${yhi}"
+              fill="none" stroke="${VIZ_COLORS.high}" stroke-width="1.4"/>
+        <path d="M${padL + 112},${yhi} C${padL + 150},${yhi} ${padL + 150},${ylo} ${padL + 188},${ylo}"
+              fill="none" stroke="${VIZ_COLORS.warn}" stroke-width="1.4"/>
+        <circle cx="${padL + 112}" cy="${ylo}" r="3.5" fill="${VIZ_COLORS.high}"/>
+        <circle cx="${padL + 112}" cy="${yhi}" r="3.5" fill="${VIZ_COLORS.warn}"/>`;
+    }
+
+    const stageName = s.stage < 0 ? "input" : `stage ${s.stage + 1} of 3`;
+    const th = -2 * Math.PI * s.k / N;
+    const wr = Math.cos(th), wi = Math.sin(th);
+    const free = Math.abs(wr) < 1e-9 || Math.abs(wi) < 1e-9;
+
+    let note;
+    if (s.stage < 0) {
+      note = `<b>Load, in bit-reversed order.</b> Row 0 gets x[0], row 1 gets x[4], row 2 gets x[2] —
+              the order the recursion leaves them in. Nothing has been computed yet.
+              <div style="margin-top:6px;color:${VIZ_COLORS.dim}">This reordering is free: it is how the
+              wires are connected, not an operation.</div>`;
+    } else {
+      note = `<b>${stageName}</b> — combining rows
+              <b style="color:${VIZ_COLORS.high}">${s.lo}</b> and
+              <b style="color:${VIZ_COLORS.warn}">${s.hi}</b>, twiddle W<sup>${s.k}</sup>
+              = ${wr.toFixed(3)} ${wi < 0 ? "−" : "+"} ${Math.abs(wi).toFixed(3)}j.
+              <div style="margin-top:6px">
+                row ${s.lo} &larr; A + W&middot;B, &nbsp; row ${s.hi} &larr; A &minus; W&middot;B.
+                ${free
+                  ? `<span style="color:${VIZ_COLORS.high}">This twiddle is on an axis — no multiplier,
+                     just a sign or a swap.</span>`
+                  : `<span style="color:${VIZ_COLORS.warn}">This one is a genuine complex multiply.</span>`}
+              </div>
+              <div style="margin-top:6px;color:${VIZ_COLORS.dim}">
+                Both rows are overwritten from the same two old values, which is why an FFT can work
+                <em>in place</em> — no second buffer, and the reason a real core is a memory plus one butterfly
+                rather than the whole network in silicon.
+              </div>`;
+    }
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <text x="${padL - 46}" y="26" class="viz-tick" fill="${VIZ_COLORS.dim}">
+          8-point decimation-in-time FFT, in place — ${stageName}
+        </text>
+        ${arm}${rows}
+      </svg>
+      <div class="viz-note">${note}</div>`;
+  }
+
+  return vizPlayer(root, { frames: snaps.length, fps: 1.2, render });
+};
+
+/* One butterfly, taken apart. The complex multiply is where every
+   fixed-point FFT's cost and error actually lives, so it gets its own
+   walkthrough rather than a line of algebra. */
+VIZ_RENDERERS.butterflyStep = function (root, cfg) {
+  const A = { re: 3, im: 1 }, B = { re: 2, im: -2 };
+  const k = 1, N = 8;
+  const th = -2 * Math.PI * k / N;
+  const W = { re: Math.cos(th), im: Math.sin(th) };
+
+  const t = { re: B.re * W.re - B.im * W.im, im: B.re * W.im + B.im * W.re };
+  const out0 = { re: A.re + t.re, im: A.im + t.im };
+  const out1 = { re: A.re - t.re, im: A.im - t.im };
+
+  const c = (v) => `${v.re.toFixed(3)} ${v.im < 0 ? "−" : "+"} ${Math.abs(v.im).toFixed(3)}j`;
+
+  const STEPS = [
+    { hi: [], text: `<b>The two inputs.</b> A = ${c(A)}, B = ${c(B)}. Both complex — after the first stage of
+       any FFT everything is, even when the original signal was real.` },
+    { hi: ["w"], text: `<b>The twiddle.</b> W<sup>${k}</sup> = ${c(W)} for N=${N}. Magnitude exactly 1, so it
+       rotates B without changing its size. Every twiddle is a pure rotation; that is why the butterfly can
+       only ever double a value, never more.` },
+    { hi: ["m"], text: `<b>The complex multiply.</b> W&middot;B = ${c(t)}. Written out that is
+       <code>(re&middot;wr &minus; im&middot;wi, re&middot;wi + im&middot;wr)</code> — <b>four real
+       multiplies and two adds</b>. This one operation dominates an FFT's DSP-block count.` },
+    { hi: ["m3"], text: `<b>Three multiplies, not four.</b> Karatsuba's trick applies here:
+       <code>k1 = wr(re+im)</code>, <code>k2 = re(wi&minus;wr)</code>, <code>k3 = im(wr+wi)</code>, then the
+       result is <code>(k1&minus;k3, k1+k2)</code>. Three multiplies, five adds. On an FPGA that is a real
+       trade — DSP blocks are scarce, adders are not.` },
+    { hi: ["add"], text: `<b>Add and subtract.</b> A + W&middot;B = ${c(out0)}, A &minus; W&middot;B =
+       ${c(out1)}. The rotated B is used twice, which is the whole economy of the butterfly: one multiply
+       serves two outputs.` },
+    { hi: ["grow"], text: `<b>And there is the bit growth.</b> |A| and |W&middot;B| can each be full scale and
+       point the same way, so an output can be twice either input. One extra bit, every stage, log2(N) in
+       total — the number Module 30 has to deal with.` },
+  ];
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function render(f) {
+    const st = STEPS[f];
+    const on = (id) => st.hi.includes(id);
+    const box = (x, y, w, label, val, id) => `
+      <rect x="${x}" y="${y}" width="${w}" height="30" rx="3"
+            fill="${on(id) ? VIZ_COLORS.raised : VIZ_COLORS.panel}"
+            stroke="${on(id) ? VIZ_COLORS.high : VIZ_COLORS.grid}" stroke-width="${on(id) ? 1.6 : 1}"/>
+      <text x="${x + w / 2}" y="${y - 6}" class="viz-tick" text-anchor="middle"
+            fill="${on(id) ? VIZ_COLORS.high : VIZ_COLORS.faint}">${label}</text>
+      <text x="${x + w / 2}" y="${y + 19}" class="viz-tick" text-anchor="middle"
+            fill="${on(id) ? VIZ_COLORS.text : VIZ_COLORS.dim}">${val}</text>`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 620 190" class="viz-svg">
+        ${box(24, 40, 130, "A", c(A), "a")}
+        ${box(24, 110, 130, "B", c(B), "b")}
+        ${box(196, 110, 118, "W", c(W), "w")}
+        ${box(356, 110, 140, on("m3") ? "W&middot;B (3 mults)" : "W&middot;B", c(t), on("m3") ? "m3" : "m")}
+        ${box(356, 20, 140, "A + W&middot;B", c(out0), "add")}
+        ${box(356, 62, 140, "A &minus; W&middot;B", c(out1), "add")}
+        <line x1="154" y1="125" x2="196" y2="125" stroke="${VIZ_COLORS.faint}" stroke-width="1"/>
+        <line x1="314" y1="125" x2="356" y2="125" stroke="${VIZ_COLORS.faint}" stroke-width="1"/>
+        <path d="M154,55 C300,55 300,35 356,35" fill="none" stroke="${VIZ_COLORS.faint}" stroke-width="1"/>
+        <path d="M154,55 C300,55 300,77 356,77" fill="none" stroke="${VIZ_COLORS.faint}" stroke-width="1"/>
+        ${on("grow")
+          ? `<text x="510" y="40" class="viz-tick" fill="${VIZ_COLORS.warn}">|out| &le; 2&middot;|in|</text>
+             <text x="510" y="58" class="viz-tick" fill="${VIZ_COLORS.warn}">+1 bit</text>`
+          : ""}
+      </svg>
+      <div class="viz-note">${st.text}</div>`;
+  }
+
+  return vizPlayer(root, { frames: STEPS.length, fps: 0.7, render });
+};

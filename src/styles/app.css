@@ -412,6 +412,29 @@
 /* ---------- sidebar lanes ---------- */
 
 .lane-group { margin-bottom: 18px; }
+/* ---------- animated walkthroughs ----------
+   A player bar, for the visuals that step through an algorithm rather
+   than respond to a slider. The scrubber is the point: the reason to
+   build these instead of recording video is that you can stop on the
+   frame you didn't follow and drag back to it. */
+.viz-player {
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.viz-scrub {
+  flex: 1 1 160px;
+  min-width: 120px;
+  accent-color: var(--signal-high);
+  background: transparent;
+}
+.viz-player .viz-readout {
+  color: var(--text-dim);
+  min-width: 52px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- sidebar search ----------
    Added at 28 modules. Below about fifteen the list is scannable and a
    search box is clutter; above it, scrolling to find something you can

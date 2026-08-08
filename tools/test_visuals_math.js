@@ -318,5 +318,55 @@ chk("N=256 grows by log2(N) = 8 bits on full-scale DC",
 chk("...and N=1024 by 10",
   Math.log2(new Array(1024).fill(1).reduce((a,b)=>a+b,0)), 10);
 
+
+/* The fftWalkthrough animation replays an in-place decimation-in-time
+   FFT. If it drifted from the real algorithm it would still animate
+   beautifully and teach something false, so re-derive it here and check
+   the last frame against a direct DFT. */
+(function () {
+  const N = 8, INPUT = [4, 3, 2, 1, 0, 1, 2, 3];
+  const rev = (v) => ((v & 1) << 2) | (v & 2) | ((v >> 2) & 1);
+  const re = [], im = [];
+  for (let i = 0; i < N; i++) { re.push(INPUT[rev(i)]); im.push(0); }
+  let butterflies = 0;
+  for (let s = 0; s < 3; s++) {
+    const span = 1 << s;
+    for (let start = 0; start < N; start += span * 2) {
+      for (let j = 0; j < span; j++) {
+        const lo = start + j, hi = lo + span, k = j * (N / (span * 2));
+        const th = -2 * Math.PI * k / N, wr = Math.cos(th), wi = Math.sin(th);
+        const tr = re[hi] * wr - im[hi] * wi, ti = re[hi] * wi + im[hi] * wr;
+        const ar = re[lo], ai = im[lo];
+        re[lo] = ar + tr; im[lo] = ai + ti;
+        re[hi] = ar - tr; im[hi] = ai - ti;
+        butterflies++;
+      }
+    }
+  }
+  const ref = dftN(INPUT);
+  let worst = 0;
+  for (let k = 0; k < N; k++) {
+    worst = Math.max(worst, Math.abs(ref[k][0] - re[k]), Math.abs(ref[k][1] - im[k]));
+  }
+  chk("the animated 8-point walkthrough IS a real FFT", worst < 1e-9, true);
+  chk("...and it takes (N/2)*log2(N) butterflies", butterflies, 12);
+  chk("...with DC = the sum of the input", Math.round(re[0]), 16);
+})();
+
+/* The butterflyStep walkthrough claims a complex multiply can be done
+   with three real multiplies instead of four. If that is wrong the
+   module is teaching a false optimisation. */
+(function () {
+  const cases = [[3, 1, 2, -2], [0.7071, -0.7071, -5, 4], [1, 0, 9, -3]];
+  let worst = 0;
+  for (const [ar, ai, br, bi] of cases) {
+    const four = [ar * br - ai * bi, ar * bi + ai * br];
+    const k1 = br * (ar + ai), k2 = ar * (bi - br), k3 = ai * (br + bi);
+    const three = [k1 - k3, k1 + k2];
+    worst = Math.max(worst, Math.abs(four[0] - three[0]), Math.abs(four[1] - three[1]));
+  }
+  chk("3-multiply complex multiply matches the 4-multiply form", worst < 1e-12, true);
+})();
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails?1:0);
