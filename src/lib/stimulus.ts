@@ -245,7 +245,12 @@ ${resetMap}            ${spec.inputPort} => ${spec.inputPort},
             ${spec.outputPort} => ${spec.outputPort}
         );
 
-    stim: process
+    -- Label deliberately NOT "stim": VHDL identifiers are case-insensitive,
+    -- so a process of that name collides with the STIM constant above and
+    -- the architecture will not analyse. Nothing about the emitted text
+    -- looks wrong; the two spellings differ on screen and not to the
+    -- compiler.
+    drive: process
     begin
 ${resetRelease}        for i in STIM'range loop
             ${spec.inputPort} <= std_logic_vector(to_signed(STIM(i), ${spec.inputWidth}));

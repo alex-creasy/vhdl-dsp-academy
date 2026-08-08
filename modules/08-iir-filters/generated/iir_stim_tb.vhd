@@ -88,7 +88,12 @@ begin
             y_out => y_out
         );
 
-    stim: process
+    -- Label deliberately NOT "stim": VHDL identifiers are case-insensitive,
+    -- so a process of that name collides with the STIM constant above and
+    -- the architecture will not analyse. Nothing about the emitted text
+    -- looks wrong; the two spellings differ on screen and not to the
+    -- compiler.
+    drive: process
     begin
         wait until rising_edge(clk);
         wait for 1 ns;

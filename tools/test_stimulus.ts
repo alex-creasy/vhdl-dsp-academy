@@ -172,6 +172,24 @@ chk("every sample appears in the array",
 
 // Without this the free-running clock means `run all` never returns --
 // the failure that once hung the app and produced a 202 MB VCD.
+// VHDL identifiers are CASE-INSENSITIVE. The first generated testbench
+// declared `constant STIM` and a process labelled `stim`, which are the
+// same identifier to the compiler and different to every eye and every
+// regex. Vivado rejected it with "'stim' is already declared in this
+// region" -- after all 59 structural checks here had passed.
+//
+// So: collect every identifier the emitter declares and prove no two
+// collide once case is folded away.
+const declared = [
+  ...vhdl.matchAll(/^\s*signal\s+([A-Za-z]\w*)/gm),
+  ...vhdl.matchAll(/^\s*constant\s+([A-Za-z]\w*)/gm),
+  ...vhdl.matchAll(/^\s*type\s+([A-Za-z]\w*)/gm),
+  ...vhdl.matchAll(/^\s*([A-Za-z]\w*)\s*:\s*(?:process|entity)\b/gm),
+].map((m) => m[1]!.toLowerCase());
+chk("no two declared identifiers differ only in case",
+  declared.length, new Set(declared).size);
+chk("...and there were identifiers to check", declared.length > 4, true);
+
 chk("terminates the simulation", /std\.env\.stop;/.test(vhdl), true);
 chk("drives on the clock edge", /wait until rising_edge\(clk\)/.test(vhdl), true);
 chk("lets the pipeline drain before stopping", /wait for 40 ns;/.test(vhdl), true);

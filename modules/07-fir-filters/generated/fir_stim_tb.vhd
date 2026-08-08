@@ -87,7 +87,12 @@ begin
             y_out => y_out
         );
 
-    stim: process
+    -- Label deliberately NOT "stim": VHDL identifiers are case-insensitive,
+    -- so a process of that name collides with the STIM constant above and
+    -- the architecture will not analyse. Nothing about the emitted text
+    -- looks wrong; the two spellings differ on screen and not to the
+    -- compiler.
+    drive: process
     begin
         for i in STIM'range loop
             x_in <= std_logic_vector(to_signed(STIM(i), 8));
