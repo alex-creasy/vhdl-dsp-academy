@@ -3,7 +3,7 @@
    ============================================================ */
 
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { MODULES, MODULE_BY_ID } from "~/content";
+import { MODULES, MODULE_BY_ID, sequenceOf, SEQUENCE_LENGTH } from "~/content";
 import * as P from "~/lib/progress";
 import { probe, type HelperStatus } from "~/lib/api";
 import Sidebar from "~/components/Sidebar";
@@ -223,9 +223,17 @@ export default function App() {
         </header>
 
         <div class="module-heading">
-          <span class="module-index">{mod.id.toUpperCase()}</span>
+          <span class="module-index">
+            {sequenceOf(mod.id)}
+            <span class="module-of"> / {SEQUENCE_LENGTH}</span>
+          </span>
           <h1>{mod.title}</h1>
           <p>{mod.tagline}</p>
+          {/* The id is what names the folder on disk, so it stays
+              visible — just not pretending to be a position. */}
+          <p class="module-disk">
+            {mod.id.toUpperCase()} · <code>modules/{mod.id.slice(1)}-…</code>
+          </p>
         </div>
 
         <section class="panel">

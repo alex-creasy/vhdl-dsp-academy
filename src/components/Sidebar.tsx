@@ -10,7 +10,7 @@
 import type { Module } from "~/schema";
 import type { ProgressMap } from "~/lib/progress";
 import { moduleState, type LaneState } from "~/lib/progress";
-import { modulesByGroup } from "~/content";
+import { modulesByGroup, sequenceOf } from "~/content";
 
 interface Props {
   progress: ProgressMap;
@@ -90,11 +90,16 @@ export default function Sidebar({
                   class={`lane${active ? " active" : ""}${built ? "" : " lane-todo"}`}
                   onClick={() => onSelect(m.id)}
                   disabled={!built}
-                  title={built ? m.title : `${m.title} — not migrated yet`}
+                  title={
+                    built
+                      ? `${m.title} — ${m.id.toUpperCase()} on disk`
+                      : `${m.title} — not migrated yet`
+                  }
                 >
-                  <span class="lane-id">{m.id.toUpperCase()}</span>
+                  <span class="lane-seq">{sequenceOf(m.id)}</span>
                   <LaneTrace state={state} />
                   <span class="lane-title">{m.title}</span>
+                  <span class="lane-id">{m.id.toUpperCase()}</span>
                 </button>
               );
             })}

@@ -99,8 +99,17 @@ export const GROUP_ORDER: ModuleGroup[] = [
   "BUILDING BLOCKS",
   "DSP CORE",
   "INTEGRATION",
-  "CAPSTONE",
   "EMBEDDED INTERFACES",
+  // Last, which it wasn't until the sequence numbering made the problem
+  // visible. The capstone sat at positions 20-21 with six interface
+  // modules after it -- SYLLABUS_REVIEW section 5 spotted this and it
+  // stayed wrong because the sidebar showed ids, and ids jump around
+  // enough that nothing looked out of place.
+  //
+  // Now that position is computed rather than baked into an id, changing
+  // the order is this one array and nothing else. That is the entire
+  // payoff of the split.
+  "CAPSTONE",
   "ROADMAP",
 ];
 
@@ -109,3 +118,36 @@ export function modulesByGroup(): [ModuleGroup, Module[]][] {
     (g) => [g, MODULES.filter((m) => m.group === g)] as [ModuleGroup, Module[]],
   ).filter(([, ms]) => ms.length > 0);
 }
+
+/**
+ * Where each module sits in the course, 1..N in reading order.
+ *
+ * This is NOT the module id, and the difference is deliberate. Ids were
+ * assigned in the order modules were built, and they are load-bearing:
+ * they name 27 directories on disk, 176 file references, 31 exercise
+ * keys, every glossary entry and every saved progress record. Renaming
+ * them to match the syllabus would mean migrating all of that, and would
+ * break the Vivado paths anyone has been working with.
+ *
+ * So the id stays put and the *position* is computed. The sidebar shows
+ * a number that always increments, because that is what a number in a
+ * list promises; the id rides along as a quiet tag because it is what
+ * you type to find the folder.
+ *
+ * Roadmap stubs are included: an unbuilt module still occupies a place
+ * in the syllabus, and skipping it would make the numbering jump for a
+ * reason the reader cannot see.
+ */
+const SEQUENCE: Map<string, number> = new Map(
+  modulesByGroup()
+    .flatMap(([, ms]) => ms)
+    .map((m, i) => [m.id, i + 1]),
+);
+
+/** 1-based position in the course, or 0 for an unknown id. */
+export function sequenceOf(id: string): number {
+  return SEQUENCE.get(id) ?? 0;
+}
+
+/** How many modules the sequence covers — the denominator for "3 of 27". */
+export const SEQUENCE_LENGTH = SEQUENCE.size;

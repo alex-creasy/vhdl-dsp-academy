@@ -441,13 +441,54 @@
   color: var(--text-primary);
 }
 .lane-todo { opacity: 0.4; cursor: default; }
+
+/* Position in the course. Always increments, which is the whole promise
+   of putting a number next to something in a list. */
+.lane-seq {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  width: 20px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lane.active .lane-seq { color: var(--signal-clk); }
+
+/* The id, which names the folder on disk. Deliberately quiet and
+   deliberately last: it is a lookup key, not a position, and for most of
+   this course's life it was sitting in the position slot pretending
+   otherwise. */
 .lane-id {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--text-faint);
   flex-shrink: 0;
-  width: 26px;
+  margin-left: auto;
+  padding-left: 6px;
+  opacity: 0.55;
 }
+.lane:hover:not(:disabled) .lane-id,
+.lane.active .lane-id { opacity: 1; }
+/* Position "12 / 27" above the module title, and the on-disk id under
+   it. Both live here rather than in styles.css because .module-index is
+   only defined there and these are additions to it, not overrides. */
+.module-of {
+  color: var(--text-faint);
+  letter-spacing: 0;
+}
+.module-disk {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  margin-top: 10px !important;
+}
+.module-disk code {
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+
 .lane-wave { width: 44px; height: 20px; flex-shrink: 0; }
 .lane-wave path { stroke: var(--text-faint); }
 .lane-progress path { stroke: var(--signal-clk); }

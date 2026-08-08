@@ -20,6 +20,12 @@ import {
   allItemsChecked,
 } from "../src/model.ts";
 import type { Module, Block } from "../src/schema.ts";
+import {
+  MODULES,
+  modulesByGroup,
+  sequenceOf,
+  SEQUENCE_LENGTH,
+} from "../src/content/index.ts";
 
 let fails = 0;
 function chk(name: string, got: unknown, want: unknown) {
@@ -133,6 +139,32 @@ chk("referencedFiles covers code+fileRef+solution", referencedFiles(rich), [
 chk("inline source contributes no file ref", referencedFiles(rich).includes("inline.vhd"), false);
 chk("referencedExercises", referencedExercises(rich), ["ex1_thing"]);
 chk("referencedVisuals spans tabs", referencedVisuals(rich), ["gate"]);
+
+/* ---------- course sequence ----------
+   The number shown next to a module is its POSITION, not its id. Ids
+   were assigned in build order and are load-bearing on disk; positions
+   are computed. The one promise a number in a list makes is that it
+   increments, so that is what these check. */
+
+const seq = MODULES.map((m) => sequenceOf(m.id));
+chk("every module has a position", seq.every((n) => n > 0), true);
+chk("positions are 1..N with no gaps or repeats",
+  [...seq].sort((a, b) => a - b),
+  MODULES.map((_, i) => i + 1));
+chk("SEQUENCE_LENGTH matches the module count", SEQUENCE_LENGTH, MODULES.length);
+chk("an unknown id has no position", sequenceOf("m99"), 0);
+
+// The actual bug this guards against: reading the sidebar top to bottom
+// and finding the numbers go 1, 2, 3, 27, 4. Ids do exactly that today
+// (FPGA FUNDAMENTALS opens with m26 and m27), which is why the position
+// is computed from group order rather than taken from the id.
+const inReadingOrder = modulesByGroup().flatMap(([, ms]) => ms.map((m) => sequenceOf(m.id)));
+chk("reading the sidebar top to bottom, the numbers increment",
+  inReadingOrder.every((n, i) => n === i + 1), true);
+chk("...and the ids demonstrably do NOT, which is why this exists",
+  modulesByGroup().flatMap(([, ms]) => ms.map((m) => Number(m.id.slice(1))))
+    .every((n, i, a) => i === 0 || n > a[i - 1]!),
+  false);
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);
