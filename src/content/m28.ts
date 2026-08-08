@@ -23,7 +23,42 @@ const M28: ModuleInput = {
     "The same answer as the DFT, computed in a fraction of the work — and at four points, computed with no multiplier whatsoever.",
 
   theory: [
-    { kind: "heading", level: 2, text: "28.1 — The DFT, and why nobody computes it directly" },
+    { kind: "heading", level: 2, text: "28.1 — What a frequency-domain question actually is" },
+    {
+      kind: "prose",
+      html: `<p>Before any equation: what are we asking? Given a sequence of samples, we want to know
+      <em>how much of each frequency is in it</em>. That is the whole ambition, and there is a way to answer it
+      that a schoolchild could invent.</p>
+      <p>To find out whether a signal contains a 400 Hz tone, multiply it by a 400 Hz tone and add up the result.
+      If the two line up, the products are consistently positive and the sum grows. If they do not, the products
+      swing above and below zero and cancel. That is it. That is the Discrete Fourier Transform.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "dftCorrelation",
+      config: {},
+      title: "INTERACTIVE — SLIDE THE TEST FREQUENCY AND WATCH IT CANCEL",
+      caption:
+        "The bars are the actual products the actual equation sums. Match the frequencies and nothing cancels; " +
+        "mismatch them and the sum collapses to almost nothing. The DFT is not detecting anything clever \u2014 " +
+        "it is relying on mismatched sinusoids averaging to zero.",
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "Why complex, and why that is easier rather than harder",
+      html: `<p>Correlating against a cosine has a flaw: a signal that is a <em>sine</em> at the same frequency
+      correlates to zero, because they are a quarter cycle apart and the products cancel. Present, and invisible.</p>
+      <p>The fix is to test against both a cosine and a sine, and keep both answers. Those two numbers are the
+      real and imaginary parts of one complex number, and the reason Euler's formula shows up everywhere in this
+      subject:</p>
+      <p style="text-align:center;font-family:var(--font-mono)">e<sup>-jθ</sup> = cos θ &minus; j&middot;sin θ</p>
+      <p style="margin-bottom:0">The complex exponential is not a sophistication. It is a bookkeeping device for
+      carrying two correlations at once, and its magnitude tells you how much of that frequency is present while
+      its angle tells you the phase. Try the imaginary toggle on the diagram above with a sine input and you will
+      see exactly why one correlation is not enough.</p>`,
+    },
+    { kind: "heading", level: 2, text: "28.2 — The DFT, and why nobody computes it directly" },
     {
       kind: "prose",
       html: `<p>Module 5 introduced the frequency response as the z-transform evaluated on the unit circle. The
@@ -55,7 +90,7 @@ const M28: ModuleInput = {
       direct sum. In <em>fixed-point</em> arithmetic it is usually more accurate than the direct DFT, because there
       are fewer operations for rounding error to accumulate through.</p>`,
     },
-    { kind: "heading", level: 2, text: "28.2 — Split by parity, and keep splitting" },
+    { kind: "heading", level: 2, text: "28.3 — Split by parity, and keep splitting" },
     {
       kind: "prose",
       html: `<p>Cooley-Tukey, radix-2, decimation-in-time. Split the <code>N</code> samples into the even-indexed
@@ -101,7 +136,44 @@ W is a twiddle factor: one of the complex constants e^(-j·2π·k/N).`,
       counter whose bits are read backwards, or a memory addressed in that order. In hardware it costs nothing but
       wiring, which is a recurring theme of this module.</p>`,
     },
-    { kind: "heading", level: 2, text: "28.3 — Four points, and the multipliers vanish" },
+    {
+      kind: "viz",
+      viz: "fftRecursion",
+      config: {},
+      title: "PRESS SPLIT — DIVIDE AND CONQUER, ONE LAYER AT A TIME",
+      caption:
+        "Keep splitting until every group holds one sample, because the DFT of a single sample IS that sample. " +
+        "All the work has moved into the combining passes on the way back up \u2014 and the leaves arrive in " +
+        "bit-reversed order as a consequence of the splitting, not as a design choice.",
+    },
+    { kind: "heading", level: 2, text: "28.4 — Where the saving actually comes from" },
+    {
+      kind: "prose",
+      html: `<p>"Exploit symmetry in the twiddle factors" is the sentence every textbook uses and it explains
+      nothing. There are exactly two symmetries, both visible on the unit circle, and between them they are the
+      entire <code>O(N log N)</code>.</p>
+      <ul>
+        <li><strong>Periodicity:</strong> <code>W<sup>k+N</sup> = W<sup>k</sup></code>. Go all the way round and
+        you are back where you started, so the direct sum keeps recomputing the same handful of constants.</li>
+        <li><strong>Half-wave symmetry:</strong> <code>W<sup>k+N/2</sup> = -W<sup>k</sup></code>. The far side of
+        the circle is the near side negated \u2014 so half of the products in the direct sum are the negatives of
+        the other half, and computing both is doing the same multiply twice and throwing one away.</li>
+      </ul>
+      <p>The butterfly is precisely the structure that computes such a pair <em>once</em>: <code>A + W·B</code>
+      and <code>A - W·B</code> share the multiply. That is the saving. Not a trick, not an approximation \u2014
+      just declining to multiply the same two numbers twice.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "twiddleWheel",
+      config: {},
+      title: "INTERACTIVE — THE ROOTS OF UNITY, AND WHICH ONES ARE FREE",
+      caption:
+        "Every twiddle is a point on the unit circle, so every twiddle is a pure rotation \u2014 magnitude " +
+        "exactly 1, which is why a butterfly can at most double a value and never more. Slide N and k and watch " +
+        "which land on an axis: those are free, and at N=4 all of them do.",
+    },
+    { kind: "heading", level: 2, text: "28.5 — Four points, and the multipliers vanish" },
     {
       kind: "prose",
       html: `<p>At <code>N = 4</code>, the twiddle factors are <code>W⁰ = 1</code> and <code>W¹ = -j</code>. Both of
@@ -135,7 +207,70 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
       the moment an FFT stops being free — and it is worth knowing that the moment exists, because "the FFT needs
       no multiplier" is true at 4 points and badly wrong at 1024.</p>`,
     },
-    { kind: "heading", level: 2, text: "28.4 — What a real FFT core involves" },
+    { kind: "heading", level: 2, text: "28.6 — The whole algorithm, one butterfly at a time" },
+    {
+      kind: "prose",
+      html: `<p>Everything above is the argument. This is the algorithm actually running: an 8-point transform,
+      in place, butterfly by butterfly. Press PLAY, or scrub to the step you want to sit on.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "fftWalkthrough",
+      config: {},
+      title: "WALKTHROUGH — AN 8-POINT FFT, IN PLACE",
+      caption:
+        "The real algorithm on real numbers, not a schematic standing in for one \u2014 the final frame agrees " +
+        "with a direct DFT to fifteen decimal places, which the test suite checks. Notice that both rows of each " +
+        "butterfly are overwritten from the same two old values: that is what lets an FFT work IN PLACE, and it " +
+        "is why a production core is a memory plus one butterfly rather than the whole network in silicon.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "Decimation in time, and its mirror image",
+      html: `<p>What you just watched splits the <em>input</em> by parity, which is <strong>decimation in
+      time</strong> (DIT): bit-reversed input, natural-order output, twiddles applied before the butterfly.</p>
+      <p>Split the <em>output</em> by parity instead and you get <strong>decimation in frequency</strong> (DIF):
+      natural input, bit-reversed output, twiddles applied after. Identical operation count, identical results.</p>
+      <p style="margin-bottom:0">The reason to know both: cascade a DIF forward transform with a DIT inverse and
+      the two reorderings cancel, so neither needs a bit-reversal pass. Convolution via FFT does exactly this, and
+      it is why some cores appear to need no reordering at all.</p>`,
+    },
+    { kind: "heading", level: 2, text: "28.7 — Inside one butterfly" },
+    {
+      kind: "prose",
+      html: `<p>The complex multiply is where a fixed-point FFT's cost and its error both live, so it is worth
+      taking apart rather than writing as one line of algebra.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "butterflyStep",
+      config: {},
+      title: "WALKTHROUGH — FOUR MULTIPLIES, OR THREE",
+      caption:
+        "Step through it. The four-multiply form is the definition; the three-multiply form trades two extra " +
+        "adds for one fewer multiply, which on an FPGA is a real trade because DSP blocks are scarce and adders " +
+        "are not. The last step is where the bit growth comes from.",
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "Three multiplies instead of four",
+      html: `<p>The standard complex multiply <code>(a+jb)(c+jd) = (ac-bd) + j(ad+bc)</code> is four real
+      multiplies and two adds. Karatsuba's identity does it in three:</p>
+      <p style="font-family:var(--font-mono);margin-left:14px">
+        k1 = c&middot;(a + b)<br>
+        k2 = a&middot;(d &minus; c)<br>
+        k3 = b&middot;(c + d)<br>
+        result = (k1 &minus; k3) + j&middot;(k1 + k2)
+      </p>
+      <p>Three multiplies, five adds. Verify it on paper before believing it \u2014 the course's test suite checks
+      it on three cases, and doing it yourself once is worth more.</p>
+      <p style="margin-bottom:0">Whether it is a win depends entirely on what you have run out of. If the design
+      is DSP-limited it is free area; if it is LUT-limited it makes things worse. That is Module 27's utilisation
+      report deciding an arithmetic question.</p>`,
+    },
+    { kind: "heading", level: 2, text: "28.8 — What a real FFT core involves" },
     {
       kind: "prose",
       html: `<p>Being straight about the gap between this module and a production core:</p>
@@ -247,6 +382,12 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         { id: "mj", label: "I derived (re, im) → (im, −re) for multiplication by −j myself" },
         { id: "free", label: "I can say why a 4-point FFT needs no multiplier, and at what size that stops being true" },
         { id: "works", label: "All 43 checks pass, including the conjugate-symmetry one" },
+        { id: "corr", label: "I can explain the DFT as a correlation, and why mismatched frequencies cancel" },
+        { id: "complex", label: "I can say why one correlation isn't enough, and what the imaginary part is for" },
+        { id: "symmetry", label: "I can name the two twiddle symmetries and show how the butterfly exploits both" },
+        { id: "inplace", label: "I understand why an FFT can work in place, and what that means for a real core" },
+        { id: "ditdif", label: "I know the difference between decimation in time and in frequency, and why cascading them cancels the reordering" },
+        { id: "bitrev_hw", label: "My address generator produces a genuine permutation, and I can say why reversing a bus is free" },
       ],
     },
     {
@@ -254,6 +395,73 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
       html: `<p>Six lines and not a multiplier among them. If yours has one, the <code>-j</code> was treated as
       arithmetic rather than as wiring.</p>`,
       files: ["modules/28-fft/solutions/coursework_solution.vhd"],
+    },
+    { kind: "heading", level: 2, text: "Coursework 2 — bit-reversed addressing" },
+    {
+      kind: "prose",
+      html: `<p>The recursion leaves the samples in the order 0, 4, 2, 6, 1, 5, 3, 7. Something has to produce
+      that order, and how much it costs decides whether decimation-in-time is a reasonable thing to build a core
+      around at all.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "bitReversal",
+      config: {},
+      title: "INTERACTIVE — WATCH AN INDEX TURN INTO ITS REVERSE",
+      caption:
+        "Drag the index and watch the bits cross over. Notice that the permutation is its own inverse: whatever " +
+        "3 maps to, that value maps back to 3. An in-place FFT can therefore reorder with simple pairwise swaps " +
+        "and no second buffer.",
+    },
+    { kind: "heading", level: 3, text: "Spec" },
+    {
+      kind: "prose",
+      html: `<ol>
+        <li>A combinational reverser: bit <code>i</code> of the input becomes bit
+        <code>ADDR_BITS-1-i</code> of the output. A <code>for … generate</code> says it directly.</li>
+        <li>An ordinary up-counter, respecting <code>reset</code> and <code>en</code>.</li>
+        <li>The counter's output, reversed, driving <code>addr</code>.</li>
+      </ol>
+      <p>Before writing any of it, work out what part 1 costs in gates. The answer is the point of the
+      exercise.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "It costs nothing, and that is why the algorithm is usable",
+      html: `<p>Reversing a bus is not an operation. It is a choice about which wire goes where, resolved at
+      elaboration, and it appears in no timing report and no utilisation report. A counter whose outputs are
+      connected backwards <em>is</em> a bit-reversed address generator.</p>
+      <p style="margin-bottom:0">If it cost a barrel shifter, nobody would use decimation-in-time. A great deal of
+      FPGA design turns on this distinction between things that are computed and things that are wired \u2014
+      Module 26's LUTs and Module 28's twiddle by <code>-j</code> are the same observation from other
+      directions.</p>`,
+    },
+    {
+      kind: "code",
+      file: "modules/28-fft/coursework/coursework2_skeleton.vhd",
+      name: "coursework2_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
+    { kind: "run", exercise: "coursework2_m28", label: "Simulate coursework 2" },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The check that matters is the permutation one",
+      html: `<p>The testbench verifies the exact sequence, but it also verifies that every address appears
+      <em>exactly once</em>. A reverser that maps two indices to the same address would silently read one sample
+      twice and never read another \u2014 and the resulting spectrum would look entirely plausible. Wrong, smooth,
+      and impossible to spot by eye.</p>
+      <p style="margin-bottom:0">It also checks that <code>en</code> low genuinely freezes the address. A design
+      that ignores <code>en</code> produces a perfect sequence at the wrong times, which surfaces as a memory
+      corruption bug three modules away from its cause.</p>`,
+    },
+    {
+      kind: "solution",
+      html: `<p>Two <code>for … generate</code> loops and a counter. If your reverser has a process, a loop
+      variable or a temporary signal in it, it is doing at runtime what could have been done by the wiring.</p>`,
+      files: ["modules/28-fft/solutions/coursework2_solution.vhd"],
     },
     {
       kind: "callout",
@@ -315,6 +523,82 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "As soon as the input is complex rather than real",
       ],
       correct: 1,
+    },
+    {
+      q: "In one sentence, what is a single DFT bin?",
+      options: [
+        "A filter that passes one frequency and blocks the others",
+        "A correlation: multiply the signal by a test sinusoid at that frequency and add up the products",
+        "A running average of the signal over one period",
+        "The signal's value at that instant, transformed",
+      ],
+      correct: 1,
+      explain:
+        "And when the test frequency doesn't match, the products swing above and below zero and cancel. That cancellation is the entire mechanism.",
+    },
+    {
+      q: "Why correlate against a complex exponential rather than just a cosine?",
+      options: [
+        "Complex arithmetic is faster in hardware",
+        "A sine at the same frequency correlates to ZERO against a cosine — present and invisible. Testing against both cosine and sine catches any phase, and the two answers are the real and imaginary parts",
+        "It's a mathematical convention with no practical consequence",
+        "To halve the number of bins that need computing",
+      ],
+      correct: 1,
+    },
+    {
+      q: "\"Exploit symmetry in the twiddle factors\" means, concretely:",
+      options: [
+        "The twiddles are symmetric about the real axis, so only half need storing",
+        "W^(k+N) = W^k and W^(k+N/2) = −W^k — so half the direct sum's products are the negatives of the other half, and the butterfly computes such a pair with ONE multiply instead of two",
+        "The input signal must be symmetric for the FFT to work",
+        "The FFT output is symmetric, so only half of it is computed",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why can an FFT work in place, with no second buffer?",
+      options: [
+        "Because the twiddle factors are stored separately",
+        "Each butterfly overwrites both of its rows using only the two old values it just read, so nothing still needed is destroyed — which is why a real core is a memory plus one butterfly rather than the whole network",
+        "Because bit reversal frees up memory",
+        "It can't; every FFT needs a second buffer",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What's the difference between decimation in time and decimation in frequency?",
+      options: [
+        "DIT is for real inputs and DIF is for complex ones",
+        "DIT splits the input by parity (bit-reversed in, natural out); DIF splits the output (natural in, bit-reversed out). Same operation count — and cascading one of each cancels the reordering entirely",
+        "DIF is an approximation that trades accuracy for speed",
+        "DIT works on power-of-two sizes and DIF on any size",
+      ],
+      correct: 1,
+    },
+    {
+      q: "A complex multiply can be done with three real multiplies instead of four. When is that worth doing on an FPGA?",
+      options: [
+        "Always — fewer operations is always better",
+        "When the design is short of DSP blocks and has LUTs spare, since it trades one multiply for two extra adds. If it's LUT-limited instead, it makes things worse",
+        "Never — the three-multiply form is less accurate",
+        "Only for real-valued inputs",
+      ],
+      correct: 1,
+      explain:
+        "Module 27's utilisation report deciding an arithmetic question — which resource ran out first is the whole answer.",
+    },
+    {
+      q: "How much does reversing an address bus cost in hardware?",
+      options: [
+        "A barrel shifter, which is why bit reversal is the expensive part of an FFT",
+        "Nothing — it's a choice about which wire goes where, resolved at elaboration, appearing in no timing or utilisation report",
+        "One clock cycle of latency per bit",
+        "A small lookup table, sized 2^ADDR_BITS",
+      ],
+      correct: 1,
+      explain:
+        "If it cost a barrel shifter nobody would use decimation-in-time. A lot of FPGA design turns on the difference between things computed and things wired.",
     },
     {
       q: "You get one imaginary sign backwards. What do you see?",

@@ -759,5 +759,15 @@
     ],
     "top": "fft4_stage2_tb",
     "snapshot": "fft4_s2_sim"
+  },
+  "coursework2_m28": {
+    "module": "28",
+    "label": "coursework2 m28 (bit reversal)",
+    "files": [
+      "modules/28-fft/coursework/coursework2_skeleton.vhd",
+      "modules/28-fft/coursework/coursework2_tb.vhd"
+    ],
+    "top": "bitrev_addr_tb",
+    "snapshot": "bitrev_sim"
   }
 }
