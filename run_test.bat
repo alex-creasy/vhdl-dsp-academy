@@ -122,6 +122,7 @@ echo      76^) ex1_twiddle_rom                      twiddle_rom_tb
 echo      77^) coursework_m29                       cmult3_tb
 echo      78^) coursework_m30                       window_mult_tb
 echo      79^) coursework_m31                       lowpass9_tb
+echo      80^) coursework_m32                       decim2_poly_tb
 echo.
 set /p CHOICE="  Number (or blank to quit): "
 
@@ -204,6 +205,7 @@ if "%CHOICE%"=="76" set KEY=ex1_twiddle_rom
 if "%CHOICE%"=="77" set KEY=coursework_m29
 if "%CHOICE%"=="78" set KEY=coursework_m30
 if "%CHOICE%"=="79" set KEY=coursework_m31
+if "%CHOICE%"=="80" set KEY=coursework_m32
 if not defined KEY exit /b 0
 
 :run
@@ -601,6 +603,11 @@ if "%KEY%"=="coursework_m31" (
   call xvhdl --2008 "modules\31-filter-design\coursework\coursework_skeleton.vhd" "modules\31-filter-design\coursework\coursework_tb.vhd"
   call xelab --debug typical lowpass9_tb -s lp9_sim
   call xsim lp9_sim -runall
+)
+if "%KEY%"=="coursework_m32" (
+  call xvhdl --2008 "modules\32-multirate\coursework\coursework_skeleton.vhd" "modules\32-multirate\coursework\coursework_tb.vhd"
+  call xelab --debug typical decim2_poly_tb -s decim2_sim
+  call xsim decim2_sim -runall
 )
 
 echo.

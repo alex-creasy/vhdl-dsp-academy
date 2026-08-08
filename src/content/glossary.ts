@@ -393,6 +393,26 @@ const RAW: GlossaryEntry[] = [
     def: `The stored table of <code>W^k</code> constants. Symmetry means only an eighth of the circle needs storing; the rest is recovered with a sign flip and a real/imaginary swap. Twiddles need two to four MORE bits than the data path, because a twiddle error is multiplicative and compounds over every stage while data quantisation error is additive and averages out.`,
   },
   {
+    term: "polyphase decomposition",
+    module: "m32",
+    def: `Splitting a filter's coefficients by index parity (or mod M) so each branch runs at the OUTPUT rate rather than the input rate. Bit-identical results to filtering at full rate and discarding \u2014 the same multiplies, grouped so none is wasted.`,
+  },
+  {
+    term: "Noble identities",
+    module: "m32",
+    def: `Filtering with <code>H(z^M)</code> then decimating equals decimating then filtering with <code>H(z)</code>, and the dual for interpolation. In words: a rate change can be moved to the cheap side of a filter, which is what polyphase arranges.`,
+  },
+  {
+    term: "half-band filter",
+    module: "m32",
+    def: `A filter with its cutoff at exactly <code>fs/4</code>, which forces every even-indexed coefficient to zero except the centre. Roughly half the taps are free, and the even polyphase branch collapses to a single scaled delay \u2014 which is why cascaded half-band stages are the standard way to decimate by a power of two.`,
+  },
+  {
+    term: "Farrow structure",
+    module: "m32",
+    def: `Resampling at a ratio that is irrational or varies at runtime: fixed sub-filters combined by a polynomial in the fractional delay, so the delay is an input rather than a design-time constant. The standard timing-recovery mechanism in a digital receiver.`,
+  },
+  {
     term: "windowed sinc",
     module: "m31",
     def: `The hand-computable FIR design method: the ideal lowpass is a sinc (the inverse transform of a rectangle), so truncate it, shift it to make it causal, and multiply by a window. Taps set the transition width; the window sets the stopband floor. The two are near-independent, and confusing them is the standard way to waste a week.`,

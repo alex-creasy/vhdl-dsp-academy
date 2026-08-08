@@ -809,5 +809,15 @@
     ],
     "top": "lowpass9_tb",
     "snapshot": "lp9_sim"
+  },
+  "coursework_m32": {
+    "module": "32",
+    "label": "coursework m32 (polyphase decimator)",
+    "files": [
+      "modules/32-multirate/coursework/coursework_skeleton.vhd",
+      "modules/32-multirate/coursework/coursework_tb.vhd"
+    ],
+    "top": "decim2_poly_tb",
+    "snapshot": "decim2_sim"
   }
 }
