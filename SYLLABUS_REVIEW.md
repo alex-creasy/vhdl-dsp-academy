@@ -1,0 +1,194 @@
+# Syllabus review — what's here, what's missing, what to build
+
+*Written August 2026, after Stage 4. A planning document, not a spec:
+the recommendations at the end need a decision before anything is built.*
+
+---
+
+## 1. What exists
+
+Twenty built modules, ~26,000 words, 120 quiz questions, 53 runnable
+exercises.
+
+| Group | Modules |
+|---|---|
+| FOUNDATIONS | M01 entities/architectures · M02 signals/processes · M03 FSMs · M04 testbenches |
+| DSP CORE | M05 fixed-point · M06 MAC/pipelining · M07 FIR · M08 IIR · M09 CIC · M10 CORDIC/FFT |
+| INTEGRATION | M11 CDC · M12 AXI4-Stream · M13 stimulus/DDS · M14 QPSK |
+| CAPSTONE | M15 resource-shared FSM-controlled filter |
+| EMBEDDED INTERFACES | M16 UART · M17 GPIO · M18 SPI · M19 I2C · M20 PWM |
+| ROADMAP | M21 2D convolution (declared, not built) |
+
+The stated goal is *teach VHDL by applying it*, and the existing shape
+honours that: nothing is taught as syntax for its own sake, and every
+module ends in something that runs.
+
+---
+
+## 2. Assessment of the requested topics
+
+Alex asked for: RTL, simulations, synthesis, timing analysis, high-speed
+interfaces, control logic design, image processing.
+
+### Already covered — don't add a module
+
+**RTL design** is not a topic, it is the register-transfer *level* at
+which M01–M20 are already written. Every exercise is RTL. A module
+called "RTL" would either repeat M01–M03 or become a style guide.
+→ *Better handled as a short reference page, not a module.*
+
+**Simulation** is M04, plus the run/waveform/analysis machinery that has
+been the last several sessions' work. What M04 does NOT cover is the
+*mechanics* of a simulator — delta cycles, the two-phase signal update,
+why `wait for 0 ns` is not a no-op. That is a real and commonly-missed
+gap, but it is one section inside M04, not a module.
+→ *Extend M04.*
+
+**Control logic design** is M03 (FSMs) plus M15 (FSM-controlled
+datapath). What is genuinely missing is the step up from *one* FSM to a
+controller sequencing a datapath with handshakes and back-pressure —
+which M12 touches from the interface side but never from the control
+side.
+→ *One new module, and it is a good one. See §3.*
+
+### Genuinely missing, and worth building
+
+**High-speed interfaces.** M16–M20 are all low-rate and single-ended.
+Nothing covers source-synchronous capture, DDR registers, SERDES,
+8b/10b, or elastic buffers. This is a real gap and simulable.
+
+**Image processing.** M21 is declared and unbuilt. It is also the best
+capstone the course could have: 2D convolution is a line-buffer problem,
+which forces memory architecture, streaming, and boundary handling all
+at once, and the analysis panel already knows how to compare against an
+ideal convolution.
+
+### Cannot be taught by this app as it stands
+
+**Synthesis** and **timing analysis** are the important exception, and I
+want to be direct about it rather than build something that pretends.
+
+Everything in this course runs `xvhdl` → `xelab` → `xsim`. That is
+*simulation*. Timing closure needs a different flow —
+`synth_design`, `report_timing`, `report_utilization` — which produces
+no VCD, has no notion of a testbench, and answers questions of the form
+"does this meet 100 MHz on this part" rather than "does this compute the
+right value".
+
+Three consequences worth stating plainly:
+
+1. **The helper cannot run it today.** Adding synthesis means a new
+   backend path, a target part, constraint files, and parsing timing
+   reports. That is comparable in size to everything built in Stage 2.
+2. **Runs are slow.** Synthesis of a small filter is tens of seconds to
+   minutes, against under ten for simulation. The whole "press RUN, see
+   the answer" rhythm changes.
+3. **Results are device-specific.** A timing number for a Zynq
+   UltraScale+ part means nothing on a Spartan-7. The course has so far
+   avoided device dependence entirely, which is why it works with no
+   board.
+
+This is worth doing *eventually* — an engineer who has never seen a
+timing report is missing something central — but it is a **stage of its
+own**, not a module, and it should be costed as such. Building the
+content without the flow would be teaching timing closure from prose,
+which is precisely the thing this course was built to avoid.
+
+---
+
+## 3. Recommended additions
+
+Ordered by value per effort. Each fits the existing shape: theory,
+two worked examples, coursework with a self-checking testbench, quiz.
+
+### A. M21 — 2D convolution / image processing *(already declared)*
+Line buffers, a 3×3 window, edge handling. Forces the student to think
+about memory rather than arithmetic for the first time. The analysis
+panel compares against an ideal 2D convolution with almost no new work.
+**The single strongest addition available.**
+
+### B. New — Datapath control & handshaking
+From one FSM to a controller: valid/ready back-pressure, stall
+propagation, flushing a pipeline, and why a `ready` that depends
+combinationally on `valid` deadlocks. Bridges M03/M12/M15, and is the
+skill that separates people who can write a filter from people who can
+integrate one.
+
+### C. New — Memory: RAM, ROM, FIFOs
+Inferring block RAM, why a registered read port matters, dual-port
+patterns, and a FIFO built properly with a full/empty distinction. This
+is a prerequisite for A and B that the course currently skips — M09 and
+M15 both quietly assume it.
+
+### D. New — Source-synchronous & high-speed I/O
+DDR registers, clock forwarding, an 8b/10b encoder, elastic buffering.
+Simulable end to end. Naturally extends the EMBEDDED INTERFACES group.
+
+### E. New — Arithmetic beyond MAC: division, square root, normalisation
+Non-restoring division and CORDIC-based magnitude. Fills the gap
+between M06 and M10 and is where fixed-point discipline stops being
+theoretical.
+
+### F. Later stage — Synthesis, utilisation & timing
+See §2. Needs helper work first. Would answer "your 8-tap filter used 3
+DSP48s and closed at 143 MHz", which nothing here can currently say.
+
+---
+
+## 4. Improving what exists
+
+Worth doing alongside, and cheaper than new modules:
+
+- **M04** — add delta cycles and the simulation scheduler. The most
+  commonly misunderstood thing in VHDL, currently absent.
+- **M05** — add rounding modes (truncate vs round-half-up vs
+  convergent). Stage 4's analysis makes truncation bias *visible* now,
+  so the module can finally show what it costs rather than assert it.
+- **M15** — the capstone predates the analysis panel and the stimulus
+  generator. It should end by characterising the design, not just
+  passing ten vectors.
+- **M10** — CORDIC and FFT in one module is too much. FFT deserves its
+  own, or should be demoted to a concepts appendix.
+- **Generated stimulus** currently reaches M07 and M08 only. M09, M14
+  and M21 would all benefit.
+
+---
+
+## 5. Proposed ordering
+
+The current numbering has grown by accretion — EMBEDDED INTERFACES sits
+after the capstone, which reads oddly. A defensible order:
+
+```
+FOUNDATIONS        01 entities  02 processes  03 FSMs  04 testbenches
+BUILDING BLOCKS    05 fixed-point  06 MAC/pipelining  NEW memory/FIFOs
+DSP CORE           07 FIR  08 IIR  09 CIC  10 CORDIC  NEW division/sqrt  NEW FFT
+CONTROL & FLOW     03.5→ NEW datapath control  11 CDC  12 AXI4-Stream
+INTERFACES         16 UART  17 GPIO  18 SPI  19 I2C  20 PWM  NEW high-speed I/O
+APPLICATIONS       13 stimulus  14 QPSK  21 image processing
+CAPSTONE           15 resource-shared filter (re-scoped to characterise)
+LATER              synthesis, utilisation & timing
+```
+
+**Renumbering is not free.** Module ids appear in `exercises.json`,
+progress records, generated file paths and 53 exercise keys. It is a
+mechanical change and the validator would catch mistakes, but existing
+progress would need migrating. Worth doing once, now, rather than after
+more modules exist — or not at all, if the current order doesn't
+actually bother you when using it.
+
+---
+
+## 6. What I'd recommend
+
+Build **C (memory/FIFOs)** → **B (datapath control)** → **A (image
+processing)**, in that order. They form a chain: image processing needs
+line buffers, which need memory; and it needs a controller, which needs
+handshaking. Doing them in this order means each is used by the next
+rather than sitting isolated.
+
+Defer **F (synthesis/timing)** until the content work is done, and treat
+it as its own stage with its own helper work.
+
+Do the §4 improvements opportunistically — M05's rounding section in
+particular is nearly free now that the analysis panel can show bias.
