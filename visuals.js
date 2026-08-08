@@ -2467,3 +2467,118 @@ VIZ_RENDERERS.buildFlow = function (root, cfg) {
 
   draw();
 };
+
+// ============================================================
+//  MODULE 5 (late addition) — rounding modes
+// ============================================================
+
+/* Truncation bias was asserted in prose for the whole life of this course.
+   This computes it. The three means at the bottom are exact — swept over
+   every representable input, not sampled — which is the difference
+   between "introduces a small systematic downward bias" and "-0.4688". */
+VIZ_RENDERERS.roundingModes = function (root, cfg) {
+  const DROP = 4;                    // 16 sub-steps between output codes
+  const STEP = 1 << DROP;
+  let raw = 6;                       // input, in 1/16ths of an output LSB
+
+  // The three modes, mirroring ex3_rounding_modes.vhd exactly.
+  const floorDiv = (v) => Math.floor(v / STEP);
+  const MODES = [
+    { key: "trunc", name: "truncate", colour: VIZ_COLORS.bad,
+      f: (v) => floorDiv(v) },
+    { key: "half", name: "round half up", colour: VIZ_COLORS.clk,
+      f: (v) => floorDiv(v + STEP / 2) },
+    { key: "conv", name: "convergent", colour: VIZ_COLORS.high,
+      f: (v) => floorDiv(v + STEP / 2 - 1 + (floorDiv(v) & 1 ? 1 : 0)) },
+  ];
+
+  // Mean error over every input across four output codes — enough to
+  // include both an even and an odd code, which is the whole point of
+  // convergent rounding.
+  const LO = -2 * STEP, HI = 2 * STEP - 1;
+  const bias = {};
+  MODES.forEach((m) => {
+    let sum = 0, n = 0;
+    for (let v = LO; v <= HI; v++) { sum += m.f(v) - v / STEP; n++; }
+    bias[m.key] = sum / n;
+  });
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const W = 560, H = 190, padL = 40, padR = 40;
+    const lo = -2, hi = 2;
+    const sx = (v) => padL + (v - lo) / (hi - lo) * (W - padL - padR);
+    const exact = raw / STEP;
+    const isTie = ((raw % STEP) + STEP) % STEP === STEP / 2;
+
+    let ticks = "";
+    for (let k = lo; k <= hi; k++) {
+      ticks += `<line x1="${sx(k)}" y1="54" x2="${sx(k)}" y2="66" stroke="${VIZ_COLORS.dim}"/>
+                <text x="${sx(k)}" y="82" class="viz-tick" text-anchor="middle">${k}</text>`;
+    }
+
+    // Where each mode lands. Stack the labels so coincident results
+    // stay readable rather than drawing on top of each other.
+    let marks = "";
+    MODES.forEach((m, i) => {
+      const y = 104 + i * 26;
+      const at = m.f(raw);
+      marks += `
+        <line x1="${sx(exact)}" y1="60" x2="${sx(at)}" y2="${y - 6}"
+              stroke="${m.colour}" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+        <circle cx="${sx(at)}" cy="${y}" r="4.5" fill="${m.colour}"/>
+        <text x="${padL - 8}" y="${y + 4}" class="viz-tick" text-anchor="end"
+              fill="${m.colour}">${m.name}</text>
+        <text x="${sx(at) + 10}" y="${y + 4}" class="viz-tick" fill="${m.colour}">${at}</text>`;
+    });
+
+    const row = (m) => {
+      const b = bias[m.key];
+      const barW = Math.abs(b) * 300;
+      return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0">
+        <span style="color:${m.colour};min-width:118px">${m.name}</span>
+        <span style="display:inline-block;height:9px;width:${barW.toFixed(1)}px;
+                     background:${m.colour};opacity:0.75"></span>
+        <span style="color:${VIZ_COLORS.dim}">${b >= 0 ? "+" : ""}${b.toFixed(4)} LSB</span>
+      </div>`;
+    };
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <line x1="${padL}" y1="60" x2="${W - padR}" y2="60"
+              stroke="${VIZ_COLORS.dim}" stroke-width="1.5"/>
+        ${ticks}
+        <line x1="${sx(exact)}" y1="26" x2="${sx(exact)}" y2="60"
+              stroke="${VIZ_COLORS.text}" stroke-width="1.5"/>
+        <circle cx="${sx(exact)}" cy="60" r="4" fill="${VIZ_COLORS.text}"/>
+        <text x="${sx(exact)}" y="20" class="viz-edge" text-anchor="middle"
+              fill="${VIZ_COLORS.text}">${exact.toFixed(4)}</text>
+        ${marks}
+      </svg>
+      <div class="viz-note">
+        ${isTie
+          ? `<b style="color:${VIZ_COLORS.warn}">Exactly halfway.</b> This is the only input where the
+             three modes are allowed to disagree about direction — round-half-up always goes up,
+             convergent goes to whichever neighbour is even.`
+          : `Not a tie, so every mode that rounds at all agrees. Slide to a <b>.5</b> to make them differ.`}
+        <div style="margin-top:10px">
+          <span style="color:${VIZ_COLORS.dim}">Mean error over every input across four output codes:</span>
+          ${MODES.map(row).join("")}
+        </div>
+        <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
+          Truncation is off by nearly half an LSB <em>on average</em>, downward, every sample — that is the
+          bias, and it is why it accumulates through a filter instead of averaging out. Convergent is exactly
+          zero because its ties cancel; round-half-up keeps a small positive residue from ties always going up.
+        </div>
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "input", min: -2 * STEP, max: 2 * STEP - 1, step: 1, value: raw,
+      fmt: (v) => (v / STEP).toFixed(4),
+      onChange: (v) => { raw = v; draw(); } },
+  ]);
+  draw();
+};

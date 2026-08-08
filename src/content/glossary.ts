@@ -289,6 +289,22 @@ const RAW: GlossaryEntry[] = [
     def: `Latching a new control value into the register actually used by logic ONLY at a safe boundary (e.g. a counter's wraparound), so a change arriving mid-cycle can't produce a corrupted, in-between output.`,
   },
 
+  {
+    term: "truncation (is floor)",
+    module: "m05",
+    def: `Dropping the low bits of a two's complement value rounds it toward <em>minus infinity</em>, not toward zero. Every value moves down, whatever its sign, so the error is a DC offset of about half an LSB rather than noise that cancels — which is why it accumulates through a filter instead of averaging out.`,
+  },
+  {
+    term: "round half up",
+    module: "m05",
+    def: `Add half an output LSB, then truncate. Errors cancel in pairs except at an exact midpoint, which has no partner and always rounds up — leaving a positive bias around <code>1/512</code> LSB. One adder, and enough for most FPGA DSP.`,
+  },
+  {
+    term: "convergent rounding",
+    module: "m05",
+    def: `Round-half-to-even: identical to round-half-up except that a tie goes to whichever neighbour is even, so ties cancel and the bias becomes exactly zero. What IEEE-754 floating point does by default. Worth the extra gate when errors accumulate over very many operations.`,
+  },
+
   /* ---- modules 21-27 ---- */
 
   {

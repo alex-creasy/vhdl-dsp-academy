@@ -99,6 +99,16 @@
     "top": "fixed_mult_round_tb",
     "snapshot": "mult_round_sim"
   },
+  "ex3_rounding_modes": {
+    "module": "05",
+    "label": "ex3 rounding modes",
+    "files": [
+      "modules/05-fixed-point/examples/ex3_rounding_modes.vhd",
+      "modules/05-fixed-point/examples/ex3_rounding_modes_tb.vhd"
+    ],
+    "top": "rounding_modes_tb",
+    "snapshot": "round_sim"
+  },
   "coursework_m05": {
     "module": "05",
     "label": "Module 5 coursework",

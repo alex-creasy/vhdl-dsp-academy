@@ -264,12 +264,32 @@ product_full <= a_s * b_s;`,
     { kind: "prose", html: `<p>Unlike addition, multiplication's bit growth is <em>exact</em> — no information is lost in the full-width
     product. The precision loss happens afterward, when you round that wide result back down to a usable width,
     which is exactly what Example 2 does.</p>` },
-    { kind: "heading", level: 2, text: "5.13 — Rounding vs truncation" },
+    { kind: "heading", level: 2, text: "5.13 — Rounding modes, and what each one costs" },
     { kind: "prose", html: `<p>Once you need to go from a wide result back to a narrower fixed width, you must decide what happens to the
-    extra low bits. <strong>Truncation</strong> (just dropping them) is simplest but introduces a small systematic
-    downward bias — repeated across a long chain of operations (like every tap of a filter, Module 7 onward), that
-    bias adds up. <strong>Round-half-up</strong> fixes this by adding half an output-LSB before dropping the extra
-    bits:</p>` },
+    extra low bits. There are three answers worth knowing, and they differ by well under one LSB on any single
+    value — which is precisely why the difference between them is easy to dismiss and expensive to ignore.</p>` },
+    { kind: "heading", level: 3, text: "Truncation — and the thing nobody tells you about it" },
+    { kind: "prose", html: `<p>Dropping the low bits is free: it is a bit-slice, no adder, no logic at all. What it does numerically is
+    less obvious. In two's complement, discarding low bits is <strong>floor</strong> — it rounds toward minus
+    infinity, <em>not</em> toward zero.</p>
+
+<p>That distinction matters more than it looks. If truncation chopped toward zero, positive values would round
+    down and negative values would round up, and over a signal that swings both ways the errors would largely
+    cancel. Floor does no such thing: <em>every</em> value moves down, by an average of half an LSB, regardless of
+    sign. That is a DC offset injected into your signal, not noise, and it does not average away no matter how
+    long you wait.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "A value a hair below zero truncates to −1",
+      html: `<p>Not to 0. A raw value of <code>-1</code> in Q9.7 is <code>-0.0078</code>, and truncating it gives
+      <code>-1</code> — a full output LSB away from where you expected. Anyone carrying intuition over from C's
+      integer division, which rounds toward zero, gets this wrong exactly once and remembers it. Example 3's
+      testbench checks it explicitly.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Round half up — one adder, most of the benefit" },
+    { kind: "prose", html: `<p>Add half an output LSB before flooring. Values below the midpoint still round down, values above round up,
+    and the errors now cancel almost perfectly:</p>` },
     {
       kind: "code",
       name: "round_half_up.vhd",
@@ -277,15 +297,49 @@ product_full <= a_s * b_s;`,
       source: `rounded_full <= product_full + to_signed(64, 16);  -- 64 = 2^6, half of the 7 bits being dropped
 result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but it's already rounded`,
     },
+    { kind: "prose", html: `<p>"Almost" is doing real work in that sentence. Every value except an exact midpoint has a partner on the
+    other side whose error is equal and opposite. The midpoint has no partner — it is equidistant from both
+    neighbours, and this rule always sends it up. So a small positive bias survives, about <code>1/512</code> of an
+    LSB with 8 bits dropped: roughly 250 times smaller than truncation's, and for most designs the end of the
+    story.</p>` },
+    { kind: "heading", level: 3, text: "Convergent rounding — for when it isn't" },
+    { kind: "prose", html: `<p>Also called round-half-to-even, and it is what IEEE-754 floating point does by default. Same as round-half-up
+    except at an exact midpoint, where it goes to whichever neighbour is <strong>even</strong>. Ties then go up
+    half the time and down half the time, and the last of the bias disappears — exactly zero, not approximately.</p>
+
+<p>The implementation is one gate more than round-half-up: add <em>one less</em> than half, then add 1 again only
+    when the code below the midpoint is odd. Example 3 has it in three lines.</p>` },
+    {
+      kind: "viz",
+      viz: "roundingModes",
+      config: {},
+      title: "INTERACTIVE — SLIDE TO A MIDPOINT AND WATCH THEM DISAGREE",
+      caption:
+        "Away from a tie all three modes that round at all agree; land exactly on a .5 and they split. The three means underneath are swept over every representable input rather than sampled, so they are exact — and truncation's is nearly half an LSB, downward, always.",
+    },
     {
       kind: "callout",
       tone: "note",
-      label: "You can now measure this, not just believe it",
-      html: `<p>Module 8's leaky integrator truncates on every sample. Run it with waveforms and the analysis panel
+      label: "You can measure this, not just believe it",
+      html: `<p>Example 3 below sweeps every input and accumulates each mode's total error, so the bias arrives as
+      three integers you can derive by hand: <code>-65280</code>, <code>+256</code>, <code>0</code>.</p>
+      <p>And Module 8's leaky integrator truncates on every sample. Run it with waveforms and the analysis panel
       reports a bias of about <strong>-0.9</strong> over six samples — negative, every time, never positive. That
-      is this section's "small systematic downward bias" as a number rather than a claim.</p>
-      <p>Then drive it with 512 samples of noise from the stimulus generator and watch what the bias does when the
-      error is fed back through the filter's own state rather than landing once.</p>`,
+      is this section's claim as a measurement, in a design you already built. Then drive it with 512 samples of
+      noise from the stimulus generator and watch what the bias does once the error is fed back through the
+      filter's own state rather than landing once.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "So which should you use?",
+      html: `<p>Truncate when the signal never crosses zero and a constant offset is harmless, or when you genuinely
+      cannot spare the adder — a decision, not a default. Round half up almost everywhere else. Reach for
+      convergent when errors accumulate over very many operations and the residual matters: long filter chains,
+      integrators, anything summing thousands of samples where <code>1/512</code> LSB per operation stops being
+      negligible.</p>
+      <p>The honest summary is that most FPGA DSP uses round-half-up and is fine. The reason to know all three is
+      to recognise the day the bias in your output is not a bug in your filter.</p>`,
     },
     { kind: "heading", level: 2, text: "5.14 — Saturation vs wraparound" },
     { kind: "prose", html: `<p>Recall Module 2's callout about <code>count_i + 1</code> silently wrapping on overflow — fine for a
@@ -373,6 +427,33 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
       see the rounded result land on 33, not 32, which is the round-half-up behaviour from section 5.6 actually
       doing something, not just a theoretical claim.`,
     },
+    { kind: "heading", level: 2, text: "Example 3 — Three rounding modes, and their measured bias" },
+    { kind: "prose", html: `<p>One entity, one 16-bit input, three 8-bit outputs: truncated, round-half-up, and convergent. Purely
+    combinational, which is what makes the next part possible.</p>` },
+    { kind: "code", file: "modules/05-fixed-point/examples/ex3_rounding_modes.vhd" },
+    { kind: "prose", html: `<p>The testbench does something the others in this course don't. It doesn't check individual results against a
+    table — it sweeps <strong>every</strong> input across two whole output codes and accumulates each mode's total
+    error, because bias is a property of a distribution and cannot be seen in any single sample. No rounding is ever
+    wrong by more than an LSB; the question is whether the errors cancel, and only the sum answers it.</p>` },
+    { kind: "code", file: "modules/05-fixed-point/examples/ex3_rounding_modes_tb.vhd" },
+    { kind: "run", exercise: "ex3_rounding_modes", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "Derive the three numbers before you run it",
+      html: `<p>Errors are counted in input units — 256ths of an output LSB — summed over <code>x = 0…511</code>.</p>
+      <ul>
+        <li><strong>Truncation: −65280.</strong> Every input rounds down by its own remainder, so per output code
+        the total is <code>−(0+1+…+255) = −32640</code>, twice over. That is a mean of <code>−0.498</code> LSB.</li>
+        <li><strong>Round half up: +256.</strong> Everything cancels in pairs except the exact midpoint, which
+        always goes up: <code>+128</code> per code.</li>
+        <li><strong>Convergent: 0.</strong> The midpoint goes down for the even code and up for the odd one, so
+        even that residue cancels. Exactly zero, which is why the testbench asserts it rather than allowing a
+        tolerance.</li>
+      </ul>
+      <p>Doing this on paper first is the point of the example. If the simulator disagrees with your arithmetic,
+      one of you is wrong and it is worth finding out which.</p>`,
+    },
   ],
 
   coursework: [
@@ -412,6 +493,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         { id: "posboundary", label: "exactly 127 does NOT incorrectly saturate" },
         { id: "possaturate", label: "sums above 127 correctly saturate to 127" },
         { id: "negsaturate", label: "sums below -128 correctly saturate to -128" },
+        { id: "floor", label: "I know that truncation is floor, not chop-toward-zero, and why that makes the bias systematic" },
+        { id: "bias", label: "I derived Example 3's three totals on paper before running it" },
       ],
     },
     {
@@ -470,6 +553,38 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "Truncation introduces a small systematic downward bias that accumulates across many operations, while rounding is roughly unbiased",
         "Truncation only affects the sign bit, never the magnitude",
         "This only matters for floating-point, never fixed-point",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In two's complement, dropping the low bits of a value rounds it which way?",
+      options: [
+        "Toward zero, like C's integer division",
+        "Toward minus infinity — it's floor, so EVERY value moves down regardless of sign, which is exactly why the bias is a DC offset rather than noise that cancels",
+        "To the nearest representable value",
+        "Toward zero for positives and away from zero for negatives",
+      ],
+      correct: 1,
+      explain:
+        "If it chopped toward zero, positive and negative errors would largely cancel over a signal that swings both ways. Floor gives them no chance to.",
+    },
+    {
+      q: "Round-half-up still leaves a tiny positive bias. Where does it come from?",
+      options: [
+        "From the adder overflowing on large values",
+        "From the exact midpoint, which has no partner on the other side to cancel against and always rounds up — about 1/512 LSB with 8 bits dropped",
+        "From negative values being handled differently",
+        "It doesn't; round-half-up is exactly unbiased",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does convergent (round-half-to-even) rounding do differently, and what does it buy?",
+      options: [
+        "It rounds everything toward even numbers, halving the output resolution",
+        "Only ties change: they go to whichever neighbour is even, so ties round up half the time and down half the time and the residual bias becomes exactly zero",
+        "It converges iteratively on the nearest value, taking several cycles",
+        "It rounds toward zero, which is cheaper in hardware",
       ],
       correct: 1,
     },
