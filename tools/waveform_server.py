@@ -114,11 +114,25 @@ MAX_SOURCE_BYTES = 1024 * 1024
 # ----------------------------------------------------------------------------
 
 def find_vivado_settings(explicit=None):
-    """Return a path to settings64.bat, or None if we should just try PATH."""
+    """Return a path to settings64.bat, or None if we should just try PATH.
+
+    "none" disables the search entirely and is not merely cosmetic. The
+    generated script runs `call settings64.bat` first, and that PREPENDS
+    Vivado's own bin to PATH -- which beats anything the caller put at
+    the front of PATH beforehand. So a test that installs a mock
+    toolchain on PATH still gets the real xvhdl, and popping
+    WAVEFORM_VIVADO_SETTINGS from the environment does not help because
+    waveform_config.json is consulted next and points at the real
+    install. There has to be a way to say "use PATH and nothing else".
+    """
     if explicit:
+        if str(explicit).lower() == "none":
+            return None
         return explicit if os.path.exists(explicit) else None
 
     env = os.environ.get("WAVEFORM_VIVADO_SETTINGS")
+    if env and env.lower() == "none":
+        return None
     if env and os.path.exists(env):
         return env
 
@@ -1058,7 +1072,9 @@ def main():
     ap = argparse.ArgumentParser(description="Local helper for the Waveform VHDL & DSP Academy app.")
     ap.add_argument("--port", type=int, default=8756)
     ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--vivado-settings", default=None)
+    ap.add_argument("--vivado-settings", default=None,
+                    help='path to settings64.bat, or "none" to skip it and '
+                         "use whatever is already on PATH")
     ap.add_argument("--ghdl", default=None, help="path to a ghdl executable")
     ap.add_argument("--backend", choices=["vivado", "ghdl"], default=None,
                     help="force a simulator instead of auto-detecting")

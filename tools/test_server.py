@@ -209,19 +209,29 @@ def _make_mock_toolchain_windows(path):
             ":rloop\r\n"
             'if "%~1"=="" goto rdone\r\n'
             'set "arg=%~1"\r\n'
-            'if "%arg:~0,6%"=="--vcd=" call :writevcd "%arg:~6%"\r\n'
+            'if not "%arg:~0,6%"=="--vcd=" goto rnext\r\n'
+            # The argument arrives as --vcd="C:\path\out.vcd". %~1 only
+            # strips quotes that SURROUND the whole token, and here the
+            # first character is '-', so the quotes survive in the middle
+            # and %arg:~6% still carries them. Re-quoting that produced
+            # ""C:\path\out.vcd"", the redirect failed, ghdl.bat exited
+            # 1, and the run came back as an error with no VCD and no
+            # PASS lines -- four separate-looking failures from one
+            # quoting mistake. Strip every quote instead, and write the
+            # file inline so there is no second round of quoting at all.
+            "set vcdfile=%arg:~6%\r\n"
+            'set vcdfile=%vcdfile:"=%\r\n'
+            '> "%vcdfile%" echo $date today $end\r\n'
+            '>>"%vcdfile%" echo $version mock $end\r\n'
+            '>>"%vcdfile%" echo $enddefinitions $end\r\n'
+            '>>"%vcdfile%" echo #0\r\n'
+            ":rnext\r\n"
             "shift\r\n"
             "goto rloop\r\n"
             ":rdone\r\n"
             "echo PASS: v1\r\n"
             "echo PASS: v2\r\n"
             "echo ALL TESTS PASSED (2/2)\r\n"
-            "exit /b 0\r\n"
-            ":writevcd\r\n"
-            '> "%~1" echo $date today $end\r\n'
-            '>>"%~1" echo $version mock $end\r\n'
-            '>>"%~1" echo $enddefinitions $end\r\n'
-            '>>"%~1" echo #0\r\n'
             "exit /b 0\r\n",
     }
     for name, body in tools.items():
@@ -431,6 +441,29 @@ def test_backend_selection_and_scripts():
     check("nothing available -> none",
           ws.choose_backend(None, None) is None or ws.vivado_available_on_path())
 
+    print("\n[6b] settings lookup can be disabled")
+    # This is what stops `call settings64.bat` from prepending a real
+    # Vivado to PATH and shadowing a mock. If it regresses, the whole
+    # mock toolchain silently stops being used.
+    real = os.path.join(ROOT, "waveform_config.json")
+    check('explicit "none" wins over everything',
+          ws.find_vivado_settings("none") is None)
+    check('"NONE" is case-insensitive',
+          ws.find_vivado_settings("NONE") is None)
+    old_env = os.environ.get("WAVEFORM_VIVADO_SETTINGS")
+    try:
+        os.environ["WAVEFORM_VIVADO_SETTINGS"] = "none"
+        check('env "none" disables the config-file fallback',
+              ws.find_vivado_settings() is None,
+              "waveform_config.json present: %s" % os.path.exists(real))
+    finally:
+        if old_env is None:
+            os.environ.pop("WAVEFORM_VIVADO_SETTINGS", None)
+        else:
+            os.environ["WAVEFORM_VIVADO_SETTINGS"] = old_env
+    check("a nonexistent explicit path is still None",
+          ws.find_vivado_settings(os.path.join(ROOT, "no-such-settings.bat")) is None)
+
     print("\n[7] ghdl script generation")
     orig_win = ws.IS_WINDOWS
     try:
@@ -540,7 +573,12 @@ def test_ghdl_end_to_end(mock_dir):
     base = "http://127.0.0.1:%d" % port
     env = dict(os.environ)
     env["PATH"] = mock_dir + os.pathsep + env.get("PATH", "")
-    env.pop("WAVEFORM_VIVADO_SETTINGS", None)
+    # Not pop -- "none". Popping only clears the environment; the helper
+    # then falls back to waveform_config.json, which on a real machine
+    # points at a real Vivado. The generated script's `call settings64.bat`
+    # then prepends Vivado's bin to PATH and beats the mock directory we
+    # so carefully put first. "none" is the only way to say "PATH only".
+    env["WAVEFORM_VIVADO_SETTINGS"] = "none"
 
     proc = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
@@ -799,7 +837,12 @@ def main():
 
     env = dict(os.environ)
     env["PATH"] = mock + os.pathsep + env.get("PATH", "")
-    env.pop("WAVEFORM_VIVADO_SETTINGS", None)
+    # Not pop -- "none". Popping only clears the environment; the helper
+    # then falls back to waveform_config.json, which on a real machine
+    # points at a real Vivado. The generated script's `call settings64.bat`
+    # then prepends Vivado's bin to PATH and beats the mock directory we
+    # so carefully put first. "none" is the only way to say "PATH only".
+    env["WAVEFORM_VIVADO_SETTINGS"] = "none"
 
     print("Starting helper on port %d with a mock toolchain...\n" % PORT)
     proc = subprocess.Popen(
