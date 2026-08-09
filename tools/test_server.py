@@ -143,6 +143,13 @@ def _make_mock_toolchain_windows(path):
         same inside a parenthesised block would expand before the set.
     """
     tools = {
+        # NOTE: this loop over %1 is only safe because none of xvhdl's
+        # arguments contain '='. cmd.exe splits batch parameters on '='
+        # as well as on spaces, so `--std=08` would arrive as two
+        # separate arguments and the second would be mistaken for a
+        # filename. If a future exercise passes an '='-bearing flag
+        # here, switch to the `for %%A in (%*)` form used by ghdl.bat
+        # below -- `for` does not split on '='.
         "xvhdl.bat":
             "@echo off\r\n"
             "echo MOCK xvhdl\r\n"
@@ -179,6 +186,41 @@ def _make_mock_toolchain_windows(path):
             ":crashmode\r\n"
             "echo ERROR: [XSIM 43-3238] elaboration failed\r\n"
             "exit /b 2\r\n",
+        # ghdl is the one mock whose arguments contain '=' (--std=08,
+        # --workdir=., --vcd=PATH), and that is why it needs a different
+        # shape from the three above.
+        #
+        # cmd.exe splits batch parameters on '=' as well as on spaces.
+        # So `ghdl.bat -a --std=08 ...` does NOT give %1="--std=08"; it
+        # gives %1="--std" and %2="08". A loop over %1 skipped "--std"
+        # as a flag and then tried to open a file called "08" -- which
+        # is precisely what the transcript said, once it was printed:
+        #     error: cannot open 08
+        # /bin/sh does not split on '=', so the POSIX mock never showed
+        # this and neither did xvhdl/xelab/xsim, none of whose arguments
+        # contain an '='.
+        #
+        # The fix deliberately does NOT depend on whether '=' splits.
+        #
+        # My first instinct was to iterate with `for %%A in (%*)` on the
+        # belief that `for` keeps '='-bearing tokens whole. I am not
+        # certain enough of that to spend another round trip on it, and
+        # this whole thread is a lesson in what guessing at semantics
+        # costs. So: classify tokens by what they LOOK like instead of
+        # by position, and the question stops mattering.
+        #
+        #   * a source file is a token ending in .vhd
+        #   * the VCD target is a token ending in .vcd
+        #
+        # If cmd splits --vcd=C:\out.vcd, the path arrives as its own
+        # clean token ending in .vcd. If it does not split, the token is
+        # --vcd=C:\out.vcd, which also ends in .vcd, and the leading
+        # --vcd= is stripped. Both readings work. Everything else --
+        # --std, 08, --workdir, ., the top entity -- is simply ignored,
+        # so no stray token can ever be mistaken for a filename again.
+        #
+        # Iteration is the shift loop, which xvhdl.bat proves works on
+        # this machine; '=' splitting just yields extra harmless tokens.
         "ghdl.bat":
             "@echo off\r\n"
             'set "ghdl_mode=%~1"\r\n'
@@ -189,46 +231,45 @@ def _make_mock_toolchain_windows(path):
             "exit /b 0\r\n"
             ":analyse\r\n"
             "echo MOCK ghdl analyse\r\n"
+            'set "amiss="\r\n'
             ":aloop\r\n"
-            'if "%~1"=="" exit /b 0\r\n'
-            'set "arg=%~1"\r\n'
-            'if "%arg:~0,2%"=="--" goto anext\r\n'
-            'if not exist "%~1" goto amissing\r\n'
-            "echo analysed %~1\r\n"
+            'if "%~1"=="" goto adone\r\n'
+            'set "f=%~1"\r\n'
+            'if not "%f:~-4%"==".vhd" goto anext\r\n'
+            'if exist "%f%" goto anaok\r\n'
+            "echo error: cannot open %f%\r\n"
+            'set "amiss=1"\r\n'
+            "goto anext\r\n"
+            ":anaok\r\n"
+            "echo analysed %f%\r\n"
             ":anext\r\n"
             "shift\r\n"
             "goto aloop\r\n"
-            ":amissing\r\n"
-            "echo error: cannot open %~1\r\n"
-            "exit /b 1\r\n"
+            ":adone\r\n"
+            "if defined amiss exit /b 1\r\n"
+            "exit /b 0\r\n"
             ":elaborate\r\n"
             "echo MOCK ghdl elaborate\r\n"
             "exit /b 0\r\n"
             ":run\r\n"
             "echo MOCK ghdl run\r\n"
+            'set "vcdfile="\r\n'
             ":rloop\r\n"
             'if "%~1"=="" goto rdone\r\n'
-            'set "arg=%~1"\r\n'
-            'if not "%arg:~0,6%"=="--vcd=" goto rnext\r\n'
-            # The argument arrives as --vcd="C:\path\out.vcd". %~1 only
-            # strips quotes that SURROUND the whole token, and here the
-            # first character is '-', so the quotes survive in the middle
-            # and %arg:~6% still carries them. Re-quoting that produced
-            # ""C:\path\out.vcd"", the redirect failed, ghdl.bat exited
-            # 1, and the run came back as an error with no VCD and no
-            # PASS lines -- four separate-looking failures from one
-            # quoting mistake. Strip every quote instead, and write the
-            # file inline so there is no second round of quoting at all.
-            "set vcdfile=%arg:~6%\r\n"
-            'set vcdfile=%vcdfile:"=%\r\n'
-            '> "%vcdfile%" echo $date today $end\r\n'
-            '>>"%vcdfile%" echo $version mock $end\r\n'
-            '>>"%vcdfile%" echo $enddefinitions $end\r\n'
-            '>>"%vcdfile%" echo #0\r\n'
+            'set "a=%~1"\r\n'
+            'if not "%a:~-4%"==".vcd" goto rnext\r\n'
+            'set "vcdfile=%a%"\r\n'
+            'if "%a:~0,6%"=="--vcd=" set "vcdfile=%a:~6%"\r\n'
             ":rnext\r\n"
             "shift\r\n"
             "goto rloop\r\n"
             ":rdone\r\n"
+            "if not defined vcdfile goto rpass\r\n"
+            '> "%vcdfile%" echo $date today $end\r\n'
+            '>>"%vcdfile%" echo $version mock $end\r\n'
+            '>>"%vcdfile%" echo $enddefinitions $end\r\n'
+            '>>"%vcdfile%" echo #0\r\n'
+            ":rpass\r\n"
             "echo PASS: v1\r\n"
             "echo PASS: v2\r\n"
             "echo ALL TESTS PASSED (2/2)\r\n"
@@ -797,6 +838,69 @@ def test_manifest_reload():
         os.utime(path, None)
 
 
+def test_mock_arg_classification():
+    """The Windows ghdl mock must work whether or not cmd splits on '='.
+
+    cmd.exe splits batch parameters on '=' as well as spaces, so
+    `--std=08` arrives as %1="--std", %2="08". That cost four failures
+    and two wrong diagnoses. The mock now classifies tokens by suffix
+    rather than by position, which makes the splitting question moot --
+    but "makes it moot" is a claim, and claims in this area are exactly
+    what has been wrong twice. So check it against BOTH tokenisations.
+
+    This models the rule rather than running cmd, so it is honest about
+    what it proves: that the classification is sound under either
+    reading. It cannot prove cmd's batch syntax is valid -- only a
+    Windows run does that.
+    """
+    print("\n[12] the ghdl mock's argument rule survives '=' splitting")
+
+    argv = ["-a", "--std=08", "--workdir=.", r"C:\p\a.vhd", r"C:\p\b.vhd"]
+    run_argv = ["-r", "--std=08", "--workdir=.", "mux4to1_tb", r'--vcd="C:\w\o.vcd"']
+
+    def split_on_eq(args):
+        out = []
+        for a in args:
+            out.extend(a.split("=") if "=" in a else [a])
+        return out
+
+    def dequote(tok):
+        return tok.replace('"', "")
+
+    def sources(tokens):                       # mirrors :aloop
+        return [t for t in map(dequote, tokens) if t[-4:].lower() == ".vhd"]
+
+    def vcd(tokens):                           # mirrors :rloop
+        found = None
+        for t in map(dequote, tokens):
+            if t[-4:].lower() != ".vcd":
+                continue
+            found = t[6:] if t[:6] == "--vcd=" else t
+        return found
+
+    for label, tok in (("split on '='", split_on_eq), ("no split", list)):
+        check("%s: both .vhd sources found, nothing else" % label,
+              sources(tok(argv)) == [r"C:\p\a.vhd", r"C:\p\b.vhd"],
+              repr(sources(tok(argv))))
+        check("%s: the VCD path is recovered cleanly" % label,
+              vcd(tok(run_argv)) == r"C:\w\o.vcd", repr(vcd(tok(run_argv))))
+        # The token that actually broke it.
+        check("%s: '08' is not mistaken for a source" % label,
+              "08" not in sources(tok(argv)))
+
+    # And the generated batch must really implement that rule, or the
+    # model above is testing something the mock does not do.
+    d = tempfile.mkdtemp()
+    _make_mock_toolchain_windows(d)
+    bat = open(os.path.join(d, "ghdl.bat"), encoding="utf-8").read()
+    check("the .bat classifies sources by the .vhd suffix",
+          '"%f:~-4%"==".vhd"' in bat)
+    check("the .bat classifies the VCD by the .vcd suffix",
+          '"%a:~-4%"==".vcd"' in bat)
+    check("the .bat still strips a --vcd= prefix if one survives",
+          '"%a:~0,6%"=="--vcd="' in bat)
+
+
 def test_stimulus_verdict():
     """A stimulus sweep is judged on whether it RAN, not on a pass count.
 
@@ -974,6 +1078,7 @@ def main():
     # server tests so a mock-toolchain failure surfaces first.
     test_backend_selection_and_scripts()
     test_ghdl_end_to_end(mock)
+    test_mock_arg_classification()
     test_stimulus_verdict()
 
     print("\n%s" % ("All server tests passed." if not failures
