@@ -53,19 +53,44 @@ begin
         variable even_ok, odd_ok, rate_ok : boolean := true;
         variable got : int_array(0 to 5) := (others => 0);
         variable n, gap, last : integer;
+        variable stalled : boolean := false;
+
+        -- A testbench must never be able to wait forever. Every loop
+        -- below that waits on a DUT signal carries a clock budget, and
+        -- exceeding it is reported as a failure rather than silently
+        -- spinning.
+        --
+        -- This is not hypothetical. `harvest` used to be `while k < count`
+        -- with no budget, and k only advances when y_valid fires -- so on
+        -- the coursework SKELETON, where y_valid never asserts because
+        -- the logic is yours to write, it looped until the runner killed
+        -- it 180 seconds later. The condition looked bounded and was not.
+        -- 60 clocks is ~7x the longest legitimate wait (six outputs at
+        -- one per two inputs).
+        constant HARVEST_BUDGET : integer := 60;
+        constant VALID_BUDGET   : integer := 40;
 
         -- Collect the next `count` valid outputs.
         procedure harvest(count : integer) is
-            variable k : integer := 0;
+            variable k     : integer := 0;
+            variable clocks : integer := 0;
         begin
-            while k < count loop
+            while k < count and clocks < HARVEST_BUDGET loop
                 wait until rising_edge(clk); wait for 1 ns;
+                clocks := clocks + 1;
                 if y_valid = '1' then
                     got(k) := to_integer(signed(y_out));
                     k := k + 1;
                 end if;
                 x_in <= std_logic_vector(to_signed(0, W));
             end loop;
+            if k < count then
+                report "FAIL: y_valid asserted " & integer'image(k) & " time(s) in " &
+                       integer'image(HARVEST_BUDGET) & " clocks, expected " &
+                       integer'image(count) & ". The decimator is producing no " &
+                       "outputs -- check that y_valid is driven." severity error;
+                stalled := true;
+            end if;
         end procedure;
 
         -- Reset before each test rather than just running zeros through.
@@ -141,12 +166,22 @@ begin
         for i in 1 to 30 loop
             wait until rising_edge(clk); wait for 1 ns;
         end loop;
-        -- Wait for a valid, then read it.
-        while y_valid /= '1' loop
+        -- Wait for a valid, then read it -- but not forever. Same budget
+        -- discipline as harvest: an unfinished design never asserts
+        -- y_valid, and without the counter this spun until the runner
+        -- killed the simulation.
+        n := 0;
+        while y_valid /= '1' and n < VALID_BUDGET loop
             wait until rising_edge(clk); wait for 1 ns;
+            n := n + 1;
         end loop;
 
-        if abs(to_integer(signed(y_out)) - A) <= 5 then
+        if y_valid /= '1' then
+            report "FAIL: y_valid never asserted within " &
+                   integer'image(VALID_BUDGET) & " clocks of a steady DC input"
+                   severity error;
+            fail_count := fail_count + 1;
+        elsif abs(to_integer(signed(y_out)) - A) <= 5 then
             report "PASS: DC gain is still unity after decimation - " &
                    integer'image(to_integer(signed(y_out))) & "/" & integer'image(A);
             pass_count := pass_count + 1;
@@ -177,6 +212,13 @@ begin
         else
             report "FAIL: got " & integer'image(n) & " outputs from 20 inputs" &
                    " - the rate is wrong" severity error;
+            fail_count := fail_count + 1;
+        end if;
+
+        -- A harvest that timed out has already reported why; make sure it
+        -- also counts, so the headline verdict can never say PASS after
+        -- the DUT produced nothing at all.
+        if stalled then
             fail_count := fail_count + 1;
         end if;
 

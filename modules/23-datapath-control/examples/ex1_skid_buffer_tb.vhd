@@ -43,17 +43,38 @@ begin
                   out_valid => out_valid, out_ready => out_ready, out_data => out_data);
 
     -- Producer: offer 1..N, one at a time, waiting for each to be taken.
+    --
+    -- Both waits below are bounded. Neither budget is ever reached by a
+    -- working skid buffer -- N=12 items at 2-ready-in-5 is about 30
+    -- clocks -- but an unfinished or broken DUT that never raises
+    -- in_ready would otherwise spin here forever, and "forever" in a
+    -- testbench means the simulation never ends and the runner has to
+    -- kill it minutes later with nothing useful to show for it. A
+    -- bounded wait turns that into an instant, specific complaint.
     producer: process
+        constant ACCEPT_BUDGET : integer := 200;   -- clocks per item
+        variable guard : integer;
     begin
         in_valid <= '0';
-        wait until running = '1';
+        -- VHDL's own timeout clause: same semantics as before, plus a cap.
+        wait until running = '1' for 2 us;
         for i in 1 to N loop
             in_data  <= std_logic_vector(to_unsigned(i, DW));
             in_valid <= '1';
             -- Spin until an edge where the DUT says it accepted.
+            guard := 0;
             loop
                 wait until rising_edge(clk);
                 exit when in_ready = '1';
+                guard := guard + 1;
+                if guard >= ACCEPT_BUDGET then
+                    report "FAIL: in_ready never asserted for item " &
+                           integer'image(i) & " within " &
+                           integer'image(ACCEPT_BUDGET) & " clocks - the DUT " &
+                           "is not accepting data" severity error;
+                    in_valid <= '0';
+                    wait;
+                end if;
             end loop;
             sent_count <= sent_count + 1;
         end loop;

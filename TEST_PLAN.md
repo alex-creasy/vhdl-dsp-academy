@@ -50,7 +50,7 @@ for months. This is the first time anything has compiled all of them.
 run_all.bat --skeletons
 ```
 
-**Expect:** the same 45 pass, and ~36 skeletons FAIL.
+**Expect:** the same 45 pass, and ~36 skeletons FAIL. Allow ~15 minutes.
 
 **That is correct.** A skeleton has its logic removed for you to fill in,
 so failing is its job. What I am looking for is the difference between:
@@ -61,6 +61,17 @@ so failing is its job. What I am looking for is the difference between:
   file does not even compile
 
 Only report the second kind. If you see any, paste them.
+
+**Also report anything that takes much longer than ~15s.** A skeleton
+that sits for 180s and then reports is not failing, it is *hanging* —
+its testbench is waiting for a signal the unfinished design never
+drives, and the runner is killing it on the timeout. Two of those are
+worth a look regardless of the verdict:
+
+- `coursework_m20` and `coursework_m25` came back in **2.6s and 2.8s**,
+  which is too fast to have simulated anything. That is the signature of
+  a file that does not compile — the same signature `ex1_fft4` had. I
+  have not seen their transcripts.
 
 ### A3. Check the analysis captions against real waveforms
 

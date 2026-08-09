@@ -45,16 +45,33 @@ begin
                   in_valid => in_valid, in_ready => in_ready, in_data => in_data,
                   out_valid => out_valid, out_ready => out_ready, out_data => out_data);
 
+    -- Both waits are bounded. A skeleton that never raises in_ready would
+    -- otherwise spin here forever: the simulation would never end, and the
+    -- runner would kill it minutes later with nothing to show. A budget
+    -- turns that into an instant, specific complaint. 200 clocks per item
+    -- is roughly 7x what a working design needs.
     producer: process
+        constant ACCEPT_BUDGET : integer := 200;
+        variable guard : integer;
     begin
         in_valid <= '0';
-        wait until running = '1';
+        wait until running = '1' for 2 us;
         for i in 1 to N loop
             in_data  <= std_logic_vector(to_unsigned(i, DW));
             in_valid <= '1';
+            guard := 0;
             loop
                 wait until rising_edge(clk);
                 exit when in_ready = '1';
+                guard := guard + 1;
+                if guard >= ACCEPT_BUDGET then
+                    report "FAIL: in_ready never asserted for item " &
+                           integer'image(i) & " within " &
+                           integer'image(ACCEPT_BUDGET) & " clocks - the DUT " &
+                           "is not accepting data" severity error;
+                    in_valid <= '0';
+                    wait;
+                end if;
             end loop;
         end loop;
         in_valid <= '0';
