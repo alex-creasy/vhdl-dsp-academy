@@ -39,6 +39,14 @@ BASE = "http://127.0.0.1:%d" % PORT
 failures = []
 
 
+# The mock's filename differs by platform: cmd.exe resolves a bare
+# command name through PATHEXT, so an extensionless file is not merely
+# unrunnable, it is invisible -- PATH lookup walks straight past it to
+# whatever real tool sits further down. Anything naming a mock by hand
+# must use this rather than a bare "ghdl".
+MOCK_GHDL = "ghdl.bat" if os.name == "nt" else "ghdl"
+
+
 def check(name, cond, detail=""):
     if cond:
         print("  ok    %s" % name)
@@ -48,7 +56,32 @@ def check(name, cond, detail=""):
 
 
 def make_mock_toolchain(path):
+    """Write fake xvhdl/xelab/xsim/ghdl onto a directory we put first on PATH.
+
+    THIS MUST BE PLATFORM-CORRECT, and for a long time it was not. The
+    mocks were `#!/bin/sh` scripts with no file extension, which cmd.exe
+    cannot execute and -- crucially -- will not even find, because Windows
+    resolves a bare command name through PATHEXT and an extensionless file
+    matches nothing in it.
+
+    The failure that caused was not "the mock did not run". It was much
+    worse: cmd.exe skipped past the mock directory entirely and found the
+    user's REAL xvhdl.bat further down PATH. So on Windows this suite
+    silently drove a genuine Vivado toolchain, pointed it at a coursework
+    SKELETON whose logic has deliberately been removed, and reported the
+    resulting honest failure as a broken server. Every Windows run has
+    been doing that; the suite has never once passed on the only platform
+    this project targets.
+
+    So: .bat on Windows, /bin/sh elsewhere. assert_mock_was_used() below
+    checks the mock actually ran, so if this ever silently falls through
+    to a real toolchain again it says so in one line instead of producing
+    seven confusing failures.
+    """
     os.makedirs(path, exist_ok=True)
+    if os.name == "nt":
+        _make_mock_toolchain_windows(path)
+        return
     tools = {
         "xvhdl": '#!/bin/sh\necho "MOCK xvhdl"\nfor f in "$@"; do\n'
                  '  [ "$f" = "--2008" ] && continue\n'
@@ -95,6 +128,122 @@ def make_mock_toolchain(path):
         with open(p, "w", newline="\n") as fh:
             fh.write(body)
         os.chmod(p, 0o755)
+
+
+def _make_mock_toolchain_windows(path):
+    """The same four mocks as .bat files, for cmd.exe.
+
+    Batch quirks that matter here, because each one silently produces
+    the wrong thing rather than an error:
+      * `echo ALL TESTS PASSED (2/2)` must NOT sit inside a parenthesised
+        block -- the ')' would close the block early. Hence `exit /b` and
+        flat control flow rather than if/else blocks.
+      * `%~1` strips surrounding quotes, which is what we want for paths.
+      * Variables set on one line and read on the next are fine, but the
+        same inside a parenthesised block would expand before the set.
+    """
+    tools = {
+        "xvhdl.bat":
+            "@echo off\r\n"
+            "echo MOCK xvhdl\r\n"
+            ":loop\r\n"
+            'if "%~1"=="" exit /b 0\r\n'
+            'if "%~1"=="--2008" goto next\r\n'
+            'if not exist "%~1" goto missing\r\n'
+            "echo Compiling %~1\r\n"
+            ":next\r\n"
+            "shift\r\n"
+            "goto loop\r\n"
+            ":missing\r\n"
+            "echo ERROR: cannot open %~1\r\n"
+            "exit /b 1\r\n",
+        "xelab.bat":
+            "@echo off\r\n"
+            "echo MOCK xelab\r\n"
+            "echo Built simulation snapshot\r\n"
+            "exit /b 0\r\n",
+        "xsim.bat":
+            "@echo off\r\n"
+            "echo MOCK xsim\r\n"
+            'if "%MOCK_MODE%"=="fail" goto failmode\r\n'
+            'if "%MOCK_MODE%"=="crash" goto crashmode\r\n'
+            "echo PASS: v1\r\n"
+            "echo PASS: v2\r\n"
+            "echo ALL TESTS PASSED (2/2)\r\n"
+            "exit /b 0\r\n"
+            ":failmode\r\n"
+            "echo PASS: v1\r\n"
+            "echo FAIL: v2 expected=7 got=3\r\n"
+            "echo TESTS FAILED: 1 failing\r\n"
+            "exit /b 0\r\n"
+            ":crashmode\r\n"
+            "echo ERROR: [XSIM 43-3238] elaboration failed\r\n"
+            "exit /b 2\r\n",
+        "ghdl.bat":
+            "@echo off\r\n"
+            'set "ghdl_mode=%~1"\r\n'
+            "shift\r\n"
+            'if "%ghdl_mode%"=="-a" goto analyse\r\n'
+            'if "%ghdl_mode%"=="-e" goto elaborate\r\n'
+            'if "%ghdl_mode%"=="-r" goto run\r\n'
+            "exit /b 0\r\n"
+            ":analyse\r\n"
+            "echo MOCK ghdl analyse\r\n"
+            ":aloop\r\n"
+            'if "%~1"=="" exit /b 0\r\n'
+            'set "arg=%~1"\r\n'
+            'if "%arg:~0,2%"=="--" goto anext\r\n'
+            'if not exist "%~1" goto amissing\r\n'
+            "echo analysed %~1\r\n"
+            ":anext\r\n"
+            "shift\r\n"
+            "goto aloop\r\n"
+            ":amissing\r\n"
+            "echo error: cannot open %~1\r\n"
+            "exit /b 1\r\n"
+            ":elaborate\r\n"
+            "echo MOCK ghdl elaborate\r\n"
+            "exit /b 0\r\n"
+            ":run\r\n"
+            "echo MOCK ghdl run\r\n"
+            ":rloop\r\n"
+            'if "%~1"=="" goto rdone\r\n'
+            'set "arg=%~1"\r\n'
+            'if "%arg:~0,6%"=="--vcd=" call :writevcd "%arg:~6%"\r\n'
+            "shift\r\n"
+            "goto rloop\r\n"
+            ":rdone\r\n"
+            "echo PASS: v1\r\n"
+            "echo PASS: v2\r\n"
+            "echo ALL TESTS PASSED (2/2)\r\n"
+            "exit /b 0\r\n"
+            ":writevcd\r\n"
+            '> "%~1" echo $date today $end\r\n'
+            '>>"%~1" echo $version mock $end\r\n'
+            '>>"%~1" echo $enddefinitions $end\r\n'
+            '>>"%~1" echo #0\r\n'
+            "exit /b 0\r\n",
+    }
+    for name, body in tools.items():
+        with open(os.path.join(path, name), "w", newline="") as fh:
+            fh.write(body)
+
+
+def assert_mock_was_used(transcript, tool="MOCK"):
+    """Fail loudly if a real toolchain answered instead of the mock.
+
+    Without this the symptom is a scatter of unrelated-looking assertion
+    failures -- wrong verdict, zero passes, no VCD -- and nothing pointing
+    at the actual cause, which is that PATH resolution picked someone
+    else's binary. Ask the direct question instead.
+    """
+    used_mock = tool in (transcript or "")
+    check("the MOCK toolchain answered, not a real one", used_mock,
+          "transcript has no %r marker -- PATH resolution found a real "
+          "tool instead of the mock, so everything below is testing the "
+          "wrong thing. First 200 chars: %r"
+          % (tool, (transcript or "")[:200]))
+    return used_mock
 
 
 def post(body, timeout=20):
@@ -299,6 +448,13 @@ def test_backend_selection_and_scripts():
         check("windows ext", ext == ".bat", ext)
         check("windows guards each step", w.count("if errorlevel 1 exit /b 1") == 2, w)
         check("windows uses CRLF", "\r\n" in w)
+        # Every invocation must go through "call". A .bat/.cmd ghdl
+        # wrapper invoked without it never returns control, so the
+        # script would stop after analysis and elaboration would
+        # silently never happen -- an absence, which is the hardest
+        # kind of bug to notice from a transcript.
+        check("windows calls ghdl rather than jumping to it",
+              w.count("call ") == 3, w)
     finally:
         ws.IS_WINDOWS = orig_win
 
@@ -389,7 +545,7 @@ def test_ghdl_end_to_end(mock_dir):
     proc = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
          "--port", str(port), "--no-browser",
-         "--backend", "ghdl", "--ghdl", os.path.join(mock_dir, "ghdl")],
+         "--backend", "ghdl", "--ghdl", os.path.join(mock_dir, MOCK_GHDL)],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     try:
@@ -417,6 +573,7 @@ def test_ghdl_end_to_end(mock_dir):
             data=json.dumps({"key": "ex2_mux4to1", "waveform": True}).encode(),
             headers={"Content-Type": "application/json"})
         res = json.load(urllib.request.urlopen(req, timeout=30))
+        assert_mock_was_used(res.get("transcript"), "MOCK ghdl")
         check("ghdl run passes", res.get("verdict") == "pass", res.get("verdict"))
         check("result names the backend", res.get("backend") == "ghdl", res.get("backend"))
         check("counts passes", res.get("passes") == 2, res.get("passes"))
@@ -699,6 +856,12 @@ def main():
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m01"})
+        # Before anything else: did OUR toolchain run? On Windows the
+        # extensionless mocks were invisible to cmd.exe and the real
+        # Vivado answered instead, against a skeleton with its logic
+        # removed -- so this reported "pass verdict got 'fail'" and five
+        # other things, none of which named the real problem.
+        assert_mock_was_used(r.get("transcript"))
         check("pass verdict", r.get("verdict") == "pass", "got %r" % r.get("verdict"))
         check("counts passes", r.get("passes", 0) >= 2, "got %r" % r.get("passes"))
 

@@ -258,13 +258,21 @@ def build_ghdl_script(entry, ghdl, gui=False, vcd=None):
         run_args = ' --vcd="%s"' % vcd
 
     if IS_WINDOWS:
+        # "call", for the same reason xvhdl needs it below: if ghdl is a
+        # .bat or .cmd wrapper rather than a .exe, invoking it directly
+        # from inside this script hands over control permanently and the
+        # remaining lines never run -- so analysis would appear to
+        # succeed and elaboration would silently never happen. A real
+        # GHDL install ships ghdl.exe, where "call" is harmless, so this
+        # costs nothing and removes a failure mode that is very hard to
+        # read from the outside.
         return "\r\n".join([
             "@echo off",
-            "%s -a %s %s" % (g, std, files),
+            "call %s -a %s %s" % (g, std, files),
             "if errorlevel 1 exit /b 1",
-            "%s -e %s %s" % (g, std, top),
+            "call %s -e %s %s" % (g, std, top),
             "if errorlevel 1 exit /b 1",
-            "%s -r %s %s%s" % (g, std, top, run_args),
+            "call %s -r %s %s%s" % (g, std, top, run_args),
         ]) + "\r\n", ".bat"
 
     return "\n".join([
