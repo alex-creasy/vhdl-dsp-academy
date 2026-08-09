@@ -1,0 +1,183 @@
+# Test plan — nothing here needs you to write VHDL
+
+Ordered by how likely each is to find something. Tick as you go and tell
+me what broke; anything that fails is mine to fix.
+
+**Time:** Part A is ~10 minutes of waiting. Parts B–D are ~30 minutes of
+clicking. Part E is optional.
+
+---
+
+## Part A — the commands
+
+Run these from a terminal in `vhdl-dsp-academy`. Copy the whole output
+back to me if anything is not a clean pass.
+
+### A1. Compile and run every exercise ⭐ *the important one*
+
+```
+run_all.bat
+```
+
+or, equivalently:
+
+```
+python tools\waveform_server.py --run-all
+```
+
+**Expect:** a table of 45 lines, all starting `ok`, ending
+`45 of 45 passed`.
+
+**Why it matters:** `npm run check` verifies that every reference in
+every module resolves. It compiles no VHDL, because it has no simulator.
+That is exactly how seventeen broken testbenches survived in this repo
+for months. This is the first time anything has compiled all of them.
+
+**If some fail:** the transcripts print automatically. Paste them.
+
+### A2. The skeletons, once
+
+```
+run_all.bat --skeletons
+```
+
+**Expect:** the same 45 pass, and ~36 skeletons FAIL.
+
+**That is correct.** A skeleton has its logic removed for you to fill in,
+so failing is its job. What I am looking for is the difference between:
+
+- `FAIL` with a transcript full of `FAIL:` lines → healthy, the testbench
+  ran and correctly reported the missing logic
+- `ERR` or a transcript with `ERROR: [VRFC` → **broken exercise**, the
+  file does not even compile
+
+Only report the second kind. If you see any, paste them.
+
+### A3. Check the analysis captions against real waveforms
+
+Only meaningful after you have simulated some things, so do it after
+Part C.
+
+```
+npm run verify:analysis
+```
+
+**Expect:** it checks the exercises you have actually run and stays
+quiet about the rest.
+
+**Why it matters:** the analysis panels make specific factual claims —
+"expect a bias of about −0.9", "expect an exact match". This is the only
+thing that checks those claims against your machine rather than my
+arithmetic.
+
+### A4. The helper's own tests
+
+```
+npm run test:server
+```
+
+**Expect:** `All server tests passed.`
+
+---
+
+## Part B — does the app still work at all
+
+Start it with `start_waveform.bat`, then:
+
+| # | Do this | Expect |
+|---|---|---|
+| B1 | Look at the sidebar | Numbers run **1 to 33 with no gaps**, top to bottom. Each lane also shows a dim id like `M26` on the right |
+| B2 | Type `fifo` in the search box | One result: Memory, ROM & FIFOs |
+| B3 | Type `22` | **Two** results — `m22` and whatever sits at position 22. This is deliberate |
+| B4 | Type `m5` | One result, M05. Short ids get padded |
+| B5 | Type `qqq` | "Nothing matches" with a hint, not a blank sidebar |
+| B6 | Press Escape in the search box | Clears |
+| B7 | Search something with one hit, press Enter | Jumps to it |
+| B8 | Scroll to the bottom of any module page | Previous / Next buttons, showing position and title |
+| B9 | Click Next a few times | Order matches the sidebar. Never lands on an empty page |
+| B10 | Open the Glossary (sidebar, bottom) | ~60 terms, each linking to a module |
+| B11 | Click a glossary term's module link | Goes there |
+
+**Watch for:** anything visually broken — overlapping text, a diagram
+running off the edge, a button you cannot read. Two stylesheets got
+merged recently and that is exactly where breakage would show.
+
+---
+
+## Part C — the RUN buttons and the panels
+
+| # | Do this | Expect |
+|---|---|---|
+| C1 | M22 → Examples → **RUN SIMULATION** | Transcript inline, green PASS lines, `ALL TESTS PASSED` |
+| C2 | Same exercise → **RUN + WAVEFORM** | Transcript **and** a waveform appears below it |
+| C3 | In the waveform, click around the trace | Cursor moves, values update |
+| C4 | M07 → Coursework → the **stimulus panel** | Controls for shape / samples / amplitude. Press GENERATE + RUN |
+| C5 | After C4, the **analysis panel** on the same page | Two traces plotted, plus an error plot and figures underneath |
+| C6 | M08 → Coursework → analysis panel, after running it | The caption predicts a **negative** bias of about −0.9. Does the number on screen agree? |
+| C7 | M09 → Coursework → stimulus, set shape to **chirp**, run | Output amplitude should fall away as the input speeds up |
+| C8 | M15 → Coursework → analysis | Caption predicts an **exact** match, error plot flat at zero. Does it? |
+| C9 | Any coursework code block → press **EDIT**, change a comment, **SAVE** | Saves to the real file. Then press **REVERT** and check it comes back |
+
+**C6 and C8 are the ones I most want to know about.** Those captions
+make numeric predictions. If the screen disagrees with the caption, the
+caption is wrong and that is a real bug — it is the exact failure this
+whole analysis feature was built to prevent.
+
+---
+
+## Part D — the new diagrams
+
+All of these are new and none have been seen in a browser. Just open the
+page and play with the controls.
+
+| # | Where | What to try |
+|---|---|---|
+| D1 | M28 (The FFT) → Theory | **Six** diagrams. Two have PLAY/PAUSE and a scrubber — press play, then drag the scrubber back |
+| D2 | M28 → the correlation diagram at the top | Set "signal bin" and "testing bin" to the same number, then different. The sum should collapse when they differ |
+| D3 | M30 → Theory → window comparison | Click through all six windows. Numbers underneath should change |
+| D4 | M30 → the leakage diagram | Drag "input bin" off a whole number and watch the spectrum smear |
+| D5 | M31 → Theory → filter designer | Drag taps and cutoff. Press NO WINDOW and watch the stopband get worse |
+| D6 | M06 → Theory → dynamic range budget | Toggle "round every product" |
+| D7 | M26 → Theory → the FPGA fabric diagram | It is the biggest one in the app — check it does not overflow the panel |
+
+**Watch for:** a diagram that renders blank, controls that do nothing, a
+slider whose label does not match what changes, text overflowing its box.
+The headless test proves they *produce markup*; it cannot prove they look
+right.
+
+---
+
+## Part E — optional, if you have the patience
+
+| # | Do this | Why |
+|---|---|---|
+| E1 | Close the browser, reopen the app | Progress should still be there |
+| E2 | Tick some checklist items, answer some quiz questions, then delete browser data and reopen | Should restore from `progress.json` on disk |
+| E3 | Open the app by double-clicking `index.html` instead of the helper | Should work fully except RUN buttons become copy buttons |
+| E4 | Resize the browser narrow | Prev/Next should stack vertically |
+
+---
+
+## What to send back
+
+Just the failures. For each:
+
+- which number above (`A1`, `C6`, …)
+- what you expected vs what happened
+- a screenshot for anything visual, the terminal output for anything else
+
+A pass with no comment is fine — I do not need confirmation that things
+worked, only what didn't.
+
+---
+
+## What I already know is missing
+
+So you do not waste time reporting these:
+
+- **Five modules have no diagram at all:** M21, M24, M25, M32, M33
+- **M14 and M21 have no generated stimulus** — deferred deliberately;
+  reasons in `SYLLABUS_REVIEW.md` §9
+- **No synthesis or timing numbers anywhere** — M27 teaches the concepts;
+  the app cannot run `synth_design`
+- **The GHDL backend has never been used for real**, only against a mock
