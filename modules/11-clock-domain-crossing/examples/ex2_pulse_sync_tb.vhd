@@ -55,6 +55,11 @@ begin
                 severity error;
             report "TESTS FAILED: 1 failing" severity error;
         end if;
+        -- Ends the simulation. Without this the free-running clock above
+        -- keeps generating events forever, so `run all` never returns --
+        -- every process has finished and the simulator still has work
+        -- scheduled. The testbench passes and then hangs.
+        std.env.stop;
         wait;
     end process;
 end architecture sim;

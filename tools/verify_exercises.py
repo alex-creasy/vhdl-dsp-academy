@@ -31,6 +31,8 @@ So this validates rather than generates:
      inside string literals
   8. no illegal VHDL identifiers -- a basic identifier may not end with
      an underline or contain two consecutive ones
+  9. every testbench with a free-running clock has std.env.stop, or it
+     passes its checks and then hangs forever
 
 Exit code 0 = all good.
 """
@@ -60,6 +62,28 @@ def warn(msg):
 
 def ok(msg):
     print("  ok:   %s" % msg)
+
+
+def will_hang(path):
+    """A testbench with a free-running clock and no way to stop.
+
+    `clk <= not clk after 5 ns;` schedules an event forever. When every
+    process has finished and suspended on a bare `wait;`, the simulator
+    still has that clock event queued -- so `run all` never returns. The
+    testbench passes all its checks and then hangs, which from the
+    outside is indistinguishable from a design that deadlocked.
+
+    std.env.stop is the VHDL-2008 way to say "the test is over".
+
+    Found by a sweep that sat on one exercise for ten minutes. Three of
+    this course's testbenches had it, all in M11, and every one of them
+    would have hung the app's RUN button too.
+    """
+    src = open(path, encoding="utf-8", errors="replace").read()
+    code = "\n".join(l.split("--")[0] for l in src.split("\n"))
+    clocked = re.search(r"<=\s*not\s+\w+\s+after\b", code)
+    stops = "std.env.stop" in code or re.search(r"severity\s+failure", code)
+    return bool(clocked) and not stops
 
 
 def illegal_identifiers(path):
@@ -492,6 +516,19 @@ def main():
             illegal += 1
     if not illegal:
         ok("%d files, no trailing or doubled underscores" % len(vhd))
+
+    # 9. testbenches that would run forever
+    print("\n[9] every clocked testbench can stop")
+    tbs = [p for p in vhd if p.endswith("_tb.vhd")]
+    hangs = 0
+    for p in sorted(tbs):
+        if will_hang(p):
+            fail("%s has a free-running clock and no std.env.stop — "
+                 "`run all` will never return"
+                 % os.path.relpath(p, ROOT).replace("\\", "/"))
+            hangs += 1
+    if not hangs:
+        ok("%d testbenches, none will hang the simulator" % len(tbs))
 
     print("\n%s — %d failure(s), %d warning(s)."
           % ("PASS" if not failures else "FAIL", len(failures), len(warnings)))

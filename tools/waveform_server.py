@@ -399,6 +399,28 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024):
             pass
 
 
+def _kill_tree(proc):
+    """Kill a process and everything it spawned.
+
+    proc.kill() only kills the direct child. Our direct child is a .bat
+    wrapper whose real work happens in xsim.exe, so killing the wrapper
+    leaves the simulator running and holding the output pipe.
+    """
+    if proc is None or proc.poll() is not None:
+        return
+    if IS_WINDOWS:
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                           capture_output=True, timeout=15)
+            return
+        except Exception:
+            pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+
+
 def run_exercise(entry, settings, gui=False, waveform=False,
                  backend="vivado", ghdl=None, vcd=True):
     os.makedirs(WORK_DIR, exist_ok=True)
@@ -479,22 +501,41 @@ def run_exercise(entry, settings, gui=False, waveform=False,
 
     cmd = [path] if IS_WINDOWS else ["/bin/sh", path]
     started = time.time()
+    # Popen rather than subprocess.run, because run()'s timeout is not
+    # enough on Windows.
+    #
+    # What we launch is a .bat wrapper, which launches xsim.exe. When
+    # run()'s timeout fires it kills the DIRECT CHILD only -- the .bat --
+    # and xsim.exe survives, still holding the stdout pipe open. run()
+    # then blocks in communicate() waiting for a pipe that will never
+    # close, and the timeout it just honoured achieves nothing.
+    #
+    # Observed as a sweep sitting on one exercise for ten minutes with a
+    # 180-second timeout configured. Killing the whole process TREE is
+    # the fix; on Windows that means taskkill /T.
+    proc = None
     try:
-        proc = subprocess.run(
-            cmd, cwd=WORK_DIR, capture_output=True, text=True,
-            # GUI mode: no timeout. The user may leave the waveform window
-            # open for as long as they like to inspect it; the request just
-            # waits until they close Vivado. Headless runs still get the
-            # safety-net timeout since nothing should be waiting on those.
-            timeout=None if gui else SIM_TIMEOUT_SEC,
-            shell=False,
+        proc = subprocess.Popen(
+            cmd, cwd=WORK_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, shell=False,
         )
-        transcript = (proc.stdout or "") + (proc.stderr or "")
+        # GUI mode: no timeout. The user may leave the waveform window
+        # open for as long as they like to inspect it.
+        out, err = proc.communicate(timeout=None if gui else SIM_TIMEOUT_SEC)
+        transcript = (out or "") + (err or "")
         rc = proc.returncode
     except subprocess.TimeoutExpired:
-        transcript = ("Simulation exceeded %ds and was stopped.\n"
-                      "If this exercise is meant to run that long, raise SIM_TIMEOUT_SEC "
-                      "in tools/waveform_server.py.\n" % SIM_TIMEOUT_SEC)
+        _kill_tree(proc)
+        try:
+            out, err = proc.communicate(timeout=10)
+        except Exception:
+            out, err = "", ""
+        transcript = ((out or "") + (err or "") +
+                      "\n*** Simulation exceeded %ds and was killed.\n"
+                      "The usual cause is a testbench with a free-running clock and no\n"
+                      "std.env.stop: the clock keeps generating events, so `run all`\n"
+                      "never returns even though every process has finished.\n"
+                      % SIM_TIMEOUT_SEC)
         rc = -1
     except FileNotFoundError as e:
         transcript = "Could not start the simulator: %s\n" % e
