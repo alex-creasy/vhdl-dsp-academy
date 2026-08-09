@@ -612,6 +612,25 @@ def test_ghdl_end_to_end(mock_dir):
             headers={"Content-Type": "application/json"})
         res = json.load(urllib.request.urlopen(req, timeout=30))
         assert_mock_was_used(res.get("transcript"), "MOCK ghdl")
+        if res.get("verdict") != "pass":
+            # The mock answered but the run still failed, which means the
+            # mock itself misbehaved. Guessing at batch-file semantics
+            # from four derived assertions wasted two round trips; print
+            # the primary evidence instead. Cheap, and it is exactly what
+            # someone debugging this next would ask for first.
+            print("  --- ghdl mock failed. Evidence: ---")
+            print("      returncode : %r" % res.get("returncode"))
+            print("      vcd        : %r" % res.get("vcd"))
+            for line in (res.get("transcript") or "").splitlines():
+                print("      | %s" % line)
+            script = os.path.join(mock_dir, MOCK_GHDL)
+            print("      --- %s ---" % script)
+            try:
+                for line in open(script, encoding="utf-8", errors="replace"):
+                    print("      | %s" % line.rstrip())
+            except OSError as exc:
+                print("      (could not read: %s)" % exc)
+            print("  --- end evidence ---")
         check("ghdl run passes", res.get("verdict") == "pass", res.get("verdict"))
         check("result names the backend", res.get("backend") == "ghdl", res.get("backend"))
         check("counts passes", res.get("passes") == 2, res.get("passes"))
