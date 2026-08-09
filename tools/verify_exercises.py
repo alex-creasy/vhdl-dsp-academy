@@ -33,6 +33,9 @@ So this validates rather than generates:
      an underline or contain two consecutive ones
   9. every testbench with a free-running clock has std.env.stop, or it
      passes its checks and then hangs forever
+ 10. exercises driving a generated stimulus file are tagged
+     "kind": "stimulus", so the sweep judges them on whether they RAN
+     rather than on a pass count they were never going to produce
 
 Exit code 0 = all good.
 """
@@ -529,6 +532,36 @@ def main():
             hangs += 1
     if not hangs:
         ok("%d testbenches, none will hang the simulator" % len(tbs))
+
+    # 10. stimulus exercises must be tagged as such
+    #
+    # A generated stimulus testbench has no assertions on purpose, so it
+    # produces no PASS lines and the sweep has nothing to count. Without
+    # `"kind": "stimulus"` in the manifest the runner calls that "unknown"
+    # and reports it as a failure — which is exactly what stim_m07 and
+    # stim_m08 did on the first sweep that got far enough to reach them.
+    # The tag is what tells the runner to ask "did it run" instead of
+    # "did it pass", so a new stimulus exercise added without one would
+    # quietly reintroduce the same false alarm.
+    print("\n[10] generated stimulus exercises are tagged kind=stimulus")
+    mistagged = 0
+    for key, e in sorted(data.items()):
+        generated = any("/generated/" in f for f in e["files"])
+        tagged = e.get("kind") == "stimulus"
+        if generated and not tagged:
+            fail("%s drives a file in generated/ but has no "
+                 '"kind": "stimulus" — the sweep will report it as a '
+                 "failure" % key)
+            mistagged += 1
+        elif tagged and not generated:
+            fail('%s is tagged "kind": "stimulus" but references no '
+                 "generated/ file — real failures in it would be hidden"
+                 % key)
+            mistagged += 1
+    if not mistagged:
+        n_stim = sum(1 for e in data.values() if e.get("kind") == "stimulus")
+        ok("%d stimulus exercise(s), all tagged; %d self-checking"
+           % (n_stim, len(data) - n_stim))
 
     print("\n%s — %d failure(s), %d warning(s)."
           % ("PASS" if not failures else "FAIL", len(failures), len(warnings)))

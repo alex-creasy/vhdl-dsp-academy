@@ -203,11 +203,13 @@ export default function RunPanel({ exercise, label, helper }: Props) {
           <div class="sim-status">
             {result.verdict === "pass"
               ? `PASS — ${result.passes} check${result.passes === 1 ? "" : "s"} in ${result.seconds}s`
-              : result.verdict === "fail"
-                ? `FAIL — ${result.fails} failure${result.fails === 1 ? "" : "s"}, ${result.passes} passed`
-                : result.verdict === "error"
-                  ? `TOOLCHAIN ERROR (exit ${result.returncode})`
-                  : "Finished, but no PASS/FAIL markers found"}
+              : result.verdict === "ran"
+                ? `RAN — ${result.seconds}s. No assertions in this one by design.`
+                : result.verdict === "fail"
+                  ? `FAIL — ${result.fails} failure${result.fails === 1 ? "" : "s"}, ${result.passes} passed`
+                  : result.verdict === "error"
+                    ? `TOOLCHAIN ERROR (exit ${result.returncode})`
+                    : "Finished, but no PASS/FAIL markers found"}
           </div>
           {result.vcd && (
             <div class="sim-vcd">

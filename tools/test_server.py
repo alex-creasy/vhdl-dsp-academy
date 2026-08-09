@@ -583,6 +583,55 @@ def test_manifest_reload():
         os.utime(path, None)
 
 
+def test_stimulus_verdict():
+    """A stimulus sweep is judged on whether it RAN, not on a pass count.
+
+    These testbenches contain no assertions on purpose -- they drive a
+    long input through a design so the analysis panel has something to
+    measure, and correctness is checked by the module's own testbench.
+    So they emit no PASS lines, and the first full sweep that got as far
+    as them reported stim_m07 and stim_m08 as failures on a run where
+    nothing was wrong. The manifest tag is what distinguishes "produced
+    no verdict because there is nothing to check" from "produced no
+    verdict and something is broken", and both halves matter: the first
+    must not be reported, the second must be.
+    """
+    print("\n[9] stimulus exercises are judged on running, not passing")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_verdict", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    clean = ("INFO: [VRFC 10-163] Analyzing VHDL file into library work\n"
+             "Built simulation snapshot fir_stim_sim\n"
+             "****** xsim v2025.2 (64-bit)\n")
+    broken = clean + "ERROR: [VRFC 10-8491] illegal identifier 'label_'\n"
+
+    check("clean stimulus run is 'ran', not a failure",
+          ws.summarise(clean, 0, kind="stimulus")["verdict"] == "ran")
+    check("stimulus with a compile error is still an error",
+          ws.summarise(broken, 0, kind="stimulus")["verdict"] == "error")
+    check("stimulus with a bad return code is an error",
+          ws.summarise(clean, 1, kind="stimulus")["verdict"] == "error")
+    # Untagged, the same transcript must stay "unknown" -- a self-checking
+    # testbench that reports nothing is a genuine problem.
+    check("untagged, no verdict is still 'unknown'",
+          ws.summarise(clean, 0)["verdict"] == "unknown")
+    check("normal pass unaffected",
+          ws.summarise("PASS: a\nALL TESTS PASSED (3/3)\n", 0)["verdict"] == "pass")
+    check("normal fail unaffected",
+          ws.summarise("PASS: a\nFAIL: b\n", 0)["verdict"] == "fail")
+
+    # Every exercise the manifest tags must actually exist and be tagged
+    # consistently -- verify_exercises.py [10] enforces the converse.
+    data = json.load(open(os.path.join(ROOT, "exercises.json"), encoding="utf-8"))
+    tagged = {k for k, e in data.items() if e.get("kind") == "stimulus"}
+    check("the four generated sweeps are tagged",
+          tagged == {"stim_m07", "stim_m08", "stim_m09", "stim_m15"},
+          "got %r" % sorted(tagged))
+
+
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
         print("exercises.json missing — run: python tools/sync_exercises.py")
@@ -700,6 +749,7 @@ def main():
     # server tests so a mock-toolchain failure surfaces first.
     test_backend_selection_and_scripts()
     test_ghdl_end_to_end(mock)
+    test_stimulus_verdict()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

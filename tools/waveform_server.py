@@ -331,10 +331,27 @@ FAIL_RE = re.compile(r"\bFAIL\b|\bERROR\b|Fatal|\bError\b")
 ALLPASS_RE = re.compile(r"ALL TESTS PASSED")
 
 
-def summarise(transcript, returncode):
-    """Turn a raw xsim transcript into a headline verdict."""
+def summarise(transcript, returncode, kind=None):
+    """Turn a raw xsim transcript into a headline verdict.
+
+    `kind` comes from the exercise manifest and changes what counts as a
+    good outcome. A "stimulus" exercise contains NO assertions on purpose:
+    it drives a long, interesting input through a design so the analysis
+    panel has something substantial to measure, and correctness is checked
+    by the module's own testbench elsewhere. So it produces no PASS lines,
+    and judging it by pass count reports "unknown" on a run that did
+    exactly what it was built to do -- which is how stim_m07 and stim_m08
+    turned up as failures in a sweep where nothing was actually wrong.
+
+    For those, the question is not "did it pass" but "did it run": a clean
+    return code and no compiler or runtime error in the transcript.
+    """
     passes = len(PASS_RE.findall(transcript))
     fails = len(FAIL_RE.findall(transcript))
+    if kind == "stimulus":
+        if fails > 0 or returncode != 0:
+            return {"verdict": "error", "passes": passes, "fails": fails}
+        return {"verdict": "ran", "passes": passes, "fails": 0}
     if ALLPASS_RE.search(transcript) and fails == 0:
         return {"verdict": "pass", "passes": passes, "fails": 0}
     if fails > 0:
@@ -551,7 +568,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
             except OSError:
                 pass
 
-    result = summarise(transcript, rc)
+    result = summarise(transcript, rc, kind=entry.get("kind"))
     result.update(
         transcript=transcript,
         returncode=rc,
@@ -978,18 +995,29 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
             transcript = "helper raised: %r" % (exc,)
         dt = time.time() - t0
 
-        mark = {"pass": "ok  ", "fail": "FAIL", "error": "ERR ",
+        mark = {"pass": "ok  ", "ran ": "ran ", "ran": "ran ",
+                "fail": "FAIL", "error": "ERR ",
                 "unknown": "?   "}.get(verdict, "?   ")
         # \r rewrites the "running..." line in place.
-        print("\r%s [%2d/%2d] %-34s %2d pass %2d fail  %5.1fs"
-              % (mark, i, len(keys), key, passes, fails, dt))
+        if verdict == "ran":
+            # No pass/fail columns for these -- there is nothing to count,
+            # and printing "0 pass 0 fail" made a healthy run look broken.
+            print("\r%s [%2d/%2d] %-34s %-20s %5.1fs"
+                  % (mark, i, len(keys), key, "no assertions", dt))
+        else:
+            print("\r%s [%2d/%2d] %-34s %2d pass %2d fail  %5.1fs"
+                  % (mark, i, len(keys), key, passes, fails, dt))
         sys.stdout.flush()
         results.append((key, verdict, passes, fails, transcript))
 
-    bad = [r for r in results if r[1] != "pass"]
+    bad = [r for r in results if r[1] not in ("pass", "ran")]
+    ran = [r for r in results if r[1] == "ran"]
     print("-" * 74)
     print(" %d of %d passed in %.0fs" % (len(results) - len(bad), len(results),
                                          time.time() - t_start))
+    if ran:
+        print(" (%d of those are stimulus sweeps with no assertions by design:"
+              " %s)" % (len(ran), ", ".join(r[0] for r in ran)))
 
     if bad:
         print("\n" + "=" * 74)

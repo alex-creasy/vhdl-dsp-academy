@@ -8,7 +8,11 @@
    remote-code-execution hole for any tab in the browser.
    ============================================================ */
 
-export type Verdict = "pass" | "fail" | "error" | "unknown";
+/** "ran" is what a stimulus sweep returns: it has no assertions by
+ *  design, so it can only be judged on whether it completed cleanly.
+ *  Distinct from "unknown", which means a self-checking testbench
+ *  produced no verdict and something IS wrong. */
+export type Verdict = "pass" | "ran" | "fail" | "error" | "unknown";
 
 /** Which simulator actually ran. Vivado is the authority; GHDL is the
  *  free, small alternative so this works without a vendor install. */

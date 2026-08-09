@@ -25,8 +25,17 @@ or, equivalently:
 python tools\waveform_server.py --run-all
 ```
 
-**Expect:** a table of 45 lines, all starting `ok`, ending
-`45 of 45 passed`.
+**Expect:** a table of 45 lines ending `45 of 45 passed`. Forty-three
+start `ok`; the four generated stimulus sweeps (`stim_m07`, `stim_m08`,
+and any others present) start `ran` and say **no assertions** instead of
+a pass count.
+
+That is correct, not a fudge. A stimulus sweep has no assertions on
+purpose — it drives 512 samples through a design so the analysis panel
+has something to measure, and correctness is checked by that module's
+own testbench. It was never going to print a PASS. What the runner
+checks for these is that the simulator accepted the file and exited
+cleanly; a compile error or a bad exit code still comes out `ERR`.
 
 **Why it matters:** `npm run check` verifies that every reference in
 every module resolves. It compiles no VHDL, because it has no simulator.

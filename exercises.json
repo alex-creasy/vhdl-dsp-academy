@@ -212,6 +212,7 @@
   "stim_m09": {
     "module": "09",
     "label": "stimulus sweep (generated)",
+    "kind": "stimulus",
     "files": [
       "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
       "modules/09-cic-filters/generated/cic_stim_tb.vhd"
@@ -402,6 +403,7 @@
   "stim_m15": {
     "module": "15",
     "label": "stimulus sweep (generated)",
+    "kind": "stimulus",
     "files": [
       "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
       "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd",
@@ -571,6 +573,7 @@
   "stim_m07": {
     "module": "07",
     "label": "stimulus sweep (generated)",
+    "kind": "stimulus",
     "files": [
       "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
       "modules/07-fir-filters/generated/fir_stim_tb.vhd"
@@ -581,6 +584,7 @@
   "stim_m08": {
     "module": "08",
     "label": "stimulus sweep (generated)",
+    "kind": "stimulus",
     "files": [
       "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
       "modules/08-iir-filters/generated/iir_stim_tb.vhd"

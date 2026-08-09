@@ -190,6 +190,10 @@
 .sim-fail,
 .sim-error { border-left: 3px solid var(--signal-warn); }
 .sim-unknown { border-left: 3px solid var(--text-faint); }
+/* A stimulus sweep that completed. Neutral, not green: nothing was
+   checked, so claiming a pass would be a lie. */
+.sim-ran { border-left: 3px solid var(--text-dim, var(--text-faint)); }
+.sim-ran .sim-status { color: var(--text-dim, var(--text-faint)); }
 .sim-pass .sim-status { color: var(--signal-high); }
 .sim-fail .sim-status,
 .sim-error .sim-status { color: var(--signal-warn); }
