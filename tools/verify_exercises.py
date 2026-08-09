@@ -27,6 +27,10 @@ So this validates rather than generates:
   6. testbench pass/fail tallies aren't silently collapsing (two signal
      increments in one process execution keep only the last, so "3
      checks passed" reports as 1/1)
+  7. every .vhd is plain ASCII -- Vivado rejects non-graphic characters
+     inside string literals
+  8. no illegal VHDL identifiers -- a basic identifier may not end with
+     an underline or contain two consecutive ones
 
 Exit code 0 = all good.
 """
@@ -56,6 +60,30 @@ def warn(msg):
 
 def ok(msg):
     print("  ok:   %s" % msg)
+
+
+def illegal_identifiers(path):
+    """VHDL basic identifiers that the analyser will reject outright.
+
+        ERROR: [VRFC 10-8491] illegal identifier 'label_'
+
+    The rule (LRM 15.4) is that a basic identifier may not end with an
+    underline and may not contain two consecutive underlines. `label_`
+    reads perfectly naturally to anyone used to a language where a
+    trailing underscore avoids a keyword clash -- which is exactly why I
+    typed it -- and VHDL simply does not allow it.
+
+    Same family as check [7]: a hard analyser error that no amount of
+    reading the file catches, sitting in a testbench nobody had run.
+    """
+    hits = []
+    for n, line in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
+        code = line.split("--")[0]
+        for m in re.finditer(r"\b[A-Za-z][A-Za-z0-9_]*", code):
+            w = m.group(0)
+            if w.endswith("_") or "__" in w:
+                hits.append((n, w))
+    return hits
 
 
 def non_ascii(path):
@@ -452,6 +480,18 @@ def main():
             dirty += 1
     if not dirty:
         ok("%d files, all ASCII" % len(vhd))
+
+    # 8. identifiers the analyser rejects
+    print("\n[8] no illegal VHDL identifiers")
+    illegal = 0
+    for p in sorted(vhd):
+        for n, word in illegal_identifiers(p):
+            fail("%s:%d — '%s' is not a legal VHDL identifier (may not end "
+                 "with '_' or contain '__')"
+                 % (os.path.relpath(p, ROOT).replace("\\", "/"), n, word))
+            illegal += 1
+    if not illegal:
+        ok("%d files, no trailing or doubled underscores" % len(vhd))
 
     print("\n%s — %d failure(s), %d warning(s)."
           % ("PASS" if not failures else "FAIL", len(failures), len(warnings)))

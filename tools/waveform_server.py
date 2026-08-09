@@ -841,6 +841,28 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json(result)
 
 
+def _interesting(transcript, limit=30):
+    """The lines of a transcript that say WHY it failed.
+
+    The first 25 lines of an xsim run are always the same build banner,
+    so printing them told us nothing at all about a design that compiled
+    and then failed its checks -- which is most failures. This keeps the
+    lines that carry a verdict, plus the tail, which is where the summary
+    lives.
+    """
+    keep = re.compile(r"\bFAIL\b|\bERROR\b|\bError\b|Fatal|\bWarning\b"
+                      r"|TESTS FAILED|ALL TESTS PASSED|note:")
+    lines = [l.rstrip() for l in transcript.splitlines()]
+    hits = [l for l in lines if keep.search(l)]
+    if not hits:
+        # Nothing matched: the run probably died early, so the head is
+        # genuinely the useful part after all.
+        return lines[:limit]
+    out = hits[:limit]
+    tail = [l for l in lines[-4:] if l and l not in out]
+    return out + (["    ..."] + tail if tail else [])
+
+
 def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
     """Compile and run every exercise, and print a table of what happened.
 
@@ -930,12 +952,12 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
 
     if bad:
         print("\n" + "=" * 74)
-        print(" FAILURES -- first 25 transcript lines of each")
+        print(" FAILURES -- the lines that carry a verdict (full text in the file)")
         print("=" * 74)
         for key, verdict, _p, _f, transcript in bad:
             print("\n--- %s (%s) " % (key, verdict) + "-" * (60 - len(key)))
-            for line in transcript.splitlines()[:25]:
-                print("    " + line.rstrip())
+            for line in _interesting(transcript):
+                print("    " + line)
     if bad:
         log = os.path.join(ROOT, "run_all_failures.txt")
         try:

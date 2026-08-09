@@ -42,15 +42,15 @@ begin
         -- directly, no parameters needed.
         variable pass_count, fail_count : integer := 0;
 
-        procedure check(actual : std_logic_vector; expected : integer; label_ : string) is
+        procedure check(actual : std_logic_vector; expected : integer; lbl : string) is
             variable got : integer;
         begin
             got := to_integer(signed(actual));
             if got = expected then
-                report "PASS: " & label_ & "  =" & integer'image(got);
+                report "PASS: " & lbl & "  =" & integer'image(got);
                 pass_count := pass_count + 1;
             else
-                report "FAIL: " & label_ & "  expected=" & integer'image(expected) & " got=" & integer'image(got)
+                report "FAIL: " & lbl & "  expected=" & integer'image(expected) & " got=" & integer'image(got)
                     severity error;
                 fail_count := fail_count + 1;
             end if;
