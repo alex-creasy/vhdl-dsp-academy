@@ -896,6 +896,12 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
     t_start = time.time()
     for i, key in enumerate(keys, 1):
         entry = exercises[key]
+        # Announce BEFORE running, and flush. The first version printed
+        # only on completion, so an exercise that hung showed nothing at
+        # all and looked like the whole sweep had frozen -- with no way
+        # to tell which key was responsible.
+        sys.stdout.write("     [%2d/%2d] %-34s running... " % (i, len(keys), key))
+        sys.stdout.flush()
         t0 = time.time()
         try:
             out = run_exercise(entry, settings, gui=False, waveform=False,
@@ -911,8 +917,10 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
 
         mark = {"pass": "ok  ", "fail": "FAIL", "error": "ERR ",
                 "unknown": "?   "}.get(verdict, "?   ")
-        print("%s [%2d/%2d] %-34s %2d pass %2d fail  %5.1fs"
+        # \r rewrites the "running..." line in place.
+        print("\r%s [%2d/%2d] %-34s %2d pass %2d fail  %5.1fs"
               % (mark, i, len(keys), key, passes, fails, dt))
+        sys.stdout.flush()
         results.append((key, verdict, passes, fails, transcript))
 
     bad = [r for r in results if r[1] != "pass"]
@@ -928,6 +936,19 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
             print("\n--- %s (%s) " % (key, verdict) + "-" * (60 - len(key)))
             for line in transcript.splitlines()[:25]:
                 print("    " + line.rstrip())
+    if bad:
+        log = os.path.join(ROOT, "run_all_failures.txt")
+        try:
+            with open(log, "w", encoding="utf-8") as fh:
+                for key, verdict, p, f, transcript in bad:
+                    fh.write("=" * 70 + "\n")
+                    fh.write("%s  (%s, %d pass, %d fail)\n" % (key, verdict, p, f))
+                    fh.write("=" * 70 + "\n")
+                    fh.write(transcript.rstrip() + "\n\n")
+            print("\n Full transcripts written to run_all_failures.txt")
+        except OSError as exc:
+            print("\n (could not write run_all_failures.txt: %s)" % exc)
+
     if skipped:
         print("\n Skeletons not run: " + ", ".join(skipped))
 

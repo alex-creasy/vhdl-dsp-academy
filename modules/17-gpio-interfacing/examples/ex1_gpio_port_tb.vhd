@@ -17,7 +17,15 @@ architecture sim of gpio_port_tb is
     signal dir          : std_logic_vector(3 downto 0) := (others => '0');
     signal data_out     : std_logic_vector(3 downto 0) := (others => '0');
     signal data_in_sync : std_logic_vector(3 downto 0);
-    signal pin          : std_logic_vector(3 downto 0);
+    -- 'Z', not left to default. This testbench assigns `pin` later, and
+    -- in VHDL a process that assigns a signal ANYWHERE drives it
+    -- EVERYWHERE -- for the whole simulation, from time zero. An
+    -- uninitialised driver starts at 'U', and 'U' dominates std_logic
+    -- resolution, so during phase 1 the DUT would be driving '1' and '0'
+    -- onto a pin this testbench was simultaneously holding at 'U'.
+    --
+    -- The result reads as a broken DUT. It is a broken testbench.
+    signal pin          : std_logic_vector(3 downto 0) := (others => 'Z');
     signal pass_count, fail_count : integer := 0;
 
     procedure check(name : string; got, expected : std_logic_vector;
@@ -41,6 +49,12 @@ begin
 
     stim: process
     begin
+        -- Release the bus explicitly as well as by initialisation. The
+        -- declaration above sets the driver's starting value; this makes
+        -- the intent visible at the point it matters, and survives
+        -- someone later adding an assignment earlier in the process.
+        pin <= (others => 'Z');
+
         wait until rising_edge(clk); wait for 1 ns;
         reset <= '0';
         wait until rising_edge(clk); wait for 1 ns;
@@ -56,7 +70,9 @@ begin
         check("output mode: pin follows data_out=0101", pin, std_logic_vector'("0101"), pass_count, fail_count);
 
         -- Phase 2: every pin an input - DUT releases every bit to 'Z',
-        -- so the testbench can safely drive `pin` itself.
+        -- so the testbench can safely drive `pin` itself. Note that this
+        -- is only safe because the DUT has released: two drivers both
+        -- forcing a level would resolve to 'X'.
         dir <= "0000";
         wait until rising_edge(clk); wait for 1 ns;   -- let outputs release
 

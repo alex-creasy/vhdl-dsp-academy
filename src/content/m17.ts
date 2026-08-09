@@ -123,6 +123,25 @@ prev_clean <= clean_button;                          -- always update, for next 
       Module 12's AXI4-Stream). Recognizing that <code>axi_gpio</code>'s internals are just this module's structure,
       dressed up with a register map, is genuinely useful the first time you open its datasheet.`,
     },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The tri-state testbench trap, and it caught this course",
+      html: `<p>In VHDL, a process that assigns a signal <em>anywhere</em> drives it <em>everywhere</em> \u2014 for
+      the whole simulation, from time zero, not just at the moment the assignment runs.</p>
+      <p>That is fatal on a resolved bus. A testbench that drives <code>pin</code> during an input test also holds
+      a driver on it during an output test, and until its first assignment executes that driver sits at its
+      default value of <code>'U'</code>. <code>'U'</code> dominates <code>std_logic</code> resolution, so the pin
+      reads <code>'U'</code> while the DUT is confidently driving <code>'1'</code> and <code>'0'</code> onto
+      it.</p>
+      <p>This module's own worked example had exactly that bug, undetected, from the day it was written. It
+      reported a broken DUT. The DUT was fine; the testbench was holding the bus at <code>'U'</code>.</p>
+      <p style="margin-bottom:0">Two ways to avoid it, and the second is better. Initialise the signal to
+      <code>'Z'</code> so the driver starts released \u2014 or, as Module 19's I2C testbenches do, keep the
+      testbench's contribution in a <em>separate</em> signal defaulting to <code>'Z'</code> and tie it to the bus
+      with a concurrent assignment. The second makes "who is driving what" visible in the declarations rather
+      than buried in process order.</p>`,
+    },
   ],
 
   examples: [
@@ -322,6 +341,18 @@ end if;`,
         "A larger value makes the design use fewer FPGA resources",
       ],
       correct: 1,
+    },
+    {
+      q: "Your testbench drives a tri-state `pin` during an input test. The output test then fails with the pin reading 'U'. Why?",
+      options: [
+        "The DUT's tri-state assignment is wrong",
+        "A process that assigns a signal anywhere drives it everywhere, from time zero — so the testbench holds a driver on the pin during the output test too, and an uninitialised driver sits at 'U', which dominates std_logic resolution",
+        "'U' means the signal was never declared",
+        "The synchronizer hasn't settled yet",
+      ],
+      correct: 1,
+      explain:
+        "This module's own example had exactly this bug from the day it was written. Initialise the signal to 'Z', or keep the testbench's contribution in a separate 'Z'-defaulted signal as M19's I2C testbenches do.",
     },
   ],
 };

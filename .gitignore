@@ -30,3 +30,4 @@ dist/
 # Your own progress through the course, mirrored from the browser
 progress.json
 progress.json.tmp
+run_all_failures.txt
