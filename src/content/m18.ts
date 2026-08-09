@@ -97,6 +97,26 @@ shift_reg <= shift_reg(6 downto 0) & sampled_bit;`,
       sensor ICs all default to SPI specifically because it needs almost no logic to implement and can run
       considerably faster than a typical UART.`,
     },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Check a protocol at its sampling edge, not every clock",
+      html: `<p>MOSI changes on the <strong>falling</strong> edge of <code>sclk</code> and is sampled by the slave
+      on the <strong>rising</strong> edge. That is what CPHA=0 means, and it is the entire contract between the
+      two devices.</p>
+      <p>This module's own testbench originally compared <code>mosi</code> against a table with one entry per
+      system clock, and reported six failures against a design that was correct. On the last clock of each bit
+      window the line has already advanced to the next bit \u2014 exactly as it should \u2014 and the table
+      called that wrong.</p>
+      <p>Two things about how it failed are worth more than the fix. The failures were at every window boundary
+      <em>except</em> two, because bits 3 and 4 of <code>0x5A</code> are both <code>'1'</code> and an early change
+      is invisible where consecutive bits agree. And a per-clock table silently depends on
+      <code>HALF_PERIOD</code>, so it would have to be rewritten for a different clock divider \u2014 while a
+      check at the sampling edge is the same check at any speed.</p>
+      <p style="margin-bottom:0">The general rule: test the <em>contract</em>, not the implementation. A
+      testbench that pins down when a signal happens to change is asserting things the protocol never promised,
+      and it will call correct designs broken.</p>`,
+    },
   ],
 
   examples: [
@@ -306,6 +326,18 @@ miso <= shift_reg(7);`,
         "SPI automatically detects and adapts to any peripheral's required mode",
       ],
       correct: 1,
+    },
+    {
+      q: "A testbench checks MOSI on every system clock against a table, and reports failures on the last clock of most bit windows. What's wrong?",
+      options: [
+        "The master is changing MOSI too early",
+        "The testbench. MOSI changes on sclk's FALLING edge — that is what CPHA=0 means — so by the last clock of a window it has correctly advanced. Check at the RISING edge, where the slave samples",
+        "The clock divider is misconfigured",
+        "Nothing; those failures are expected",
+      ],
+      correct: 1,
+      explain:
+        "This module's own testbench had exactly that bug. It also passed at two boundaries by luck, because bits 3 and 4 of 0x5A are both '1' and an early change is invisible where consecutive bits agree.",
     },
   ],
 };
