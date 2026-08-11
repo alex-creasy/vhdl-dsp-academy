@@ -97,6 +97,20 @@ npm run verify:analysis
 **Expect:** it checks the exercises you have actually run and stays
 quiet about the rest.
 
+**Baseline, confirmed against Vivado 2025.2 on 11 Aug 2026.** If a
+future run disagrees with these, either a testbench changed or a caption
+has gone stale:
+
+| block | measured |
+|---|---|
+| `m07 ex2_fir_generic` | EXACT, 11 samples |
+| `m07 stim_m07` | EXACT, 516 samples |
+| `m08 ex1_iir_leaky` | max 1.36 · rms 1.01 · **bias −0.90** |
+| `m08 ex2_iir_unstable` | **max 32.00** · rms 22.6 · bias −16 |
+| `m08 stim_m08` | max 2.71 · rms 1.56 · bias −1.5 |
+
+The −0.90 and the 32.00 are the two the captions name explicitly.
+
 **Three of the eight cannot be checked yet, and that is not a bug.**
 `coursework_m09`, `stim_m09` and `stim_m15` run a coursework *skeleton*
 — the logic is deliberately removed for you to write. An empty design
@@ -158,7 +172,7 @@ merged recently and that is exactly where breakage would show.
 | C3 | In the waveform, click around the trace | Cursor moves, values update |
 | C4 | M07 → **Examples** → the **stimulus panel** | Controls for shape / samples / amplitude. Press GENERATE + RUN |
 | C5 | After C4, the **analysis panel** on the same page | Two traces plotted, plus an error plot and figures underneath |
-| C6 | M08 → **Examples** → `ex1_iir_leaky` → **RUN + WAVEFORM**, then read the analysis panel | The caption predicts a **negative** bias of about −0.9. Does the number on screen agree? |
+| C6 | M08 → **Examples** → `ex1_iir_leaky` → **RUN + WAVEFORM**, then read the analysis panel | Caption predicts a **negative** bias of about −0.9. ✅ **Confirmed −0.90 against Vivado.** Re-check only that the on-screen panel shows the same figure the CLI does |
 | C7 | M09 → Coursework → stimulus, set shape to **chirp**, run | Output amplitude should fall away as the input speeds up |
 | C8 | M15 → Coursework → stimulus → GENERATE + RUN | The panel renders and plots. The caption's **exact match** claim cannot be judged until you have written the M15 coursework — the design is still a skeleton |
 | C9 | Any coursework code block → press **EDIT**, change a comment, **SAVE** | Saves to the real file. Then press **REVERT** and check it comes back |
