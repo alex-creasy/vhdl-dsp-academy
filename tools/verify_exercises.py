@@ -269,6 +269,46 @@ def self_test():
     return problems
 
 
+DECL_RE = re.compile(
+    r"^\s*(signal|constant|variable)\s+([\w\s,]+?)\s*:", re.I | re.M)
+
+
+def case_colliding_declarations(path):
+    """Two declarations whose names differ only in case.
+
+    VHDL identifiers are CASE-INSENSITIVE, so
+
+        signal   x : std_logic_vector(15 downto 0);
+        constant X : int_array(0 to 6) := (...);
+
+    declares the same name twice. Vivado says "'x' is already declared in
+    this region" and then everything downstream that uses X resolves to
+    the signal instead of the table, producing a cascade of type errors
+    that look unrelated to the real cause. That is exactly what happened
+    to m25's coursework testbench -- nine errors, one of them the actual
+    problem.
+
+    Worth catching separately from [8]'s identifier rules because the
+    file is individually well-formed; it is the PAIR that is illegal, and
+    nothing about either line looks wrong on its own.
+    """
+    src = open(path, encoding="utf-8", errors="replace").read()
+    code = "\n".join(l.split("--")[0] for l in src.split("\n"))
+    seen, clashes = {}, []
+    for m in DECL_RE.finditer(code):
+        line = code[:m.start()].count("\n") + 1
+        for raw in m.group(2).split(","):
+            name = raw.strip()
+            if not name or not re.fullmatch(r"\w+", name):
+                continue
+            key = name.lower()
+            if key in seen and seen[key][0] != name:
+                clashes.append((line, name, seen[key][0], seen[key][1]))
+            else:
+                seen.setdefault(key, (name, line))
+    return clashes
+
+
 def illegal_identifiers(path):
     """VHDL basic identifiers that the analyser will reject outright.
 
@@ -750,6 +790,20 @@ def main():
         n_stim = sum(1 for e in data.values() if e.get("kind") == "stimulus")
         ok("%d stimulus exercise(s), all tagged; %d self-checking"
            % (n_stim, len(data) - n_stim))
+
+    # 12. names that collide once case is ignored
+    print("\n[12] no two declarations differ only in case")
+    collisions = 0
+    for p in sorted(vhd):
+        for line, name, first, first_line in case_colliding_declarations(p):
+            fail("%s:%d declares '%s', but '%s' was declared at line %d -- "
+                 "VHDL identifiers are case-insensitive, so these are the "
+                 "same name"
+                 % (os.path.relpath(p, ROOT).replace("\\", "/"), line,
+                    name, first, first_line))
+            collisions += 1
+    if not collisions:
+        ok("%d files, no case-colliding declarations" % len(vhd))
 
     # 11. waits that depend on the DUT must be bounded
     print("\n[11] every wait on a DUT signal has a clock budget")

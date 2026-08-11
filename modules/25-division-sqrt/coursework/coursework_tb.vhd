@@ -25,8 +25,13 @@ architecture sim of isqrt_tb is
 
 
     type int_array is array (natural range <>) of integer;
-    constant X : int_array(0 to 6) := (    0,   1, 144,  255, 1000, 65535, 9999);
-    constant S : int_array(0 to 6) := (    0,   1,  12,   15,   31,   255,   99);
+    -- Named X_IN/ROOT_EXP, not X/S. VHDL identifiers are CASE-INSENSITIVE,
+    -- so `constant X` and the `signal x` above are the same name -- the
+    -- file did not analyse at all ("'x' is already declared in this
+    -- region"), and every later error was fallout from X_IN(i) resolving to
+    -- the std_logic_vector instead of the table.
+    constant X_IN     : int_array(0 to 6) := (0, 1, 144, 255, 1000, 65535, 9999);
+    constant ROOT_EXP : int_array(0 to 6) := (0, 1,  12,  15,   31,   255,   99);
 begin
     clk <= not clk after 5 ns;
 
@@ -46,8 +51,8 @@ begin
         reset <= '0';
         wait until rising_edge(clk); wait for 1 ns;
 
-        for i in X'range loop
-            x     <= std_logic_vector(to_unsigned(X(i), W));
+        for i in X_IN'range loop
+            x     <= std_logic_vector(to_unsigned(X_IN(i), W));
             start <= '1';
             wait until rising_edge(clk); wait for 1 ns;
             start <= '0';
@@ -58,17 +63,17 @@ begin
             end loop;
 
             if done /= '1' then
-                report "FAIL: sqrt(" & integer'image(X(i)) & ") never finished"
+                report "FAIL: sqrt(" & integer'image(X_IN(i)) & ") never finished"
                     severity error;
                 ok := false;
-            elsif to_integer(unsigned(root)) /= S(i) then
-                report "FAIL: sqrt(" & integer'image(X(i)) & ") expected " &
-                       integer'image(S(i)) & " got " &
+            elsif to_integer(unsigned(root)) /= ROOT_EXP(i) then
+                report "FAIL: sqrt(" & integer'image(X_IN(i)) & ") expected " &
+                       integer'image(ROOT_EXP(i)) & " got " &
                        integer'image(to_integer(unsigned(root))) severity error;
                 ok := false;
             else
-                report "PASS: sqrt(" & integer'image(X(i)) & ") = " &
-                       integer'image(S(i));
+                report "PASS: sqrt(" & integer'image(X_IN(i)) & ") = " &
+                       integer'image(ROOT_EXP(i));
             end if;
 
             wait until rising_edge(clk); wait for 1 ns;

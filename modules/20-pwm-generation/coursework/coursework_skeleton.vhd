@@ -37,9 +37,21 @@ architecture rtl of pwm_breathe_coursework is
         );
     end component;
 
-    -- TODO: declare ramp_counter (integer range 0 to PERIOD-1, default 0),
-    -- duty_val (integer range 0 to PERIOD, default 0), direction (std_logic,
-    -- default '1' for counting up), and new_duty (std_logic_vector(3 downto 0)).
+    -- These are declared for you, because the port map below references
+    -- new_duty and a file that does not compile is no use as a starting
+    -- point -- you could not run it once to see it fail. Every other
+    -- skeleton in this course compiles on day one and fails its checks;
+    -- this one asked you to declare new_duty AFTER it had already been
+    -- used, so it did not even analyse.
+    --
+    -- The ranges are part of the design, not boilerplate: duty_val goes
+    -- to PERIOD inclusive (fully on) while ramp_counter only reaches
+    -- PERIOD-1, and that asymmetry is what makes the ramp reach both
+    -- extremes.
+    signal ramp_counter : integer range 0 to PERIOD - 1 := 0;
+    signal duty_val     : integer range 0 to PERIOD := 0;
+    signal direction    : std_logic := '1';   -- '1' = counting up
+    signal new_duty     : std_logic_vector(3 downto 0) := (others => '0');
 
 begin
 
@@ -59,5 +71,10 @@ begin
 
     -- TODO: new_duty <= std_logic_vector(to_unsigned(duty_val, 4));
     -- TODO: duty_out <= new_duty;
+    --
+    -- Until you write those two, new_duty stays at its initial value and
+    -- the checks fail with duty stuck at 0 -- which is the point: a
+    -- skeleton should compile, run, and tell you exactly what is missing.
+    duty_out <= (others => '0');
 
 end architecture rtl;

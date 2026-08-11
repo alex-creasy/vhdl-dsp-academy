@@ -385,7 +385,11 @@ def summarise(transcript, returncode, kind=None):
     return {"verdict": "unknown", "passes": passes, "fails": fails}
 
 
-def prune_work_dir(limit_bytes=200 * 1024 * 1024):
+PRUNE_THROTTLE_SEC = 15 * 60
+PRUNE_MARKER = ".last_prune"
+
+
+def prune_work_dir(limit_bytes=200 * 1024 * 1024, force=False):
     """Keep .sim_work from growing without bound.
 
     Simulator artifacts (.vcd, .wdb, xsim.dir) are large and disposable,
@@ -393,12 +397,41 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024):
     where hundreds of megabytes of churn is actively harmful -- the sync
     holds file handles, and the next elaboration then fails to open its
     own output. Oldest-first until back under the limit.
+
+    THROTTLED, because working out the total means walking every file
+    under .sim_work, and that is paid on EVERY run whether or not
+    anything needs deleting. After a full sweep this folder holds one
+    xsim.dir snapshot per exercise -- 78 directories and 1200+ files
+    here -- and the walk grows with it. Measured at 55 seconds against a
+    OneDrive-backed mount, which is long enough to time out a request
+    that had no work to do at all.
+
+    A soft cap does not need checking that often: overshooting the
+    budget briefly between prunes costs nothing, whereas re-measuring
+    before every simulation costs time on every single RUN press. The
+    marker file's mtime carries the last-checked time so the throttle
+    survives a helper restart -- otherwise each run of the test suite,
+    or each app launch, would pay the walk again.
     """
     if not os.path.isdir(WORK_DIR):
         return
+    marker = os.path.join(WORK_DIR, PRUNE_MARKER)
+    if not force:
+        try:
+            if time.time() - os.path.getmtime(marker) < PRUNE_THROTTLE_SEC:
+                return
+        except OSError:
+            pass          # no marker yet: this is the first check, so do it
+    try:
+        with open(marker, "w") as fh:
+            fh.write("")
+    except OSError:
+        pass
     entries = []
     total = 0
     for name in os.listdir(WORK_DIR):
+        if name == PRUNE_MARKER:
+            continue          # deleting our own throttle would defeat it
         p = os.path.join(WORK_DIR, name)
         try:
             size = (os.path.getsize(p) if os.path.isfile(p) else
@@ -484,14 +517,29 @@ def run_exercise(entry, settings, gui=False, waveform=False,
 
     vcd_path = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd") if want_vcd else None
 
-    # Clear the previous VCD whether or not this run writes one, so a stale
-    # file can never be reported as belonging to this run.
-    stale = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd")
-    if os.path.exists(stale):
-        try:
-            os.remove(stale)
-        except OSError:
-            pass
+    # Clear the previous VCD, but ONLY when this run intends to write one.
+    #
+    # This used to delete unconditionally, reasoning that a stale file must
+    # never be reported as belonging to this run. The reasoning was right;
+    # the deletion was too broad. A run that captures no VCD sets vcd_path
+    # to None, and the result only ever reports result["vcd"] when
+    # vcd_path is set -- so a stale file could not have been misattributed
+    # by a plain run anyway. The protection is needed only for a WAVEFORM
+    # run whose simulation dies before writing anything.
+    #
+    # Deleting on every run meant `run_all`, which captures no waveforms,
+    # wiped every VCD in .sim_work. So the documented sequence -- run the
+    # exercises in the app with RUN + WAVEFORM, then `npm run
+    # verify:analysis` -- reported "not simulated yet" for all eight
+    # blocks if a sweep happened in between. The sweep silently destroyed
+    # the evidence the analysis checker exists to read.
+    if want_vcd:
+        stale = os.path.join(WORK_DIR, entry["snapshot"] + ".vcd")
+        if os.path.exists(stale):
+            try:
+                os.remove(stale)
+            except OSError:
+                pass
 
     # Elaboration writes into xsim.dir/<snapshot>/. If a previous run left
     # it behind and anything still holds a handle, xelab fails rather than

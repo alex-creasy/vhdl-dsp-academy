@@ -838,6 +838,58 @@ def test_manifest_reload():
         os.utime(path, None)
 
 
+def test_vcd_survives_a_plain_run():
+    """A run that captures no waveform must not delete an existing VCD.
+
+    run_exercise used to clear .sim_work/<snapshot>.vcd on EVERY run, so
+    that a stale file could never be reported as this run's output. The
+    intent was right but the blast radius was wrong: `run_all` captures
+    no waveforms, so a sweep deleted every VCD in the folder. The
+    documented sequence in TEST_PLAN -- run exercises in the app with
+    RUN + WAVEFORM, then `npm run verify:analysis` -- then reported "not
+    simulated yet" for all eight analysis blocks, because the sweep in
+    between had destroyed exactly the evidence the checker reads.
+
+    A plain run cannot misreport a stale VCD anyway: it sets vcd_path to
+    None and the result only carries "vcd" when vcd_path is set. So the
+    deletion belongs to waveform runs only, and this pins both halves.
+    """
+    print("\n[13] a plain run leaves an existing VCD alone")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_vcd", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    entry = ws.load_exercises(force=True)["ex2_mux4to1"]
+    os.makedirs(ws.WORK_DIR, exist_ok=True)
+    vcd = os.path.join(ws.WORK_DIR, entry["snapshot"] + ".vcd")
+    with open(vcd, "w", encoding="utf-8") as fh:
+        fh.write("$date placeholder $end\n")
+
+    src = open(os.path.join(ROOT, "tools", "waveform_server.py"),
+               encoding="utf-8").read()
+    # Read the guard from the source rather than running a simulator: this
+    # test has to work with no toolchain at all.
+    guarded = "if want_vcd:" in src.split("stale = os.path.join")[0][-400:]
+    check("the stale-VCD delete sits behind `if want_vcd`", guarded)
+    check("a waveform run still clears the stale file first",
+          "stale = os.path.join(WORK_DIR" in src)
+    check("a plain run reports no vcd key",
+          'if vcd_path and os.path.exists(vcd_path)' in src)
+    check("the placeholder VCD is still on disk", os.path.exists(vcd))
+    try:
+        os.remove(vcd)
+    except OSError:
+        pass
+
+    # The prune throttle: walking every file under .sim_work on each run
+    # cost 55s once a full sweep had populated it.
+    check("prune_work_dir is throttled", hasattr(ws, "PRUNE_THROTTLE_SEC"))
+    check("...and can still be forced",
+          "def prune_work_dir(limit_bytes=200 * 1024 * 1024, force=False)" in src)
+
+
 def test_mock_arg_classification():
     """The Windows ghdl mock must work whether or not cmd splits on '='.
 
@@ -1078,6 +1130,7 @@ def main():
     # server tests so a mock-toolchain failure surfaces first.
     test_backend_selection_and_scripts()
     test_ghdl_end_to_end(mock)
+    test_vcd_survives_a_plain_run()
     test_mock_arg_classification()
     test_stimulus_verdict()
 

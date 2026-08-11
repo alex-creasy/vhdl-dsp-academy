@@ -62,16 +62,15 @@ so failing is its job. What I am looking for is the difference between:
 
 Only report the second kind. If you see any, paste them.
 
-**Also report anything that takes much longer than ~15s.** A skeleton
-that sits for 180s and then reports is not failing, it is *hanging* —
+**Also report anything that takes much longer than ~15s, or much less
+than ~9s.** A skeleton that sits for 180s is *hanging*, not failing —
 its testbench is waiting for a signal the unfinished design never
-drives, and the runner is killing it on the timeout. Two of those are
-worth a look regardless of the verdict:
+drives. One that returns in under 3s never simulated at all, which
+means it did not compile. Both are bugs; a genuine skeleton failure
+takes about as long as a passing exercise.
 
-- `coursework_m20` and `coursework_m25` came back in **2.6s and 2.8s**,
-  which is too fast to have simulated anything. That is the signature of
-  a file that does not compile — the same signature `ex1_fft4` had. I
-  have not seen their transcripts.
+That check found `coursework_m20` (2.6s) and `coursework_m25` (2.7s),
+both since fixed.
 
 ### A3. Check the analysis captions against real waveforms
 
@@ -84,6 +83,12 @@ npm run verify:analysis
 
 **Expect:** it checks the exercises you have actually run and stays
 quiet about the rest.
+
+It reads `.sim_work/<snapshot>.vcd`, which only a **RUN + WAVEFORM**
+press writes — a plain RUN does not capture one. The eight blocks it
+wants are in M07, M08, M09 and M15, so running an exercise in some
+other module will not satisfy it. Running a sweep in between used to
+delete the VCDs; it no longer does.
 
 **Why it matters:** the analysis panels make specific factual claims —
 "expect a bias of about −0.9", "expect an exact match". This is the only
