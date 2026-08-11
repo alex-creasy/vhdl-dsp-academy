@@ -136,12 +136,22 @@ merged recently and that is exactly where breakage would show.
 | C1 | M22 → Examples → **RUN SIMULATION** | Transcript inline, green PASS lines, `ALL TESTS PASSED` |
 | C2 | Same exercise → **RUN + WAVEFORM** | Transcript **and** a waveform appears below it |
 | C3 | In the waveform, click around the trace | Cursor moves, values update |
-| C4 | M07 → Coursework → the **stimulus panel** | Controls for shape / samples / amplitude. Press GENERATE + RUN |
+| C4 | M07 → **Examples** → the **stimulus panel** | Controls for shape / samples / amplitude. Press GENERATE + RUN |
 | C5 | After C4, the **analysis panel** on the same page | Two traces plotted, plus an error plot and figures underneath |
-| C6 | M08 → Coursework → analysis panel, after running it | The caption predicts a **negative** bias of about −0.9. Does the number on screen agree? |
+| C6 | M08 → **Examples** → `ex1_iir_leaky` → **RUN + WAVEFORM**, then read the analysis panel | The caption predicts a **negative** bias of about −0.9. Does the number on screen agree? |
 | C7 | M09 → Coursework → stimulus, set shape to **chirp**, run | Output amplitude should fall away as the input speeds up |
-| C8 | M15 → Coursework → analysis | Caption predicts an **exact** match, error plot flat at zero. Does it? |
+| C8 | M15 → Coursework → stimulus → GENERATE + RUN, then the analysis panel | Caption predicts an **exact** match, error plot flat at zero. Does it? |
 | C9 | Any coursework code block → press **EDIT**, change a comment, **SAVE** | Saves to the real file. Then press **REVERT** and check it comes back |
+
+**Note the tabs.** M07's and M08's analysis blocks read exercises that
+live under **Examples**, not Coursework — this table said Coursework and
+was wrong, which is why `verify:analysis` kept reporting "not simulated
+yet" after what looked like the right runs. You no longer have to trust
+this table: `npm run verify:analysis` now prints the exact page for
+every block still waiting.
+
+**Only RUN + WAVEFORM writes the `.vcd`** that the analysis panel and
+`verify:analysis` read. A plain RUN SIMULATION does not.
 
 **C6 and C8 are the ones I most want to know about.** Those captions
 make numeric predictions. If the screen disagrees with the caption, the

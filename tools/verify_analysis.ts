@@ -50,6 +50,40 @@ const EXERCISES: Record<string, Exercise> = JSON.parse(
   readFileSync(join(ROOT, "exercises.json"), "utf8"),
 );
 
+/* Where in the app each exercise is actually reachable.
+ *
+ * "not simulated yet" names the exercise KEY, which is the one thing that
+ * does not appear anywhere in the UI. Knowing you need `ex1_iir_leaky`
+ * does not tell you it lives under M08 -> Examples, and guessing wrong
+ * costs a minute of simulation each time -- I sent someone to M08 ->
+ * Coursework, which contains none of the three exercises M08's analysis
+ * blocks read. So derive the location from the content and print it.
+ */
+interface Where { module: string; index: number; title: string; tab: string; kind: string; }
+
+const WHERE: Record<string, Where> = {};
+for (const m of MODULES) {
+  for (const tab of ["theory", "examples", "coursework"] as const) {
+    for (const b of m[tab] ?? []) {
+      if ((b.kind === "run" || b.kind === "stimulus") && "exercise" in b) {
+        WHERE[b.exercise as string] ??= {
+          module: m.id, index: m.index, title: m.title, tab, kind: b.kind,
+        };
+      }
+    }
+  }
+}
+
+function whereToClick(key: string): string {
+  const w = WHERE[key];
+  if (!w) return "(not referenced by any module)";
+  const tab = w.tab.charAt(0).toUpperCase() + w.tab.slice(1);
+  const how = w.kind === "stimulus"
+    ? "the stimulus panel -> GENERATE + RUN"
+    : "RUN + WAVEFORM";
+  return `${w.index}. ${w.title} -> ${tab} -> ${how}`;
+}
+
 function modelFn(m: AnalysisBlock["model"]): (x: number[]) => number[] {
   switch (m.fn) {
     case "fir": return (x) => fir(x, m.coefficients);
@@ -72,6 +106,7 @@ let problems = 0;
 let notes = 0;
 let checked = 0;
 let skipped = 0;
+const waiting: string[] = [];
 
 function fail(msg: string) { console.log(`     PROBLEM  ${msg}`); problems++; }
 function note(msg: string) { console.log(`     note     ${msg}`); notes++; }
@@ -88,6 +123,8 @@ function verify(mod: Module, b: AnalysisBlock) {
   const vcdPath = join(ROOT, ".sim_work", `${ex.snapshot}.vcd`);
   if (!existsSync(vcdPath)) {
     console.log(`  ${label.padEnd(34)} not simulated yet`);
+    console.log(`     -> ${whereToClick(b.exercise)}`);
+    waiting.push(b.exercise);
     skipped++;
     return;
   }
@@ -195,10 +232,22 @@ for (const mod of MODULES) {
 
 console.log();
 if (checked === 0) {
+  console.log(`No simulations to check (${skipped} block(s) waiting).`);
+  // One line per PLACE, not per block: three of M08's blocks live on the
+  // same page, and listing them separately makes four clicks look like
+  // eight.
+  const seen = new Set<string>();
+  const places = waiting
+    .map((k) => ({ k, text: whereToClick(k), idx: WHERE[k]?.index ?? 99 }))
+    .filter(({ text }) => !seen.has(text) && seen.add(text))
+    // By module number. Sorting the strings puts "15." before "7.".
+    .sort((a, b) => a.idx - b.idx || a.text.localeCompare(b.text))
+    .map(({ text }) => text);
   console.log(
-    `No simulations to check (${skipped} block(s) waiting).\n` +
-    `Run the exercises with RUN + WAVEFORM, then try again.`,
+    `\nThese are the pages to visit. Only a WAVEFORM run writes the\n` +
+    `.vcd this reads -- a plain RUN SIMULATION does not:\n`,
   );
+  for (const p of places) console.log(`  ${p}`);
 } else {
   console.log(
     `${checked} checked, ${skipped} not simulated, ` +

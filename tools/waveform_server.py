@@ -1159,7 +1159,14 @@ def main():
     print("=" * 66)
     print(" Serving   : %s" % ROOT)
     print(" URL       : %s" % url)
-    print(" Exercises : %d runnable" % len(Handler.exercises))
+    # load_exercises(), not Handler.exercises. The latter is a class
+    # attribute that nothing ever assigns -- every request path calls
+    # load_exercises() directly so it picks up a manifest edited since
+    # startup -- so this banner read an empty dict and announced
+    # "Exercises : 0 runnable" on every launch, while RUN buttons worked
+    # perfectly. A startup line that contradicts the software's actual
+    # behaviour is worse than no line at all.
+    print(" Exercises : %d runnable" % len(load_exercises()))
     if Handler.settings:
         print(" Vivado    : %s" % Handler.settings)
     elif vivado_available_on_path():
