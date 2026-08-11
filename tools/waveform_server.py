@@ -991,8 +991,21 @@ def _interesting(transcript, limit=30):
     return out + (["    ..."] + tail if tail else [])
 
 
+def solution_for(path):
+    """The reference solution that replaces a coursework skeleton.
+
+    modules/NN-x/coursework/coursework_skeleton.vhd
+      -> modules/NN-x/solutions/coursework_solution.vhd
+
+    Mechanical for all 37 coursework exercises, checked.
+    """
+    return (path.replace("/coursework/", "/solutions/")
+                .replace("\\coursework\\", "\\solutions\\")
+                .replace("_skeleton.vhd", "_solution.vhd"))
+
+
 def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
-            waveform=False):
+            waveform=False, solutions=False):
     """Compile and run every exercise, and print a table of what happened.
 
     WHY THIS EXISTS
@@ -1030,7 +1043,20 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
         keys = [k for k in keys if any(w in k for w in wanted)]
 
     skipped = []
-    if not include_skeletons:
+    if solutions:
+        # Run each coursework testbench against the REFERENCE SOLUTION
+        # instead of the skeleton, and expect it to pass.
+        #
+        # Nothing has ever compiled these. exercises.json names the
+        # skeleton, because that is what the learner edits, so the 34
+        # solution files are referenced by no exercise -- and
+        # `npm run check` only verifies files that ARE referenced. They
+        # are the answers a learner checks their own work against, which
+        # makes a wrong one worse than a wrong exercise: it teaches the
+        # mistake with authority.
+        keys = [k for k in keys
+                if any("skeleton" in f for f in exercises[k].get("files", []))]
+    elif not include_skeletons:
         kept = []
         for k in keys:
             files = exercises[k].get("files", [])
@@ -1042,7 +1068,13 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
         keys = kept
 
     print("=" * 74)
-    print(" Running %d exercise(s) on the %s backend" % (len(keys), backend))
+    what = "coursework SOLUTION(s)" if solutions else "exercise(s)"
+    print(" Running %d %s on the %s backend" % (len(keys), what, backend))
+    if solutions:
+        print(" Each coursework testbench, against its reference answer "
+              "instead of the skeleton.")
+        print(" These files are referenced by no exercise, so nothing else "
+              "ever compiles them.")
     if skipped:
         print(" Skipping %d coursework skeleton(s) -- pass --skeletons to include"
               % len(skipped))
@@ -1052,6 +1084,12 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
     t_start = time.time()
     for i, key in enumerate(keys, 1):
         entry = exercises[key]
+        if solutions:
+            # Swap the skeleton for its solution. A copy, so the manifest
+            # in memory is untouched and nothing is written to disk --
+            # the learner's own edits to the skeleton are not involved.
+            entry = dict(entry, files=[solution_for(f) if "skeleton" in f else f
+                                       for f in entry["files"]])
         # Announce BEFORE running, and flush. The first version printed
         # only on completion, so an exercise that hung showed nothing at
         # all and looked like the whole sweep had frozen -- with no way
@@ -1144,6 +1182,10 @@ def main():
                          "Slower, but it is what `npm run verify:analysis` "
                          "reads -- otherwise those have to be run one at a "
                          "time through the app")
+    ap.add_argument("--solutions", action="store_true",
+                    help="run each coursework testbench against its reference "
+                         "SOLUTION instead of the skeleton, and expect a pass. "
+                         "Nothing else compiles those files")
     ap.add_argument("--skeletons", action="store_true",
                     help="with --run-all, include coursework skeletons (they are "
                          "meant to fail until you fill them in)")
@@ -1164,7 +1206,7 @@ def main():
             return 1
         return run_all(Handler.settings, Handler.ghdl, Handler.backend,
                        only=args.only, include_skeletons=args.skeletons,
-                       waveform=args.waveform)
+                       waveform=args.waveform, solutions=args.solutions)
 
     url = "http://127.0.0.1:%d/" % args.port
     print("=" * 66)

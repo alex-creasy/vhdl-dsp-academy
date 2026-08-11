@@ -1,5 +1,11 @@
 # Test plan — nothing here needs you to write VHDL
 
+> **See also `UNTESTED.md`** — the inventory of what nothing has checked
+> yet, ordered by likelihood of hiding something. This file is the
+> walkthrough; that one is the gap list. The single biggest item there is
+> `--run-all --solutions`: 34 reference answers that nothing has ever
+> compiled.
+
 Ordered by how likely each is to find something. Tick as you go and tell
 me what broke; anything that fails is mine to fix.
 
