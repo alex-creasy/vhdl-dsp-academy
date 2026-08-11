@@ -57,6 +57,21 @@ const M33: ModuleInput = {
     },
     { kind: "heading", level: 2, text: "33.3 — Codes with good autocorrelation" },
     {
+      kind: "viz",
+      viz: "barkerCorrelator",
+      config: { flips: 0 },
+      title: "INTERACTIVE — THE PEAK, AND THE GAP BENEATH IT",
+      caption:
+        "Slide the code position and the peak follows it, always 7, with nothing else " +
+        "above 1. That gap is the point: a Barker code is not remarkable for peaking high, " +
+        "it is remarkable for being quiet everywhere else, which is what gives a threshold " +
+        "somewhere safe to sit. Corrupt a chip and the peak drops by 2, not 1 \u2014 a wrong " +
+        "chip stops adding and starts subtracting. Corrupt two and a sidelobe overtakes the " +
+        "peak, at which point the correlator confidently reports the wrong lag. The " +
+        "\u22641 bound belongs to the exact sequence; damage it and the guarantee goes " +
+        "with it.",
+    },
+    {
       kind: "prose",
       html: `<p>A correlator peaks where the pattern is. What matters is how far it peaks <em>above everywhere
       else</em>, and that is a property of the pattern rather than of the hardware.</p>

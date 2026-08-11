@@ -3940,3 +3940,206 @@ VIZ_RENDERERS.noiseBudget = function (root, cfg) {
   ]);
   draw();
 };
+
+/* ------------------------------------------------------------------
+   decimationAlias — M32.
+   Why a decimator needs its filter, shown as the same signal coming
+   back as a different one.
+
+   Dropping every other sample is trivial to implement and wrong on its
+   own: anything above fs/4 folds down and reappears as a lower
+   frequency, indistinguishable from a real signal at that frequency
+   once it has happened. The half-band filter is not a refinement, it is
+   the thing that makes the operation invertible in the band you kept.
+   ------------------------------------------------------------------ */
+VIZ_RENDERERS.decimationAlias = function (root, cfg) {
+  let f = (cfg && cfg.f) || 0.35;   // cycles per input sample
+  let filtered = false;
+
+  // A half-band lowpass, cutoff fs/4. Odd taps, every other one zero
+  // apart from the centre -- the coincidence M32.3 is about.
+  const H = [-0.0207, 0, 0.0703, 0, -0.1719, 0, 0.6221, 1.0, 0.6221,
+             0, -0.1719, 0, 0.0703, 0, -0.0207];
+  const HSUM = H.reduce((a, b) => a + b, 0);
+
+  const N = 64;
+  const box = document.createElement("div");
+  root.appendChild(box);
+
+  function draw() {
+    const xin = [];
+    for (let n = 0; n < N; n++) xin.push(Math.sin(2 * Math.PI * f * n));
+
+    // Optional anti-alias filter, then keep every other sample.
+    const src = [];
+    for (let n = 0; n < N; n++) {
+      if (!filtered) { src.push(xin[n]); continue; }
+      let acc = 0;
+      for (let k = 0; k < H.length; k++) {
+        const i = n - k + ((H.length - 1) >> 1);
+        if (i >= 0 && i < N) acc += H[k] * xin[i];
+      }
+      src.push(acc / HSUM);
+    }
+    const kept = [];
+    for (let n = 0; n < N; n += 2) kept.push([n, src[n]]);
+
+    // What frequency does the decimated stream appear to carry? Above
+    // fs/4 it folds: 0.5 - f in cycles-per-input-sample.
+    const aliased = f > 0.25;
+    const apparent = aliased ? 0.5 - f : f;
+    const kill = filtered && aliased;      // the filter removed it first
+    const peak = Math.max(...kept.map(([, v]) => Math.abs(v)), 0.001);
+
+    box.innerHTML =
+      `<div class="viz-row">` +
+      plotXY({
+        width: 520, height: 150, xMin: 0, xMax: N - 1, yMin: -1.2, yMax: 1.2,
+        xLabel: "input sample n", yLabel: "x[n]", xTicks: 4,
+        yFmt: v => v.toFixed(1),
+        series: [
+          { points: xin.map((v, n) => [n, v]), color: VIZ_COLORS.dim, width: 1 },
+          { points: src.map((v, n) => [n, v]), color: VIZ_COLORS.clk, width: 1.6 },
+          { points: kept, mode: "stem", color: VIZ_COLORS.high },
+        ],
+      }) +
+      `</div>` +
+      `<div class="viz-note" style="margin-top:6px">
+         <span style="color:${VIZ_COLORS.dim}">grey</span> input &nbsp;&middot;&nbsp;
+         <span style="color:${VIZ_COLORS.clk}">blue</span> after the ${filtered ? "half-band filter" : "(no filter)"}
+         &nbsp;&middot;&nbsp; <span style="color:${VIZ_COLORS.high}">green stems</span> the samples you keep
+       </div>` +
+      `<div class="viz-readout" style="margin-top:8px">
+        Input frequency <b>${f.toFixed(3)}&middot;fs</b>.
+        ${kill
+          ? `Above fs/4, so the filter removes it before the drop. The kept samples are
+             nearly flat (peak ${peak.toFixed(3)}) &mdash; the signal is <b>gone</b>, which is
+             honest. It cannot survive at half the rate, and the filter says so instead of
+             letting it come back wearing a disguise.`
+          : aliased
+            ? `Above fs/4. With no filter, dropping every other sample folds it down: it
+               reappears at <b>${apparent.toFixed(3)}&middot;fs</b> of the ORIGINAL rate and is now
+               indistinguishable from a genuine signal there. Nothing downstream can undo this.`
+            : `Below fs/4, so decimation is safe: it stays at
+               <b>${apparent.toFixed(3)}&middot;fs</b> and the filter changes little.`}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "input freq (×fs)", min: 0.02, max: 0.48, step: 0.01, value: f,
+      onChange: (v) => { f = v; draw(); } },
+    { type: "toggle", label: "anti-alias filter", value: filtered,
+      onChange: (v) => { filtered = v; draw(); } },
+    { type: "button", label: "SAFE (0.15)", onClick: () => { f = 0.15; draw(); } },
+    { type: "button", label: "ALIASES (0.35)", onClick: () => { f = 0.35; draw(); } },
+  ]);
+  draw();
+};
+
+/* ------------------------------------------------------------------
+   barkerCorrelator — M33.
+   Why a Barker code, and not just any code.
+
+   Sliding a length-7 Barker sequence against a stream containing it
+   gives 7 at the alignment and never more than 1 anywhere else. That
+   ratio is the whole reason these codes exist: the detector's threshold
+   has somewhere safe to sit. Corrupt a chip and the peak drops to 5 --
+   still clear of the sidelobes, which is what "tolerant" means here and
+   why the coursework's threshold must be a comparison, not an equality.
+   ------------------------------------------------------------------ */
+VIZ_RENDERERS.barkerCorrelator = function (root, cfg) {
+  const CODE = [1, 1, 1, -1, -1, 1, -1];          // Barker-7
+  let flips = (cfg && cfg.flips) || 0;            // chips corrupted
+  let threshold = 5;
+  let offset = 9;                                 // where the code sits
+
+  const box = document.createElement("div");
+  root.appendChild(box);
+
+  function draw() {
+    // Silence around the burst, not filler chips.
+    //
+    // The "sidelobes never exceed 1" property is a statement about the
+    // code's own aperiodic autocorrelation -- the code slid against
+    // ITSELF with nothing either side. An earlier version of this
+    // diagram surrounded the code with a periodic +/-1 pattern, which
+    // correlated with it at a worst sidelobe of 5 while the caption
+    // still claimed 1. The picture was wrong and the words were wrong
+    // with it, which is the exact failure this course keeps teaching.
+    //
+    // Silence is also the honest scenario: a preamble search runs
+    // between bursts. Real co-channel traffic raises the sidelobes,
+    // which is why a detector needs threshold margin -- worth saying,
+    // but not worth pretending the Barker bound covers it.
+    const LEN = 32;
+    const rx = new Array(LEN).fill(0);
+    for (let i = 0; i < CODE.length; i++) rx[offset + i] = CODE[i];
+    // Corrupt the first `flips` chips of the embedded code.
+    for (let i = 0; i < flips && i < CODE.length; i++) rx[offset + i] *= -1;
+
+    // Sliding correlation: sum(rx[n+k] * CODE[k]).
+    const corr = [];
+    for (let n = 0; n + CODE.length <= LEN; n++) {
+      let acc = 0;
+      for (let k = 0; k < CODE.length; k++) acc += rx[n + k] * CODE[k];
+      corr.push([n, acc]);
+    }
+    const atPeak = corr[offset] ? corr[offset][1] : 0;
+    const others = corr.filter(([n]) => n !== offset).map(([, v]) => Math.abs(v));
+    const worstSide = others.length ? Math.max(...others) : 0;
+    const fires = corr.filter(([, v]) => v >= threshold).length;
+
+    box.innerHTML =
+      `<div class="viz-row">` +
+      plotXY({
+        width: 520, height: 110, xMin: 0, xMax: LEN - 1, yMin: -1.4, yMax: 1.4,
+        xLabel: "received chip", yLabel: "rx", xTicks: 4, yTicks: 2,
+        yFmt: v => (Math.abs(v) < 0.1 ? "0" : v > 0 ? "+1" : "-1"),
+        series: [{ points: rx.map((v, n) => [n, v]), mode: "stem",
+                   color: VIZ_COLORS.dim }],
+      }) +
+      `</div><div class="viz-row">` +
+      plotXY({
+        width: 520, height: 165, xMin: 0, xMax: LEN - 1, yMin: -3, yMax: 8,
+        xLabel: "correlator lag", yLabel: "correlation", xTicks: 4,
+        series: [
+          { points: corr, mode: "stem", color: VIZ_COLORS.high },
+          { points: [[0, threshold], [LEN - 1, threshold]],
+            color: VIZ_COLORS.warn, dash: "4 3", width: 1.4 },
+        ],
+      }) +
+      `</div>` +
+      `<div class="viz-readout" style="margin-top:8px">
+        Peak <b style="color:${VIZ_COLORS.high}">${atPeak}</b> at lag ${offset};
+        largest sidelobe <b>${worstSide}</b>; threshold
+        <b style="color:${VIZ_COLORS.warn}">${threshold}</b> fires <b>${fires}</b>&times;.
+        ${flips === 0
+          ? `Clean: 7 against a sidelobe of 1. That gap is the definition of a Barker code
+             &mdash; it is not that the peak is large, it is that everything else is small.`
+          : atPeak >= threshold && worstSide < atPeak
+            ? `${flips} chip(s) corrupted, so the peak falls to ${atPeak} &mdash; every wrong chip
+               costs 2, not 1, because it flips from adding to subtracting. Still above the
+               threshold, so detection holds. A threshold written as <code>= 7</code> would
+               have missed this; <code>&gt;= ${threshold}</code> does not.`
+            : worstSide >= atPeak
+              ? `${flips} chip(s) corrupted. The peak is down to ${atPeak} and a sidelobe has
+                 reached ${worstSide} &mdash; the correlator's best answer is now the WRONG lag.
+                 That is worse than a miss: a miss retries, a false alignment hands the rest of
+                 the system a confident answer that is off by a chip. Damage the code enough and
+                 it stops being a Barker code at all; the &le;1 sidelobe bound is a property of
+                 the exact sequence, not of anything nearby.`
+              : `${flips} chip(s) corrupted and the peak has fallen to ${atPeak}, below the
+                 threshold. Detection is lost &mdash; this is where the code's tolerance ends.`}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "corrupted chips", min: 0, max: 4, step: 1, value: flips,
+      onChange: (v) => { flips = v; draw(); } },
+    { type: "slider", label: "threshold", min: 3, max: 7, step: 1, value: threshold,
+      onChange: (v) => { threshold = v; draw(); } },
+    { type: "slider", label: "code position", min: 2, max: 22, step: 1, value: offset,
+      onChange: (v) => { offset = v; draw(); } },
+  ]);
+  draw();
+};

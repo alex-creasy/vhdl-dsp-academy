@@ -444,5 +444,82 @@ chk("...and N=1024 by 10",
   chk("...and it costs nearly four bins of noise bandwidth", flat.enbw > 3.5, true);
 })();
 
+/* ============================================================
+   M32 decimationAlias + M33 barkerCorrelator.
+
+   Both captions state numbers outright -- "it reappears at 0.5-f",
+   "7 against a sidelobe of 1", "every wrong chip costs 2". The first
+   draft of the Barker diagram surrounded the code with periodic +/-1
+   filler, which correlated with it at a worst sidelobe of 5 while the
+   caption still claimed 1. The renderer test could not see that: the
+   markup was perfectly well-formed and completely wrong.
+   ============================================================ */
+(function m32_m33() {
+  console.log("\n[m32] decimate-by-2 folds everything above fs/4");
+
+  const N = 2048;
+  function dominantAfterDecimation(f) {
+    const kept = [];
+    for (let n = 0; n < N; n += 2) kept.push(Math.sin(2 * Math.PI * f * n));
+    let best = -1, bf = 0;
+    for (let i = 1; i <= 500; i++) {
+      const g = i / 500 * 0.5;
+      let re = 0, im = 0;
+      kept.forEach((v, m) => { re += v * Math.cos(2*Math.PI*g*m); im += v * Math.sin(2*Math.PI*g*m); });
+      const p = re*re + im*im;
+      if (p > best) { best = p; bf = g; }
+    }
+    return bf / 2;                 // back into input-rate units
+  }
+  for (const f of [0.10, 0.20, 0.30, 0.35, 0.45]) {
+    const predicted = f > 0.25 ? 0.5 - f : f;
+    chk(`f=${f} appears at ${predicted.toFixed(2)}`,
+      Math.abs(dominantAfterDecimation(f) - predicted) < 0.006, true);
+  }
+
+  // The half-band property the caption leans on.
+  const H = [-0.0207,0,0.0703,0,-0.1719,0,0.6221,1.0,0.6221,0,-0.1719,0,0.0703,0,-0.0207];
+  const HSUM = H.reduce((a,b)=>a+b,0);
+  const gain = (f) => {
+    let re=0, im=0;
+    H.forEach((h,k)=>{ re += h*Math.cos(-2*Math.PI*f*k); im += h*Math.sin(-2*Math.PI*f*k); });
+    return Math.sqrt(re*re+im*im)/Math.abs(HSUM);
+  };
+  chk("every other tap is zero except the centre",
+    H.filter((h,i)=>i%2===1 && i!==7).every(h=>h===0), true);
+  chk("gain is 1/2 at fs/4 -- the half-band signature", Math.abs(gain(0.25)-0.5) < 0.01, true);
+  chk("it actually kills the 0.35 preset", gain(0.35) < 0.02, true);
+  chk("...and passes the 0.15 preset", Math.abs(gain(0.15)-1) < 0.05, true);
+
+  console.log("\n[m33] Barker-7: peak 7, sidelobes never above 1");
+
+  const CODE = [1,1,1,-1,-1,1,-1], LEN = 32;
+  function corrAt(flips, offset) {
+    const rx = new Array(LEN).fill(0);
+    for (let i = 0; i < CODE.length; i++) rx[offset+i] = CODE[i];
+    for (let i = 0; i < flips && i < CODE.length; i++) rx[offset+i] *= -1;
+    const c = [];
+    for (let n = 0; n + CODE.length <= LEN; n++) {
+      let a = 0;
+      for (let k = 0; k < CODE.length; k++) a += rx[n+k]*CODE[k];
+      c.push(a);
+    }
+    const peak = c[offset];
+    const side = Math.max(...c.filter((_,n)=>n!==offset).map(Math.abs));
+    return { peak, side };
+  }
+  for (const off of [2, 9, 14, 22]) {
+    const r = corrAt(0, off);
+    chk(`offset ${off}: peak is 7`, r.peak, 7);
+    chk(`offset ${off}: no sidelobe above 1`, r.side <= 1, true);
+  }
+  // "every wrong chip costs 2, not 1"
+  const peaks = [0,1,2,3].map(f => corrAt(f, 9).peak);
+  chk("peaks fall 7, 5, 3, 1", peaks.join(","), "7,5,3,1");
+  // The claim the readout makes once two chips are wrong.
+  const two = corrAt(2, 9);
+  chk("at 2 flips a sidelobe overtakes the peak", two.side >= two.peak, true);
+})();
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails?1:0);

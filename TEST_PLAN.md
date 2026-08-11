@@ -213,6 +213,8 @@ page and play with the controls.
 | D5 | M31 → Theory → filter designer | Drag taps and cutoff. Press NO WINDOW and watch the stopband get worse |
 | D6 | M06 → Theory → dynamic range budget | Toggle "round every product" |
 | D7 | M26 → Theory → the FPGA fabric diagram | It is the biggest one in the app — check it does not overflow the panel |
+| D8 | M32 → Theory → 32.3 → **new** | Set the input above 0.25 with the filter OFF: the kept samples should trace a *lower* frequency than the input. Switch the filter ON and they should go nearly flat |
+| D9 | M33 → Theory → 33.3 → **new** | Drag "code position": the peak follows it, always 7, nothing else above 1. Then drag "corrupted chips" to 2 and watch a sidelobe overtake the peak |
 
 **Watch for:** a diagram that renders blank, controls that do nothing, a
 slider whose label does not match what changes, text overflowing its box.
@@ -249,7 +251,9 @@ worked, only what didn't.
 
 So you do not waste time reporting these:
 
-- **Five modules have no diagram at all:** M21, M24, M25, M32, M33
+- **Three modules have no diagram at all:** M21, M24, M25.
+  M32 and M33 now have one each (`decimationAlias`, `barkerCorrelator`)
+  — worth a look in Part D, they have never been seen in a browser.
 - **M14 and M21 have no generated stimulus** — deferred deliberately;
   reasons in `SYLLABUS_REVIEW.md` §9
 - **No synthesis or timing numbers anywhere** — M27 teaches the concepts;

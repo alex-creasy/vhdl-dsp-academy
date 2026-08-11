@@ -80,6 +80,20 @@ const M32: ModuleInput = {
     },
     { kind: "heading", level: 2, text: "32.3 — Half-band filters, and a coincidence that isn't one" },
     {
+      kind: "viz",
+      viz: "decimationAlias",
+      config: { f: 0.35 },
+      title: "INTERACTIVE — WHY THE FILTER IS NOT OPTIONAL",
+      caption:
+        "Drop the filter and decimation stops being a rate change and becomes a lie. " +
+        "Push the input above fs/4 with the filter off and watch the kept samples trace " +
+        "out a DIFFERENT, lower frequency \u2014 one that no later stage can distinguish " +
+        "from a signal that was genuinely there. Switch the half-band filter on and that " +
+        "same input is removed instead: the signal is gone, which is the honest outcome, " +
+        "because it cannot be represented at half the rate. Below fs/4 the filter barely " +
+        "matters, which is exactly why skipping it seems to work right up until it doesn't.",
+    },
+    {
       kind: "prose",
       html: `<p>A <strong>half-band</strong> filter has its cutoff at exactly <code>fs/4</code>, and a remarkable
       consequence: <em>every even-indexed coefficient is zero except the centre one</em>. Roughly half the taps are
