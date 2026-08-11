@@ -44,6 +44,24 @@ type AnalysisBlock = Extract<Block, { kind: "analysis" }>;
 interface Exercise {
   snapshot: string;
   top: string;
+  files: string[];
+}
+
+/* An exercise whose design is a coursework SKELETON has had its logic
+ * deliberately removed for the learner to write. Its output is whatever
+ * an unwritten design produces -- usually a flat zero -- so comparing it
+ * against the reference model cannot succeed no matter how correct the
+ * caption is.
+ *
+ * That distinction matters here more than anywhere. This tool exists to
+ * catch captions that lie about real hardware. If it reported a skeleton
+ * mismatch as a PROBLEM it would cry wolf on three of the eight blocks
+ * permanently, and the one time it found a genuine caption error it
+ * would look like more of the same. Three of these read a skeleton:
+ * coursework_m09, stim_m09 and stim_m15.
+ */
+function isSkeleton(ex: Exercise): boolean {
+  return (ex.files ?? []).some((f) => f.includes("skeleton"));
 }
 
 const EXERCISES: Record<string, Exercise> = JSON.parse(
@@ -106,6 +124,7 @@ let problems = 0;
 let notes = 0;
 let checked = 0;
 let skipped = 0;
+let blocked = 0;
 const waiting: string[] = [];
 
 function fail(msg: string) { console.log(`     PROBLEM  ${msg}`); problems++; }
@@ -117,6 +136,18 @@ function verify(mod: Module, b: AnalysisBlock) {
   if (!ex) {
     console.log(`  ${label}`);
     fail(`no such exercise in exercises.json`);
+    return;
+  }
+
+  if (isSkeleton(ex)) {
+    console.log(
+      `  ${label.padEnd(34)} needs your coursework first`,
+    );
+    console.log(
+      `     -> the design is a skeleton, so its output is not the ` +
+      `caption's subject yet`,
+    );
+    blocked++;
     return;
   }
 
@@ -231,7 +262,17 @@ for (const mod of MODULES) {
 }
 
 console.log();
-if (checked === 0) {
+if (blocked > 0) {
+  console.log(
+    `${blocked} block(s) sit on a coursework skeleton and cannot be\n` +
+    `checked until you have written that exercise. Their captions\n` +
+    `describe a working design; an empty one will disagree with the\n` +
+    `model no matter what the caption says.\n`,
+  );
+}
+if (checked === 0 && skipped === 0) {
+  console.log("Nothing left to check that does not need your coursework.");
+} else if (checked === 0) {
   console.log(`No simulations to check (${skipped} block(s) waiting).`);
   // One line per PLACE, not per block: three of M08's blocks live on the
   // same page, and listing them separately makes four clicks look like
@@ -251,6 +292,7 @@ if (checked === 0) {
 } else {
   console.log(
     `${checked} checked, ${skipped} not simulated, ` +
+    `${blocked} awaiting coursework, ` +
     `${problems} problem(s), ${notes} note(s).`,
   );
 }

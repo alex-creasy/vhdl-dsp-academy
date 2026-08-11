@@ -991,7 +991,8 @@ def _interesting(transcript, limit=30):
     return out + (["    ..."] + tail if tail else [])
 
 
-def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
+def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
+            waveform=False):
     """Compile and run every exercise, and print a table of what happened.
 
     WHY THIS EXISTS
@@ -1021,7 +1022,12 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
     exercises = load_exercises(force=True)
     keys = sorted(exercises)
     if only:
-        keys = [k for k in keys if only in k]
+        # Comma-separated, so the exercises one tool needs can be named in
+        # a single command. `npm run verify:analysis` reads eight VCDs
+        # spread over four modules; capturing them by hand meant seven
+        # visits through the app at ~50s each, and no way to script it.
+        wanted = [s.strip() for s in only.split(",") if s.strip()]
+        keys = [k for k in keys if any(w in k for w in wanted)]
 
     skipped = []
     if not include_skeletons:
@@ -1054,8 +1060,8 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False):
         sys.stdout.flush()
         t0 = time.time()
         try:
-            out = run_exercise(entry, settings, gui=False, waveform=False,
-                               backend=backend, ghdl=ghdl, vcd=False)
+            out = run_exercise(entry, settings, gui=False, waveform=waveform,
+                               backend=backend, ghdl=ghdl, vcd=waveform)
             verdict = out.get("verdict", "unknown")
             passes = out.get("passes", 0)
             fails = out.get("fails", 0)
@@ -1131,7 +1137,13 @@ def main():
     ap.add_argument("--run-all", action="store_true",
                     help="compile and run every exercise, print a table, and exit")
     ap.add_argument("--only", default=None,
-                    help="with --run-all, only keys containing this substring")
+                    help="with --run-all, only keys containing this substring "
+                         "(comma-separated for several)")
+    ap.add_argument("--waveform", action="store_true",
+                    help="with --run-all, capture a VCD for each exercise. "
+                         "Slower, but it is what `npm run verify:analysis` "
+                         "reads -- otherwise those have to be run one at a "
+                         "time through the app")
     ap.add_argument("--skeletons", action="store_true",
                     help="with --run-all, include coursework skeletons (they are "
                          "meant to fail until you fill them in)")
@@ -1151,7 +1163,8 @@ def main():
             print("ERROR: no simulator found. Install Vivado or pass --ghdl.")
             return 1
         return run_all(Handler.settings, Handler.ghdl, Handler.backend,
-                       only=args.only, include_skeletons=args.skeletons)
+                       only=args.only, include_skeletons=args.skeletons,
+                       waveform=args.waveform)
 
     url = "http://127.0.0.1:%d/" % args.port
     print("=" * 66)

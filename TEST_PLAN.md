@@ -81,8 +81,28 @@ Part C.
 npm run verify:analysis
 ```
 
+You can capture everything it needs in one command instead of visiting
+each page:
+
+```
+python tools\waveform_server.py --run-all --waveform --only ex2_fir_generic,stim_m07,ex1_iir_leaky,ex2_iir_unstable,stim_m08
+```
+
+then
+
+```
+npm run verify:analysis
+```
+
 **Expect:** it checks the exercises you have actually run and stays
 quiet about the rest.
+
+**Three of the eight cannot be checked yet, and that is not a bug.**
+`coursework_m09`, `stim_m09` and `stim_m15` run a coursework *skeleton*
+— the logic is deliberately removed for you to write. An empty design
+disagrees with the reference model whatever the caption says, so those
+only become meaningful once you have done M09 and M15. The tool now
+says so rather than reporting a mismatch.
 
 It reads `.sim_work/<snapshot>.vcd`, which only a **RUN + WAVEFORM**
 press writes — a plain RUN does not capture one. The eight blocks it
@@ -140,7 +160,7 @@ merged recently and that is exactly where breakage would show.
 | C5 | After C4, the **analysis panel** on the same page | Two traces plotted, plus an error plot and figures underneath |
 | C6 | M08 → **Examples** → `ex1_iir_leaky` → **RUN + WAVEFORM**, then read the analysis panel | The caption predicts a **negative** bias of about −0.9. Does the number on screen agree? |
 | C7 | M09 → Coursework → stimulus, set shape to **chirp**, run | Output amplitude should fall away as the input speeds up |
-| C8 | M15 → Coursework → stimulus → GENERATE + RUN, then the analysis panel | Caption predicts an **exact** match, error plot flat at zero. Does it? |
+| C8 | M15 → Coursework → stimulus → GENERATE + RUN | The panel renders and plots. The caption's **exact match** claim cannot be judged until you have written the M15 coursework — the design is still a skeleton |
 | C9 | Any coursework code block → press **EDIT**, change a comment, **SAVE** | Saves to the real file. Then press **REVERT** and check it comes back |
 
 **Note the tabs.** M07's and M08's analysis blocks read exercises that
@@ -153,10 +173,15 @@ every block still waiting.
 **Only RUN + WAVEFORM writes the `.vcd`** that the analysis panel and
 `verify:analysis` read. A plain RUN SIMULATION does not.
 
-**C6 and C8 are the ones I most want to know about.** Those captions
-make numeric predictions. If the screen disagrees with the caption, the
-caption is wrong and that is a real bug — it is the exact failure this
-whole analysis feature was built to prevent.
+**C6 is the one I most want to know about**, and C5. Those captions make
+numeric predictions against designs that work as shipped, so a
+disagreement means the caption is wrong — the exact failure this whole
+analysis feature was built to prevent.
+
+C8 was on that list until I checked: M15's exercise is a skeleton, so
+its output is zero until you write it, and no caption about a working
+filter can be judged against that. Same for both M09 blocks. Those three
+are a test of your coursework, not of my arithmetic.
 
 ---
 
