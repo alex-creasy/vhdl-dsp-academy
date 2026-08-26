@@ -12,6 +12,21 @@ built around: **untested is not the same as unlikely.**
 
 ## Tier 1 — nothing has ever executed these
 
+### ~~U1. The 34 reference solutions~~ — DONE, 37/37 on 26 Aug 2026
+
+Found two bugs, both in coursework *testbenches* rather than solutions:
+M08 drove `to_signed(-200, 8)` (wraps silently to +56) and M18 read the
+slave's byte four cycles after the slave had reloaded. Both were failing
+a correct answer. Fixed; check `[13]` now catches the first class at
+lint time. Re-run any time with:
+
+```
+python tools\waveform_server.py --run-all --solutions
+```
+
+<details>
+<summary>original entry</summary>
+
 ### U1. The 34 reference solutions ⭐ *the big one*
 
 ```
@@ -38,6 +53,8 @@ and you would reasonably assume you were the one who got it wrong.
   intended, or the answer is wrong
 
 Either is a genuine defect. Send me the transcript.
+
+</details>
 
 ### U2. The GHDL backend, against real GHDL
 
@@ -176,8 +193,25 @@ Not gaps — decisions, recorded so they are not rediscovered as bugs.
 
 ---
 
+## While you are learning
+
+Every simulation you run is now recorded in `run_log.jsonl` -- what ran,
+when, the verdict, and the **full transcript**. It is local and
+gitignored.
+
+```
+python tools\waveform_server.py --journal          # last 25 runs
+python tools\waveform_server.py --journal 0        # everything
+python tools\waveform_server.py --journal --journal-transcript coursework_m09
+```
+
+It also flags anything you have run three or more times without passing.
+That pattern is worth more than any single transcript: an exercise you
+have retried eleven times is usually an exercise that is unclear, not a
+learner who is slow.
+
 ## If you only do one thing
 
-**U1.** It is one command, it needs no clicking, and it is the only item
-here where thirty-four files have never been compiled even once. Every
-comparable gap in this project has contained at least one real bug.
+**U3.** Tier 1 is closed. The largest remaining gap is the forty
+diagrams whose arithmetic nothing checks -- the class of bug that had a
+caption claiming a sidelobe of 1 while the code produced 5.

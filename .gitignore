@@ -31,3 +31,7 @@ dist/
 progress.json
 progress.json.tmp
 run_all_failures.txt
+
+# Every simulation you run, and what it said. Local diagnostic history.
+run_log.jsonl
+run_log.jsonl.1

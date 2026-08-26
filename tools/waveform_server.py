@@ -494,7 +494,7 @@ def _kill_tree(proc):
 
 
 def run_exercise(entry, settings, gui=False, waveform=False,
-                 backend="vivado", ghdl=None, vcd=True):
+                 backend="vivado", ghdl=None, vcd=True, entry_key=None):
     os.makedirs(WORK_DIR, exist_ok=True)
     prune_work_dir()
 
@@ -654,6 +654,8 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     if vcd_path and os.path.exists(vcd_path):
         result["vcd"] = os.path.relpath(vcd_path, ROOT).replace("\\", "/")
         result["vcdBytes"] = os.path.getsize(vcd_path)
+
+    journal(entry_key or entry.get("top", "?"), result)
     return result
 
 
@@ -961,7 +963,8 @@ class Handler(BaseHTTPRequestHandler):
                          % (key, entry["top"], self.backend,
                             " [GUI]" if gui else "", " [wave]" if waveform else ""))
         result = run_exercise(entry, self.settings, gui=gui, waveform=waveform,
-                              backend=self.backend, ghdl=self.ghdl, vcd=self.vcd)
+                              backend=self.backend, ghdl=self.ghdl, vcd=self.vcd,
+                              entry_key=key)
         result["key"] = key
         sys.stderr.write("    -> %s in %.1fs%s\n" % (
             result["verdict"], result["seconds"],
@@ -989,6 +992,82 @@ def _interesting(transcript, limit=30):
     out = hits[:limit]
     tail = [l for l in lines[-4:] if l and l not in out]
     return out + (["    ..."] + tail if tail else [])
+
+
+
+# ----------------------------------------------------------------------------
+# The run journal
+# ----------------------------------------------------------------------------
+
+JOURNAL_PATH = os.path.join(ROOT, "run_log.jsonl")
+JOURNAL_MAX_BYTES = 20 * 1024 * 1024
+JOURNAL_MAX_TRANSCRIPT = 64 * 1024
+
+
+def journal(key, result):
+    """Append one line per simulation: what ran, and what it said.
+
+    Every diagnosis in this project has turned on a transcript. The SPI
+    failure was only pinned from the exact failing cycle numbers; two
+    wrong guesses about the GHDL mock evaporated the moment its output
+    was printed. Until now those transcripts went to the browser and
+    were discarded, so "M09 was doing something odd on Thursday" was a
+    memory test rather than a question with an answer.
+
+    Full transcripts are kept, not just the verdict lines. The line that
+    explains a failure is regularly one nobody thought to keep: the
+    m20 skeleton's real problem was a VRFC error four lines above the
+    first FAIL, and the m25 testbench's nine errors were all downstream
+    of the first.
+
+    JSON Lines, so it stays appendable and readable without loading the
+    whole file. Local and gitignored -- this is a record of your work,
+    not the repo's.
+    """
+    try:
+        rec = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "key": key,
+            "verdict": result.get("verdict"),
+            "passes": result.get("passes", 0),
+            "fails": result.get("fails", 0),
+            "seconds": result.get("seconds"),
+            "backend": result.get("backend"),
+            "returncode": result.get("returncode"),
+            "transcript": (result.get("transcript") or "")[:JOURNAL_MAX_TRANSCRIPT],
+        }
+        # Rotate rather than grow without bound. One generation back is
+        # plenty: the value here is recent history, and a stale journal
+        # is worth less than the disk it sits on.
+        try:
+            if os.path.getsize(JOURNAL_PATH) > JOURNAL_MAX_BYTES:
+                os.replace(JOURNAL_PATH, JOURNAL_PATH + ".1")
+        except OSError:
+            pass
+        with open(JOURNAL_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\n")
+    except Exception:
+        # A journal must never be able to break a run. If it cannot be
+        # written -- read-only dir, disk full, sync lock -- the
+        # simulation still happened and its result is still valid.
+        pass
+
+
+def read_journal(limit=None):
+    out = []
+    try:
+        with open(JOURNAL_PATH, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        return []
+    return out[-limit:] if limit else out
 
 
 def solution_for(path):
@@ -1099,7 +1178,8 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
         t0 = time.time()
         try:
             out = run_exercise(entry, settings, gui=False, waveform=waveform,
-                               backend=backend, ghdl=ghdl, vcd=waveform)
+                               backend=backend, ghdl=ghdl, vcd=waveform,
+                               entry_key=key)
             verdict = out.get("verdict", "unknown")
             passes = out.get("passes", 0)
             fails = out.get("fails", 0)
@@ -1160,6 +1240,66 @@ def run_all(settings, ghdl, backend, only=None, include_skeletons=False,
     return 1 if bad else 0
 
 
+
+def show_journal(limit, want_key=None):
+    """What has been run, and what it said.
+
+    The point is not the list. It is the pattern the list makes visible:
+    an exercise you have run eleven times is telling you something the
+    eleventh transcript on its own cannot, and it is usually that the
+    EXERCISE is unclear rather than that you are.
+    """
+    rows = read_journal(None if limit == 0 else limit)
+    if not rows:
+        print("No runs recorded yet. The journal fills up as you use the app;")
+        print("every RUN SIMULATION press appends one line to run_log.jsonl.")
+        return 0
+
+    if want_key:
+        hits = [r for r in rows if r.get("key") == want_key]
+        if not hits:
+            print("No run of %r in the journal." % want_key)
+            return 1
+        r = hits[-1]
+        print("=" * 74)
+        print(" %s   %s   %s" % (r["ts"], r["key"], r["verdict"]))
+        print("=" * 74)
+        print(r.get("transcript") or "(no transcript recorded)")
+        return 0
+
+    all_rows = read_journal(None)
+    print("=" * 74)
+    print(" Last %d of %d recorded runs" % (len(rows), len(all_rows)))
+    print("=" * 74)
+    mark = {"pass": "ok  ", "ran": "ran ", "fail": "FAIL",
+            "error": "ERR ", "unknown": "?   "}
+    for r in rows:
+        print(" %s %s  %-28s %2d pass %2d fail  %5.1fs"
+              % (mark.get(r.get("verdict"), "?   "), r["ts"], r.get("key", "?"),
+                 r.get("passes", 0), r.get("fails", 0), r.get("seconds") or 0))
+
+    # The bit worth having: where you are spending your time.
+    from collections import Counter
+    runs = Counter(r.get("key") for r in all_rows)
+    fails = Counter(r.get("key") for r in all_rows
+                    if r.get("verdict") in ("fail", "error"))
+    stuck = [(k, runs[k], fails[k]) for k in fails
+             if fails[k] >= 3 and runs[k] >= 3]
+    stuck.sort(key=lambda t: -t[2])
+    if stuck:
+        print("-" * 74)
+        print(" Run repeatedly without passing -- worth a look:")
+        for k, n, f in stuck[:8]:
+            last = [r for r in all_rows if r.get("key") == k][-1]
+            print("   %-28s %2d runs, %2d failed   last: %s"
+                  % (k, n, f, last["ts"]))
+        print()
+        print(" For the full text of one:")
+        print("   python tools\\waveform_server.py --journal --journal-transcript %s"
+              % stuck[0][0])
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Local helper for the Waveform VHDL & DSP Academy app.")
     ap.add_argument("--port", type=int, default=8756)
@@ -1182,6 +1322,13 @@ def main():
                          "Slower, but it is what `npm run verify:analysis` "
                          "reads -- otherwise those have to be run one at a "
                          "time through the app")
+    ap.add_argument("--journal", nargs="?", const=25, type=int, default=None,
+                    metavar="N",
+                    help="print the last N simulation runs and what they said, "
+                         "then exit. Use --journal 0 for the whole history")
+    ap.add_argument("--journal-transcript", default=None, metavar="KEY",
+                    help="with --journal, print the FULL transcript of the most "
+                         "recent run of KEY")
     ap.add_argument("--solutions", action="store_true",
                     help="run each coursework testbench against its reference "
                          "SOLUTION instead of the skeleton, and expect a pass. "
@@ -1199,6 +1346,9 @@ def main():
     Handler.ghdl = find_ghdl(args.ghdl)
     Handler.backend = choose_backend(Handler.settings, Handler.ghdl, args.backend)
     Handler.vcd = not args.no_vcd and config_value("vcd", True) is not False
+
+    if args.journal is not None:
+        return show_journal(args.journal, args.journal_transcript)
 
     if args.run_all:
         if Handler.backend is None:

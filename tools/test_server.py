@@ -838,6 +838,62 @@ def test_manifest_reload():
         os.utime(path, None)
 
 
+def test_run_journal():
+    """Every run appends one line, and a broken journal never breaks a run.
+
+    The journal only earns its keep if it is complete. A gap in it is
+    worse than no journal at all: it invites the conclusion that a run
+    did not happen, when what actually happened is that the recording
+    stopped. So this checks both halves -- that a run is recorded, and
+    that a journal which cannot be written is survivable.
+    """
+    print("\n[14] the run journal records what happened")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_journal", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    tmp = os.path.join(tempfile.mkdtemp(), "run_log.jsonl")
+    real = ws.JOURNAL_PATH
+    ws.JOURNAL_PATH = tmp
+    try:
+        ws.journal("ex_demo", {"verdict": "fail", "passes": 1, "fails": 2,
+                               "seconds": 3.5, "backend": "vivado",
+                               "returncode": 0,
+                               "transcript": "FAIL: something specific\n"})
+        rows = ws.read_journal()
+        check("one run recorded", len(rows) == 1, len(rows))
+        r = rows[0] if rows else {}
+        check("...names the exercise", r.get("key"), "ex_demo")
+        check("...keeps the verdict", r.get("verdict"), "fail")
+        check("...keeps the counts", (r.get("passes"), r.get("fails")), (1, 2))
+        check("...keeps the FULL transcript",
+              "FAIL: something specific" in (r.get("transcript") or ""))
+        check("...and is stamped", bool(r.get("ts")))
+
+        ws.journal("ex_demo2", {"verdict": "pass", "transcript": "ok"})
+        check("appends rather than overwrites", len(ws.read_journal()) == 2)
+
+        # A transcript far over the cap must be truncated, not dropped.
+        ws.journal("big", {"verdict": "pass",
+                           "transcript": "x" * (ws.JOURNAL_MAX_TRANSCRIPT + 5000)})
+        big = ws.read_journal()[-1]
+        check("an enormous transcript is capped, not discarded",
+              0 < len(big["transcript"]) <= ws.JOURNAL_MAX_TRANSCRIPT,
+              len(big["transcript"]))
+
+        # An unwritable journal must not raise into the caller.
+        ws.JOURNAL_PATH = os.path.join(tmp, "no", "such", "dir", "x.jsonl")
+        try:
+            ws.journal("k", {"verdict": "pass", "transcript": "t"})
+            check("an unwritable journal is survivable", True)
+        except Exception as exc:
+            check("an unwritable journal is survivable", False, repr(exc))
+    finally:
+        ws.JOURNAL_PATH = real
+
+
 def test_vcd_survives_a_plain_run():
     """A run that captures no waveform must not delete an existing VCD.
 
@@ -1130,6 +1186,7 @@ def main():
     # server tests so a mock-toolchain failure surfaces first.
     test_backend_selection_and_scripts()
     test_ghdl_end_to_end(mock)
+    test_run_journal()
     test_vcd_survives_a_plain_run()
     test_mock_arg_classification()
     test_stimulus_verdict()
