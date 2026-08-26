@@ -112,6 +112,37 @@ export async function run(exercise: string, opts: RunOptions = {}): Promise<RunR
 
 /* ---------------------------------------------------------------- editing */
 
+/**
+ * The file as it is on disk RIGHT NOW.
+ *
+ * The listings are otherwise read from `import.meta.glob`, which is a
+ * build-time snapshot. That is fine for reading and wrong the moment
+ * anything is saved: the file changes, the snapshot does not, and the
+ * editor shows the old text back to the person who just replaced it.
+ *
+ * Both the Vite dev server and the Python helper serve the repo root by
+ * real path, so one relative fetch works in either. `no-store` because
+ * a cached copy is exactly the thing being avoided.
+ *
+ * Returns null rather than throwing when the file cannot be fetched --
+ * opening index.html directly is a supported mode, and there the bundled
+ * snapshot is the only copy there is.
+ */
+export async function readFile(path: string): Promise<string | null> {
+  try {
+    const r = await fetch(`/${path.replace(/^\/+/, "")}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const text = await r.text();
+    // A dev server that cannot find the file answers with index.html
+    // rather than a 404, and silently showing HTML as VHDL would be
+    // worse than falling back.
+    if (/^\s*<!doctype html/i.test(text)) return null;
+    return text.replace(/\r\n/g, "\n").replace(/\s+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(path, {
     method: "POST",

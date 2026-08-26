@@ -11,10 +11,10 @@
    simulated -- there's no second copy to drift out of step.
    ============================================================ */
 
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { tokenizeVHDL } from "~/lib/highlight";
 import { vhdlSource, hasVhdl, baseName } from "~/lib/vhdl";
-import { saveFile, revertFile } from "~/lib/api";
+import { saveFile, revertFile, readFile } from "~/lib/api";
 import Editor from "./Editor";
 
 interface Props {
@@ -41,6 +41,15 @@ export default function CodeBlock({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  // What the file actually says on disk, once we have asked.
+  //
+  // The bundled snapshot below is frozen at build time, so after a save
+  // it is stale -- and it is the value `dirty` compares against. That is
+  // why DONE stayed disabled forever after saving ("Save or revert
+  // first" on a file that had just been saved), and why switching tabs
+  // showed the pre-edit text back.
+  const [live, setLive] = useState<string | null>(null);
+
   // If this instance is ever pointed at a different file, drop the draft.
   //
   // Belt and braces. Blocks.tsx now keys by file identity, so in normal
@@ -54,10 +63,22 @@ export default function CodeBlock({
   if (boundTo !== identity) {
     setBoundTo(identity);
     setDraft(null);
+    setLive(null);
     setEditing(false);
     setStatus("");
     setError("");
   }
+
+  // Read the real file on mount. Cheap, and the only way to know what is
+  // there after this session or any previous one has written to it.
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false;
+    void readFile(file).then((text) => {
+      if (!cancelled && text !== null) setLive(text);
+    });
+    return () => { cancelled = true; };
+  }, [file]);
 
   let onDisk: string;
   let label: string;
@@ -65,7 +86,9 @@ export default function CodeBlock({
 
   if (file) {
     label = baseName(file);
-    if (hasVhdl(file)) {
+    if (live !== null) {
+      onDisk = live;
+    } else if (hasVhdl(file)) {
       onDisk = vhdlSource(file);
     } else {
       missing = true;
@@ -100,11 +123,13 @@ export default function CodeBlock({
     setStatus("");
     try {
       const r = await saveFile(exercise, file, draft);
+      // What was just written IS the file now. Adopting it as the
+      // baseline is what makes the block clean again: DONE re-enables,
+      // and leaving the tab no longer looks like losing the work.
+      setLive(draft);
+      setDraft(null);
       setStatus(`saved · ${r.bytes} bytes`);
       onSaved?.();
-      // The bundled copy of the file is now stale until the dev server
-      // reloads; keep showing the draft so the page doesn't appear to
-      // discard what was just written.
       setTimeout(() => setStatus(""), 2500);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -119,7 +144,8 @@ export default function CodeBlock({
     setError("");
     try {
       const r = await revertFile(exercise, file);
-      setDraft(r.content);
+      setLive(r.content);
+      setDraft(null);
       setStatus("reverted to original");
       onSaved?.();
       setTimeout(() => setStatus(""), 2500);
