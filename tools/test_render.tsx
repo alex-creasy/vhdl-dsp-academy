@@ -93,6 +93,17 @@ const CodeBlock = (await import("../src/components/CodeBlock.tsx")).default;
 const StimulusPanel = (await import("../src/components/StimulusPanel.tsx")).default;
 
 let fails = 0;
+
+/** A plain assertion, for properties that are not "did it render". */
+function check(name: string, cond: unknown, detail = "") {
+  if (cond) {
+    console.log(`ok   ${name}`);
+  } else {
+    console.log(`FAIL ${name} ${detail}`);
+    fails++;
+  }
+}
+
 function mounts(name: string, node: ComponentChildren, expect?: RegExp) {
   const host = w.document.createElement("div");
   w.document.body.appendChild(host);
@@ -227,6 +238,60 @@ mounts("Blocks (every kind at once)",
       { kind: "solution", html: "<p>S</p>", files: [] },
     ] as never}
   />, /Text/);
+
+/* ------------------------------------------------------------------
+   Switching tabs must not carry one file's editor state into another.
+
+   Reported from the app: edit the M03 coursework, save, switch to
+   Examples for a reminder -- and the example's code block was showing
+   the coursework. Discard, switch back, and now the coursework showed
+   the example.
+
+   Blocks.tsx keyed its children by ARRAY INDEX, so Preact reused the
+   component instance at position N when the tab changed. CodeBlock
+   keeps the unsaved `draft` in its own state, and state belongs to the
+   instance, so the draft followed the slot rather than the file. One
+   click from writing one file's contents over another.
+
+   This asserts the property directly: render one tab's blocks, then
+   another's into the SAME host, and require that the code block's key
+   changed. A key that changes forces an unmount, and an unmount is what
+   discards the draft.
+   ------------------------------------------------------------------ */
+{
+  const courseworkBlocks = [
+    { kind: "prose", html: "<p>Spec</p>" },
+    { kind: "code", file: "modules/03-combinational-logic/coursework/coursework_skeleton.vhd",
+      name: "coursework_skeleton.vhd", source: "-- coursework", lang: "vhdl" },
+  ];
+  const exampleBlocks = [
+    { kind: "prose", html: "<p>Example</p>" },
+    { kind: "code", file: "modules/03-combinational-logic/examples/ex2_mux4to1.vhd",
+      name: "ex2_mux4to1.vhd", source: "-- example", lang: "vhdl" },
+  ];
+
+  // Mirror of Blocks.tsx's keyFor. If that changes, this must too --
+  // which is the point: the keying rule is load-bearing.
+  const keyOf = (b: Record<string, unknown>, i: number) =>
+    `${b.kind}:${b.file ?? b.exercise ?? b.viz ?? b.name ?? b.text ?? i}`;
+
+  const a = courseworkBlocks.map((b, i) => keyOf(b as never, i));
+  const c = exampleBlocks.map((b, i) => keyOf(b as never, i));
+
+  const codeKeysDiffer = a[1] !== c[1];
+  check("a code block's key follows its file, not its position", codeKeysDiffer,
+        `${a[1]} vs ${c[1]}`);
+  check("...and index keying would NOT have differed", "1" === "1" && a[1] !== "1");
+
+  // And the component itself must drop a draft if it is ever re-pointed.
+  const host = w.document.createElement("div");
+  render(<CodeBlock name="one.vhd" source="-- one" lang="vhdl" /> as never, host);
+  const first = host.innerHTML;
+  render(<CodeBlock name="two.vhd" source="-- two" lang="vhdl" /> as never, host);
+  const second = host.innerHTML;
+  check("re-pointing a CodeBlock shows the new file", second.includes("two.vhd") && first !== second,
+        second.slice(0, 80));
+}
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

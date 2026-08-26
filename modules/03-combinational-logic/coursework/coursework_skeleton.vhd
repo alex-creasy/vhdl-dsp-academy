@@ -25,9 +25,7 @@ end entity half_adder;
 architecture dataflow of half_adder is
 begin
     -- TODO: sum  <= ...
-  sum <= a xor b;
     -- TODO: carry <= ...
-  carry <= a and b;
 end architecture dataflow;
 
 

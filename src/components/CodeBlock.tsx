@@ -41,6 +41,24 @@ export default function CodeBlock({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  // If this instance is ever pointed at a different file, drop the draft.
+  //
+  // Belt and braces. Blocks.tsx now keys by file identity, so in normal
+  // operation this never fires -- switching tabs unmounts the component
+  // instead. It exists because the alternative failure is showing one
+  // file's unsaved edits under another file's name, which is both
+  // confusing and one click away from writing them there. A draft is
+  // only ever meaningful for the file it was typed against.
+  const identity = file ?? name ?? "";
+  const [boundTo, setBoundTo] = useState(identity);
+  if (boundTo !== identity) {
+    setBoundTo(identity);
+    setDraft(null);
+    setEditing(false);
+    setStatus("");
+    setError("");
+  }
+
   let onDisk: string;
   let label: string;
   let missing = false;

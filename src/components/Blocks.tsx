@@ -41,11 +41,43 @@ export default function Blocks({ blocks, helper, checks, onToggleCheck }: Props)
     return undefined;
   };
 
+  // Key by WHAT the block is, never by where it sits.
+  //
+  // `key={i}` looks harmless when every tab is read-only, and it is not.
+  // Preact reuses the component instance at a given key, so switching
+  // from Coursework to Examples handed the CodeBlock at position 3 a
+  // different file while it kept its own state -- and CodeBlock's state
+  // is the unsaved `draft`. The result: an edited coursework file
+  // displayed inside the example's code block, and the same in reverse
+  // after discarding. One keystroke away from saving one file's
+  // contents over another.
+  //
+  // An identity key makes the instance belong to the file rather than to
+  // the slot, so moving between tabs unmounts it and the draft goes with
+  // it. The same applies to RunPanel's transcript and the panels below:
+  // all of them hold state that is only meaningful for one exercise.
+  const seen = new Map<string, number>();
+  const keyFor = (b: Block, i: number): string => {
+    const id =
+      ("file" in b && b.file) ||
+      ("exercise" in b && b.exercise) ||
+      ("viz" in b && b.viz) ||
+      ("name" in b && b.name) ||
+      ("text" in b && b.text) ||
+      String(i);
+    const base = `${b.kind}:${id}`;
+    // Two identical blocks in one array would otherwise collide, which
+    // is the failure this is meant to prevent, not cause.
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return n === 0 ? base : `${base}#${n}`;
+  };
+
   return (
     <>
       {blocks.map((b, i) => (
         <BlockView
-          key={i}
+          key={keyFor(b, i)}
           block={b}
           helper={helper}
           checks={checks}
