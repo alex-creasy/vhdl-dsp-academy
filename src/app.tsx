@@ -31,6 +31,17 @@ const FIRST_BUILT = MODULES.find((m) => m.state === "built")?.id ?? "m01";
 
 type View = "module" | "glossary" | "review";
 
+/** 1 -> "1st", 2 -> "2nd", 11 -> "11th", 21 -> "21st".
+ *
+ * A word, not a bare number, so "Module 26 · 1st of 33" cannot be
+ * misread as a second numbering scheme competing with the first. */
+function ordinal(n: number): string {
+  const rem100 = n % 100;
+  if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
+  const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
 function readHash(): { view: View; id: string; tab: Tab } {
   if (/^#\/glossary/.test(location.hash)) {
     return { view: "glossary", id: FIRST_BUILT, tab: "theory" };
@@ -229,16 +240,29 @@ export default function App() {
         </header>
 
         <div class="module-heading">
+          {/* The ID leads, because the ID is what everything else uses.
+              Section headings are numbered by it (26.1), the folder on
+              disk is named by it, and 345 cross-references in the prose
+              say "Module 7's delay line" meaning module SEVEN, not the
+              seventh thing you happen to read.
+
+              Position is a route through the modules and it has already
+              changed once: this module is the 26th written and the 1st
+              taught. Leading with "1 / 33" next to a heading reading
+              "26.1" invited exactly the question it got — two numbers
+              on one screen with nothing saying they measure different
+              things. */}
           <span class="module-index">
-            {sequenceOf(mod.id)}
-            <span class="module-of"> / {SEQUENCE_LENGTH}</span>
+            Module {mod.id.slice(1)}
+            <span class="module-of">
+              {" "}· {ordinal(sequenceOf(mod.id))} of {SEQUENCE_LENGTH}
+            </span>
           </span>
           <h1>{mod.title}</h1>
           <p>{mod.tagline}</p>
-          {/* The id is what names the folder on disk, so it stays
-              visible — just not pretending to be a position. */}
           <p class="module-disk">
-            {mod.id.toUpperCase()} · <code>modules/{mod.id.slice(1)}-…</code>
+            <code>modules/{mod.id.slice(1)}-…</code> · sections numbered{" "}
+            {mod.id.slice(1)}.1, {mod.id.slice(1)}.2 …
           </p>
         </div>
 
