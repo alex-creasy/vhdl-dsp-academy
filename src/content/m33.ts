@@ -146,6 +146,24 @@ const M33: ModuleInput = {
       what you want here.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/33-image-processing/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/33-image-processing/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+        {
+          path: "modules/33-image-processing/examples/ex1_line_buffer.vhd",
+          note: "Referenced by the coursework — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/33-image-processing/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

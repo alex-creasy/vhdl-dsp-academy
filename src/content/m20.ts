@@ -215,6 +215,20 @@ odd  = -743, 8978, 8978, -743`,
       count: the result must include the sample arriving on this edge.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/20-multirate/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/20-multirate/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/20-multirate/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

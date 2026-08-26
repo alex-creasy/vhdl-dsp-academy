@@ -142,6 +142,20 @@ const M15: ModuleInput = {
       and 12 is 1100.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/15-division-sqrt/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

@@ -366,6 +366,28 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
       so it still fails even if you have convinced yourself the table is wrong.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/16-fft/coursework/coursework2_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/16-fft/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/16-fft/coursework/coursework2_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+        {
+          path: "modules/16-fft/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/16-fft/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

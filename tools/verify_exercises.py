@@ -875,6 +875,29 @@ def main():
     if not collisions:
         ok("%d files, no case-colliding declarations" % len(vhd))
 
+    # 15. the "module" field must agree with where the files live
+    #
+    # This one survived the renumber untouched. Keys were rewritten and
+    # paths were rewritten; the bare "module": "26" field matched no
+    # pattern, so all 81 entries ended up claiming a module they no
+    # longer belong to. Nothing broke visibly, because the only consumer
+    # -- exercisesForModule() -- happens to have no callers yet. That is
+    # luck, not safety: the next thing to group exercises by module gets
+    # silently wrong answers.
+    print("\n[15] each exercise's module field matches its files")
+    mism = 0
+    for key, e in sorted(data.items()):
+        first = e["files"][0].replace("\\", "/")
+        m = re.search(r"modules/(\d\d)-", first)
+        if not m:
+            continue
+        if e.get("module") != m.group(1):
+            fail("%s says module %r but its files are in modules/%s-"
+                 % (key, e.get("module"), m.group(1)))
+            mism += 1
+    if not mism:
+        ok("%d exercises, every module field agrees with its path" % len(data))
+
     # 14. a module cannot remember what a later module will say
     print("\n[14] no module refers to a later one in the past tense")
     fwd = 0

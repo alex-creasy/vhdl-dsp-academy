@@ -183,6 +183,24 @@ const M01: ModuleInput = {
       correct, teaches the mechanism, and would be several times slower on a real device.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/01-fpga-architecture/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/01-fpga-architecture/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+        {
+          path: "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
+          note: "Referenced by the coursework — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/01-fpga-architecture/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

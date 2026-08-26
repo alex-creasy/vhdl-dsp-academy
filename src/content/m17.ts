@@ -224,6 +224,20 @@ const M17: ModuleInput = {
       implementing something you understand and copying something you hope is right.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/17-fft-architecture/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/17-fft-architecture/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/17-fft-architecture/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

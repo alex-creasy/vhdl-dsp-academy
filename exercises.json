@@ -1,6 +1,6 @@
 {
   "ex2_mux4to1": {
-    "module": "01",
+    "module": "03",
     "label": "ex2 mux4to1",
     "files": [
       "modules/03-combinational-logic/examples/ex2_mux4to1.vhd",
@@ -10,7 +10,7 @@
     "snapshot": "mux4to1_sim"
   },
   "coursework_m03": {
-    "module": "01",
+    "module": "03",
     "label": "Module 3 coursework",
     "files": [
       "modules/03-combinational-logic/coursework/coursework_skeleton.vhd",
@@ -20,7 +20,7 @@
     "snapshot": "ripple_sim"
   },
   "ex2_counter4bit": {
-    "module": "02",
+    "module": "04",
     "label": "ex2 counter4bit",
     "files": [
       "modules/04-sequential-logic/examples/ex2_counter4bit.vhd",
@@ -30,7 +30,7 @@
     "snapshot": "counter4bit_sim"
   },
   "coursework_m04": {
-    "module": "02",
+    "module": "04",
     "label": "Module 4 coursework",
     "files": [
       "modules/04-sequential-logic/coursework/coursework_skeleton.vhd",
@@ -40,7 +40,7 @@
     "snapshot": "shiftreg_sim"
   },
   "ex2_mealy_101": {
-    "module": "03",
+    "module": "05",
     "label": "ex2 mealy 101",
     "files": [
       "modules/05-finite-state-machines/examples/ex2_mealy_101_detector.vhd",
@@ -50,7 +50,7 @@
     "snapshot": "mealy_sim"
   },
   "coursework_m05": {
-    "module": "03",
+    "module": "05",
     "label": "Module 5 coursework",
     "files": [
       "modules/05-finite-state-machines/coursework/coursework_skeleton.vhd",
@@ -60,7 +60,7 @@
     "snapshot": "moore_sim"
   },
   "ex1_comparator_exhaustive": {
-    "module": "04",
+    "module": "06",
     "label": "ex1 comparator exhaustive",
     "files": [
       "modules/06-testbenches-verification/examples/comparator2.vhd",
@@ -70,7 +70,7 @@
     "snapshot": "comp_exhaustive_sim"
   },
   "ex2_comparator_function": {
-    "module": "04",
+    "module": "06",
     "label": "ex2 comparator function",
     "files": [
       "modules/06-testbenches-verification/examples/comparator2.vhd",
@@ -80,7 +80,7 @@
     "snapshot": "comp_function_sim"
   },
   "coursework_m06": {
-    "module": "04",
+    "module": "06",
     "label": "Module 6 coursework",
     "files": [
       "modules/06-testbenches-verification/coursework/priority_encoder4.vhd",
@@ -90,7 +90,7 @@
     "snapshot": "priority_enc_sim"
   },
   "ex2_fixed_mult_round": {
-    "module": "05",
+    "module": "09",
     "label": "ex2 fixed mult round",
     "files": [
       "modules/09-fixed-point/examples/ex2_fixed_mult_round.vhd",
@@ -100,7 +100,7 @@
     "snapshot": "mult_round_sim"
   },
   "ex3_rounding_modes": {
-    "module": "05",
+    "module": "09",
     "label": "ex3 rounding modes",
     "files": [
       "modules/09-fixed-point/examples/ex3_rounding_modes.vhd",
@@ -110,7 +110,7 @@
     "snapshot": "round_sim"
   },
   "coursework_m09": {
-    "module": "05",
+    "module": "09",
     "label": "Module 9 coursework",
     "files": [
       "modules/09-fixed-point/coursework/coursework_skeleton.vhd",
@@ -120,7 +120,7 @@
     "snapshot": "sat_add_sim"
   },
   "ex2_mac_pipelined": {
-    "module": "06",
+    "module": "10",
     "label": "ex2 mac pipelined",
     "files": [
       "modules/10-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd",
@@ -130,7 +130,7 @@
     "snapshot": "mac_pipe_sim"
   },
   "coursework_m10": {
-    "module": "06",
+    "module": "10",
     "label": "Module 10 coursework",
     "files": [
       "modules/10-mac-pipelining/coursework/coursework_skeleton.vhd",
@@ -140,7 +140,7 @@
     "snapshot": "mac_valid_sim"
   },
   "ex2_fir_generic": {
-    "module": "07",
+    "module": "11",
     "label": "ex2 fir generic",
     "files": [
       "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
@@ -150,7 +150,7 @@
     "snapshot": "fir_generic_sim"
   },
   "ex2_iq_pulse_shape": {
-    "module": "07",
+    "module": "11",
     "label": "ex2 iq pulse shape",
     "files": [
       "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
@@ -160,7 +160,7 @@
     "snapshot": "iq_shape_sim"
   },
   "coursework_m11": {
-    "module": "07",
+    "module": "11",
     "label": "Module 11 coursework",
     "files": [
       "modules/11-fir-filters/coursework/coursework_skeleton.vhd",
@@ -170,7 +170,7 @@
     "snapshot": "fir5_sim"
   },
   "ex1_iir_leaky": {
-    "module": "08",
+    "module": "12",
     "label": "ex1 iir leaky",
     "files": [
       "modules/12-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
@@ -180,7 +180,7 @@
     "snapshot": "leaky_sim"
   },
   "ex2_iir_unstable": {
-    "module": "08",
+    "module": "12",
     "label": "ex2 iir unstable",
     "files": [
       "modules/12-iir-filters/examples/ex2_iir_unstable_accumulator.vhd",
@@ -190,7 +190,7 @@
     "snapshot": "unstable_sim"
   },
   "coursework_m12": {
-    "module": "08",
+    "module": "12",
     "label": "Module 12 coursework",
     "files": [
       "modules/12-iir-filters/coursework/coursework_skeleton.vhd",
@@ -200,7 +200,7 @@
     "snapshot": "iir_sat_sim"
   },
   "coursework_m13": {
-    "module": "09",
+    "module": "13",
     "label": "Module 13 coursework",
     "files": [
       "modules/13-cic-filters/coursework/coursework_skeleton.vhd",
@@ -210,7 +210,7 @@
     "snapshot": "cic_sim"
   },
   "stim_m13": {
-    "module": "09",
+    "module": "13",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
@@ -221,7 +221,7 @@
     "snapshot": "cic_stim_sim"
   },
   "ex1_cordic_stage": {
-    "module": "10",
+    "module": "14",
     "label": "ex1 cordic stage",
     "files": [
       "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
@@ -231,7 +231,7 @@
     "snapshot": "cordic1_sim"
   },
   "ex2_cordic_2stage": {
-    "module": "10",
+    "module": "14",
     "label": "ex2 cordic 2stage",
     "files": [
       "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
@@ -242,7 +242,7 @@
     "snapshot": "cordic2_sim"
   },
   "coursework_m14": {
-    "module": "10",
+    "module": "14",
     "label": "Module 14 coursework",
     "files": [
       "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
@@ -253,7 +253,7 @@
     "snapshot": "cordic3_sim"
   },
   "ex1_sync_2ff": {
-    "module": "11",
+    "module": "22",
     "label": "ex1 sync 2ff",
     "files": [
       "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
@@ -263,7 +263,7 @@
     "snapshot": "sync2ff_sim"
   },
   "ex2_pulse_sync": {
-    "module": "11",
+    "module": "22",
     "label": "ex2 pulse sync",
     "files": [
       "modules/22-clock-domain-crossing/examples/ex2_pulse_sync.vhd",
@@ -273,7 +273,7 @@
     "snapshot": "pulsesync_sim"
   },
   "coursework_m22": {
-    "module": "11",
+    "module": "22",
     "label": "Module 22 coursework",
     "files": [
       "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
@@ -284,7 +284,7 @@
     "snapshot": "reqack_sim"
   },
   "ex1_axis_source": {
-    "module": "12",
+    "module": "23",
     "label": "ex1 axis source",
     "files": [
       "modules/23-axi4-stream/examples/ex1_axis_counter_source.vhd",
@@ -294,7 +294,7 @@
     "snapshot": "axis_source_sim"
   },
   "coursework_m23": {
-    "module": "12",
+    "module": "23",
     "label": "Module 23 coursework",
     "files": [
       "modules/23-axi4-stream/examples/ex1_axis_counter_source.vhd",
@@ -306,7 +306,7 @@
     "snapshot": "axis_pipeline_sim"
   },
   "ex1_dds_sine": {
-    "module": "13",
+    "module": "24",
     "label": "ex1 dds sine",
     "files": [
       "modules/24-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
@@ -316,7 +316,7 @@
     "snapshot": "dds_sim"
   },
   "ex2_lfsr4": {
-    "module": "13",
+    "module": "24",
     "label": "ex2 lfsr4",
     "files": [
       "modules/24-stimulus-generation/examples/ex2_lfsr4.vhd",
@@ -326,7 +326,7 @@
     "snapshot": "lfsr_sim"
   },
   "coursework_m24": {
-    "module": "13",
+    "module": "24",
     "label": "Module 24 coursework",
     "files": [
       "modules/24-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
@@ -338,7 +338,7 @@
     "snapshot": "noisy_sine_sim"
   },
   "ex1_qpsk_mapper": {
-    "module": "14",
+    "module": "25",
     "label": "ex1 qpsk mapper",
     "files": [
       "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
@@ -348,7 +348,7 @@
     "snapshot": "qpsk_mapper_sim"
   },
   "coursework_m25": {
-    "module": "14",
+    "module": "25",
     "label": "Module 25 coursework",
     "files": [
       "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
@@ -360,7 +360,7 @@
     "snapshot": "qpsk_baseband_sim"
   },
   "ex1_shared_mult": {
-    "module": "15",
+    "module": "32",
     "label": "ex1 shared mult",
     "files": [
       "modules/32-resource-shared-filter/examples/ex1_shared_multiplier.vhd",
@@ -370,7 +370,7 @@
     "snapshot": "shared_mult_sim"
   },
   "ex2_step_sequencer": {
-    "module": "15",
+    "module": "32",
     "label": "ex2 step sequencer",
     "files": [
       "modules/32-resource-shared-filter/examples/ex2_step_sequencer.vhd",
@@ -380,7 +380,7 @@
     "snapshot": "sequencer_sim"
   },
   "coursework_m32": {
-    "module": "15",
+    "module": "32",
     "label": "Module 32 coursework",
     "files": [
       "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
@@ -390,7 +390,7 @@
     "snapshot": "shared_filter_sim"
   },
   "ex3_shared_stream": {
-    "module": "15",
+    "module": "32",
     "label": "ex3 streaming wrapper",
     "files": [
       "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
@@ -401,7 +401,7 @@
     "snapshot": "shared_stream_sim"
   },
   "stim_m32": {
-    "module": "15",
+    "module": "32",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
@@ -413,7 +413,7 @@
     "snapshot": "shared_stim_sim"
   },
   "ex1_uart_tx": {
-    "module": "16",
+    "module": "26",
     "label": "ex1 uart tx",
     "files": [
       "modules/26-uart-communication/examples/ex1_uart_tx.vhd",
@@ -423,7 +423,7 @@
     "snapshot": "uart_tx_sim"
   },
   "ex2_uart_rx": {
-    "module": "16",
+    "module": "26",
     "label": "ex2 uart rx",
     "files": [
       "modules/26-uart-communication/examples/ex2_uart_rx.vhd",
@@ -433,7 +433,7 @@
     "snapshot": "uart_rx_sim"
   },
   "coursework_m26": {
-    "module": "16",
+    "module": "26",
     "label": "Module 26 coursework",
     "files": [
       "modules/26-uart-communication/examples/ex1_uart_tx.vhd",
@@ -445,7 +445,7 @@
     "snapshot": "uart_loopback_sim"
   },
   "ex1_gpio_port": {
-    "module": "17",
+    "module": "27",
     "label": "ex1 gpio port",
     "files": [
       "modules/27-gpio-interfacing/examples/ex1_gpio_port.vhd",
@@ -455,7 +455,7 @@
     "snapshot": "gpio_port_sim"
   },
   "ex2_debounce": {
-    "module": "17",
+    "module": "27",
     "label": "ex2 debounce",
     "files": [
       "modules/27-gpio-interfacing/examples/ex2_debounce.vhd",
@@ -465,7 +465,7 @@
     "snapshot": "debounce_sim"
   },
   "coursework_m27": {
-    "module": "17",
+    "module": "27",
     "label": "Module 27 coursework",
     "files": [
       "modules/27-gpio-interfacing/examples/ex2_debounce.vhd",
@@ -476,7 +476,7 @@
     "snapshot": "button_toggle_sim"
   },
   "ex1_spi_master": {
-    "module": "18",
+    "module": "28",
     "label": "ex1 spi master",
     "files": [
       "modules/28-spi-communication/examples/ex1_spi_master.vhd",
@@ -486,7 +486,7 @@
     "snapshot": "spi_master_sim"
   },
   "ex2_spi_slave_loopback": {
-    "module": "18",
+    "module": "28",
     "label": "ex2 spi slave loopback",
     "files": [
       "modules/28-spi-communication/examples/ex2_spi_slave_loopback.vhd",
@@ -496,7 +496,7 @@
     "snapshot": "spi_slave_sim"
   },
   "coursework_m28": {
-    "module": "18",
+    "module": "28",
     "label": "Module 28 coursework",
     "files": [
       "modules/28-spi-communication/examples/ex1_spi_master.vhd",
@@ -508,7 +508,7 @@
     "snapshot": "spi_loopback_sim"
   },
   "ex1_i2c_start_stop_gen": {
-    "module": "19",
+    "module": "29",
     "label": "ex1 i2c start stop gen",
     "files": [
       "modules/29-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
@@ -518,7 +518,7 @@
     "snapshot": "i2c_ss_sim"
   },
   "ex2_i2c_byte_shift": {
-    "module": "19",
+    "module": "29",
     "label": "ex2 i2c byte shift",
     "files": [
       "modules/29-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
@@ -528,7 +528,7 @@
     "snapshot": "i2c_byte_sim"
   },
   "coursework_m29": {
-    "module": "19",
+    "module": "29",
     "label": "Module 29 coursework",
     "files": [
       "modules/29-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
@@ -540,7 +540,7 @@
     "snapshot": "i2c_transaction_sim"
   },
   "ex1_pwm_basic": {
-    "module": "20",
+    "module": "30",
     "label": "ex1 pwm basic",
     "files": [
       "modules/30-pwm-generation/examples/ex1_pwm_basic.vhd",
@@ -550,7 +550,7 @@
     "snapshot": "pwm_basic_sim"
   },
   "ex2_pwm_glitchless": {
-    "module": "20",
+    "module": "30",
     "label": "ex2 pwm glitchless",
     "files": [
       "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd",
@@ -560,7 +560,7 @@
     "snapshot": "pwm_glitchless_sim"
   },
   "coursework_m30": {
-    "module": "20",
+    "module": "30",
     "label": "Module 30 coursework",
     "files": [
       "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd",
@@ -571,7 +571,7 @@
     "snapshot": "pwm_breathe_sim"
   },
   "stim_m11": {
-    "module": "07",
+    "module": "11",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
@@ -582,7 +582,7 @@
     "snapshot": "fir_stim_sim"
   },
   "stim_m12": {
-    "module": "08",
+    "module": "12",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
@@ -593,7 +593,7 @@
     "snapshot": "iir_stim_sim"
   },
   "ex1_sync_ram": {
-    "module": "22",
+    "module": "07",
     "label": "ex1 sync ram",
     "files": [
       "modules/07-memory-fifos/examples/ex1_sync_ram.vhd",
@@ -603,7 +603,7 @@
     "snapshot": "sync_ram_sim"
   },
   "ex2_sine_rom": {
-    "module": "22",
+    "module": "07",
     "label": "ex2 sine rom",
     "files": [
       "modules/07-memory-fifos/examples/ex2_sine_rom.vhd",
@@ -613,7 +613,7 @@
     "snapshot": "sine_rom_sim"
   },
   "coursework_m07": {
-    "module": "22",
+    "module": "07",
     "label": "coursework m22",
     "files": [
       "modules/07-memory-fifos/coursework/coursework_skeleton.vhd",
@@ -623,7 +623,7 @@
     "snapshot": "fifo_sim"
   },
   "ex1_skid_buffer": {
-    "module": "23",
+    "module": "08",
     "label": "ex1 skid buffer",
     "files": [
       "modules/08-datapath-control/examples/ex1_skid_buffer.vhd",
@@ -633,7 +633,7 @@
     "snapshot": "skid_sim"
   },
   "coursework_m08": {
-    "module": "23",
+    "module": "08",
     "label": "coursework m23",
     "files": [
       "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
@@ -643,7 +643,7 @@
     "snapshot": "sum4_sim"
   },
   "ex1_line_buffer": {
-    "module": "21",
+    "module": "33",
     "label": "ex1 line buffer",
     "files": [
       "modules/33-image-processing/examples/ex1_line_buffer.vhd",
@@ -653,7 +653,7 @@
     "snapshot": "linebuf_sim"
   },
   "coursework_m33": {
-    "module": "21",
+    "module": "33",
     "label": "coursework m21",
     "files": [
       "modules/33-image-processing/examples/ex1_line_buffer.vhd",
@@ -664,7 +664,7 @@
     "snapshot": "conv3x3_sim"
   },
   "ex1_serialiser": {
-    "module": "24",
+    "module": "31",
     "label": "ex1 serialiser",
     "files": [
       "modules/31-high-speed-io/examples/ex1_serialiser.vhd",
@@ -674,7 +674,7 @@
     "snapshot": "ser_sim"
   },
   "coursework_m31": {
-    "module": "24",
+    "module": "31",
     "label": "coursework m24",
     "files": [
       "modules/31-high-speed-io/coursework/coursework_skeleton.vhd",
@@ -684,7 +684,7 @@
     "snapshot": "aligner_sim"
   },
   "ex1_divider": {
-    "module": "25",
+    "module": "15",
     "label": "ex1 divider",
     "files": [
       "modules/15-division-sqrt/examples/ex1_divider.vhd",
@@ -694,7 +694,7 @@
     "snapshot": "div_sim"
   },
   "coursework_m15": {
-    "module": "25",
+    "module": "15",
     "label": "coursework m25",
     "files": [
       "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
@@ -704,7 +704,7 @@
     "snapshot": "isqrt_sim"
   },
   "ex1_lut4": {
-    "module": "26",
+    "module": "01",
     "label": "ex1 lut4",
     "files": [
       "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
@@ -714,7 +714,7 @@
     "snapshot": "lut4_sim"
   },
   "coursework_m01": {
-    "module": "26",
+    "module": "01",
     "label": "coursework m26",
     "files": [
       "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
@@ -725,7 +725,7 @@
     "snapshot": "fa_lut_sim"
   },
   "ex1_enabled_counter": {
-    "module": "27",
+    "module": "02",
     "label": "ex1 enabled counter",
     "files": [
       "modules/02-build-flow/examples/ex1_enabled_counter.vhd",
@@ -735,7 +735,7 @@
     "snapshot": "enctr_sim"
   },
   "coursework_m02": {
-    "module": "27",
+    "module": "02",
     "label": "coursework m27",
     "files": [
       "modules/02-build-flow/coursework/coursework_skeleton.vhd",
@@ -745,7 +745,7 @@
     "snapshot": "tick_sim"
   },
   "ex1_fft4": {
-    "module": "28",
+    "module": "16",
     "label": "ex1 fft4",
     "files": [
       "modules/16-fft/examples/ex1_fft4.vhd",
@@ -755,7 +755,7 @@
     "snapshot": "fft4_sim"
   },
   "coursework_m16": {
-    "module": "28",
+    "module": "16",
     "label": "coursework m28",
     "files": [
       "modules/16-fft/coursework/coursework_skeleton.vhd",
@@ -765,7 +765,7 @@
     "snapshot": "fft4_s2_sim"
   },
   "coursework2_m16": {
-    "module": "28",
+    "module": "16",
     "label": "coursework2 m28 (bit reversal)",
     "files": [
       "modules/16-fft/coursework/coursework2_skeleton.vhd",
@@ -775,7 +775,7 @@
     "snapshot": "bitrev_sim"
   },
   "ex1_twiddle_rom": {
-    "module": "29",
+    "module": "17",
     "label": "ex1 twiddle rom",
     "files": [
       "modules/17-fft-architecture/examples/ex1_twiddle_rom.vhd",
@@ -785,7 +785,7 @@
     "snapshot": "twrom_sim"
   },
   "coursework_m17": {
-    "module": "29",
+    "module": "17",
     "label": "coursework m29",
     "files": [
       "modules/17-fft-architecture/coursework/coursework_skeleton.vhd",
@@ -795,7 +795,7 @@
     "snapshot": "cmult3_sim"
   },
   "coursework_m18": {
-    "module": "30",
+    "module": "18",
     "label": "coursework m30 (windowing)",
     "files": [
       "modules/18-fixed-point-fft/coursework/coursework_skeleton.vhd",
@@ -805,7 +805,7 @@
     "snapshot": "window_sim"
   },
   "coursework_m19": {
-    "module": "31",
+    "module": "19",
     "label": "coursework m31 (filter design)",
     "files": [
       "modules/19-filter-design/coursework/coursework_skeleton.vhd",
@@ -815,7 +815,7 @@
     "snapshot": "lp9_sim"
   },
   "coursework_m20": {
-    "module": "32",
+    "module": "20",
     "label": "coursework m32 (polyphase decimator)",
     "files": [
       "modules/20-multirate/coursework/coursework_skeleton.vhd",
@@ -825,7 +825,7 @@
     "snapshot": "decim2_sim"
   },
   "coursework_m21": {
-    "module": "33",
+    "module": "21",
     "label": "coursework m33 (Barker correlator)",
     "files": [
       "modules/21-correlation/coursework/coursework_skeleton.vhd",

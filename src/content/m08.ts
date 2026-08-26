@@ -167,6 +167,20 @@ const M08: ModuleInput = {
       changes your answer rather than your style.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/08-datapath-control/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

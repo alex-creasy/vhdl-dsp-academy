@@ -243,6 +243,20 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
       tolerance is the entire reason to send a code rather than a single pulse.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/21-correlation/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/21-correlation/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/21-correlation/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",

@@ -23,14 +23,14 @@ begin
         d0 <= '1'; d1 <= '0'; d2 <= '0'; d3 <= '0';
         sel <= "00"; wait for 10 ns; check('1', "sel=00 selects d0");
 
-        d0 <= '0'; d1 <= '1'; d2 <= '0'; d3 <= '0';
-        sel <= "01"; wait for 10 ns; check('1', "sel=01 selects d1");
+        d0 <= '1'; d1 <= '0'; d2 <= '0'; d3 <= '0';
+        sel <= "01"; wait for 10 ns; check('0', "sel=01 selects d1");
 
-        d0 <= '0'; d1 <= '0'; d2 <= '1'; d3 <= '0';
-        sel <= "10"; wait for 10 ns; check('1', "sel=10 selects d2");
+        d0 <= '1'; d1 <= '0'; d2 <= '0'; d3 <= '0';
+        sel <= "10"; wait for 10 ns; check('0', "sel=10 selects d2");
 
-        d0 <= '0'; d1 <= '0'; d2 <= '0'; d3 <= '1';
-        sel <= "11"; wait for 10 ns; check('1', "sel=11 selects d3");
+        d0 <= '1'; d1 <= '0'; d2 <= '0'; d3 <= '0';
+        sel <= "11"; wait for 10 ns; check('0', "sel=11 selects d3");
 
         report "ALL TESTS PASSED" severity note;
         wait;

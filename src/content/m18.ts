@@ -263,6 +263,20 @@ const M18: ModuleInput = {
       bin 0 of the transform. Module 9's section 9.13, arriving with a consequence.</p>`,
     },
     {
+      kind: "fileRef",
+      label: "Files for this exercise",
+      files: [
+        {
+          path: "modules/18-fixed-point-fft/coursework/coursework_skeleton.vhd",
+          note: "Skeleton to edit",
+        },
+        {
+          path: "modules/18-fixed-point-fft/coursework/coursework_tb.vhd",
+          note: "Self-checking testbench — don't edit",
+        },
+      ],
+    },
+    {
       kind: "code",
       file: "modules/18-fixed-point-fft/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
