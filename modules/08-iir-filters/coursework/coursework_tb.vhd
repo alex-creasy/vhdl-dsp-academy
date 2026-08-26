@@ -52,9 +52,25 @@ begin
         wait until rising_edge(clk); wait for 1 ns;
         check(127, "127+50=177, still saturated at 127");
 
-        x_in <= std_logic_vector(to_signed(-200, 8));
+        -- Three steps of -100, not one of -200.
+        --
+        -- to_signed(-200, 8) does not fit. An 8-bit signed value spans
+        -- -128..127, so VHDL wrapped it silently to +56 and the design
+        -- received the OPPOSITE SIGN: the accumulator stayed pinned at
+        -- 127 and this check failed against a perfectly correct design.
+        -- The coursework was marking a right answer wrong, which is the
+        -- worst way for a test to be broken -- the learner has no reason
+        -- to suspect the test.
+        --
+        -- Found the first time the reference solution was ever run
+        -- against this testbench. Nothing had compiled it before.
+        x_in <= std_logic_vector(to_signed(-100, 8));
         wait until rising_edge(clk); wait for 1 ns;
-        check(-73, "127-200=-73, back in range, correctly leaves saturation");
+        check(27, "127-100=27, leaves saturation the moment it can");
+
+        x_in <= std_logic_vector(to_signed(-100, 8));
+        wait until rising_edge(clk); wait for 1 ns;
+        check(-73, "27-100=-73, ordinary arithmetic again");
 
         x_in <= std_logic_vector(to_signed(-100, 8));
         wait until rising_edge(clk); wait for 1 ns;

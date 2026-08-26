@@ -309,6 +309,45 @@ def case_colliding_declarations(path):
     return clashes
 
 
+CONV_RE = re.compile(r"\bto_(signed|unsigned)\s*\(\s*(-?\d+)\s*,\s*(\d+)\s*\)", re.I)
+
+
+def out_of_range_literals(path):
+    """to_signed(-200, 8) -- a value that does not fit the width given.
+
+    VHDL does not complain. numeric_std wraps silently, so -200 in 8 bits
+    arrives as +56: the opposite sign, delivered without a warning.
+
+    M08's coursework testbench did exactly this. It drove -200 at an
+    8-bit port, the accumulator received +56, stayed pinned at its
+    positive limit, and the test failed a CORRECT design. That is the
+    worst way for a test to be wrong -- the learner has no reason to
+    suspect the testbench, and every reason to suspect themselves.
+
+    Caught only because the reference solution was run against the
+    testbench for the first time. This makes it a compile-time question
+    instead of a lucky one.
+    """
+    src = open(path, encoding="utf-8", errors="replace").read()
+    code = "\n".join(l.split("--")[0] for l in src.split("\n"))
+    bad = []
+    for m in CONV_RE.finditer(code):
+        kind, value, width = m.group(1).lower(), int(m.group(2)), int(m.group(3))
+        if width <= 0 or width > 64:
+            continue
+        if kind == "signed":
+            lo, hi = -(1 << (width - 1)), (1 << (width - 1)) - 1
+        else:
+            lo, hi = 0, (1 << width) - 1
+        if not (lo <= value <= hi):
+            wrapped = value & ((1 << width) - 1)
+            if kind == "signed" and wrapped >= (1 << (width - 1)):
+                wrapped -= (1 << width)
+            line = code[:m.start()].count("\n") + 1
+            bad.append((line, m.group(0), lo, hi, wrapped))
+    return bad
+
+
 def illegal_identifiers(path):
     """VHDL basic identifiers that the analyser will reject outright.
 
@@ -804,6 +843,18 @@ def main():
             collisions += 1
     if not collisions:
         ok("%d files, no case-colliding declarations" % len(vhd))
+
+    # 13. literals that do not fit the width they are converted to
+    print("\n[13] every to_signed/to_unsigned literal fits its width")
+    oor = 0
+    for p in sorted(vhd):
+        for line, text, lo, hi, wrapped in out_of_range_literals(p):
+            fail("%s:%d %s -- range is %d..%d, so this arrives as %d"
+                 % (os.path.relpath(p, ROOT).replace("\\", "/"), line,
+                    text, lo, hi, wrapped))
+            oor += 1
+    if not oor:
+        ok("%d files, every literal representable" % len(vhd))
 
     # 11. waits that depend on the DUT must be bounded
     print("\n[11] every wait on a DUT signal has a clock budget")
