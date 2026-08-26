@@ -250,7 +250,7 @@ end process sum_proc;`,
       html: `Change Example 2's <code>H</code> constant to a 5-tap kernel of your own choosing (kept symmetric, e.g.
       [1,3,5,3,1]) and re-run its testbench unmodified — the impulse-response check (7.6) should still confirm
       correctness against whatever new coefficients you picked, no testbench edits required. This is exactly the
-      "generic FIR, reusable in practice, not just in name" property that Section 7.4 promised.`,
+      "generic FIR, reusable in practice, not just in name" property that Section 11.4 promised.`,
     },
     { kind: "heading", text: "Beyond ten vectors: a generated sweep", level: 2 },
     { kind: "prose", html: "<p>The testbench above checks ten hand-picked values, which is the right way to start \u2014 you can verify them yourself, and when one fails you know why. It is not enough to <em>characterise</em> the filter. Ten samples cannot show you where the response rolls off, or what happens near Nyquist.</p><p>This runs a 512-sample chirp through the same design: a sine whose frequency sweeps from 1 cycle to 200 across the run. One trace, the whole band.</p>" },

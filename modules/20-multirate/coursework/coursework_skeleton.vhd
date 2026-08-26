@@ -30,7 +30,7 @@
 -- and splitting k into even and odd gives exactly the two sums above.
 -- That identity is the whole module.
 --
--- THE COEFFICIENTS ARE MODULE 31'S
+-- THE COEFFICIENTS ARE MODULE 19'S
 -- --------------------------------
 -- The 9-tap lowpass you designed there, and it is not a coincidence
 -- that it fits: its cutoff is fs/4, which is exactly the anti-alias
@@ -117,7 +117,7 @@ begin
                 -- -------------------------------------------------------
                 -- TODO 3: round, rescale, and raise y_valid for exactly
                 --   one clock in two.
-                --   Same rounding as Modules 30 and 31: add 2**14, shift
+                --   Same rounding as Modules 18 and 19: add 2**14, shift
                 --   right 15, take the bottom W bits.
                 -- -------------------------------------------------------
                 y_valid <= '0';

@@ -192,7 +192,7 @@ if clk_count = CLKS_PER_BIT - 1 then
       label: "STRETCH — TRY THIS YOURSELF",
       html: `Edit Example 2's testbench to flip one bit deep inside the frame (e.g. change one of the data-bit groups) and
       re-run it. You should still see a clean <code>rx_valid</code> pulse — just with the wrong byte recovered —
-      because this receiver design has no error detection at all (no parity, Section 16.6). Confirming that a
+      because this receiver design has no error detection at all (no parity, Section 26.6). Confirming that a
       corrupted frame is accepted just as readily as a correct one is a good, concrete way to see exactly what a
       parity bit would buy you.`,
     },
@@ -258,7 +258,7 @@ if clk_count = CLKS_PER_BIT - 1 then
       confirming loopback works, sketch (on paper, or as a genuine third VHDL file if you want to build it) an
       <code>even_parity(byte)</code> function, and imagine inserting its result as a 9th shifted bit before the stop
       bit in <code>uart_tx</code>, with <code>uart_rx</code> recomputing parity over its received 8 bits and
-      comparing. This is the real mechanism Section 16.6 mentions but doesn't implement — genuinely worth building
+      comparing. This is the real mechanism Section 26.6 mentions but doesn't implement — genuinely worth building
       once loopback is solid, as your own follow-on exercise beyond this course's scope.`,
     },
   ],

@@ -8,7 +8,7 @@ use ieee.numeric_std.all;
 -- Coefficients and samples are treated as plain signed integers here
 -- (not tied to a specific Q format) purely to keep this first example
 -- easy to hand-verify - same "the MAC doesn't care where the binary
--- point is" idea from Modules 5-6.
+-- point is" idea from Modules 9-10.
 
 entity fir3_fixed is
     port (

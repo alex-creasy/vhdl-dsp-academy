@@ -225,7 +225,7 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
     {
       kind: "prose",
       html: `<ol>
-        <li>A 7-deep delay line — the same shape as Modules 7 and 31.</li>
+        <li>A 7-deep delay line — the same shape as Modules 11 and 19.</li>
         <li>The correlation sum, using the code <strong>reversed</strong> as coefficients. Satisfy yourself which
         way round it goes before relying on it; Barker-7 is nearly symmetric, which makes it easy to get away with
         being wrong for the wrong reason.</li>

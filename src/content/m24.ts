@@ -18,7 +18,7 @@ const M24: ModuleInput = {
 
   theory: [
     { kind: "heading", level: 2, text: "24.1 — Why synthetic signal sources matter" },
-    { kind: "prose", html: `<p>Every filter testbench so far (Modules 7-9) used impulses, steps, or small hand-picked sequences — perfect
+    { kind: "prose", html: `<p>Every filter testbench so far (Modules 11-13) used impulses, steps, or small hand-picked sequences — perfect
     for verifying exact correctness, but not very representative of what a filter actually has to handle in the
     real world. Feeding a filter a realistic signal — a sine wave, ideally with some noise mixed in — lets you
     directly observe (on a waveform) whether it's doing its actual job: passing what it should, rejecting what it
@@ -45,7 +45,7 @@ const M24: ModuleInput = {
     {
       kind: "callout",
       tone: "note",
-      label: "THE MODULE 10 CONNECTION",
+      label: "THE MODULE 14 CONNECTION",
       html: `CORDIC (Module 14) is genuinely an <em>alternative</em> way to produce sin/cos values — computed iteratively
       via shift-add rather than looked up from a table. DDS+LUT trades table memory for simplicity and speed;
       CORDIC trades a few cycles of latency for needing no memory at all. Which one a real design uses is a genuine
@@ -80,7 +80,7 @@ const M24: ModuleInput = {
       must always be nonzero — a mistake here is a genuine, well-known, easy-to-make bug in real designs.`,
     },
     { kind: "heading", level: 2, text: "24.4 — What you already knew, now named" },
-    { kind: "prose", html: `<p>Worth pausing on: the counter (Module 4), the impulse and step (Modules 7-8), the ramp — every one of these
+    { kind: "prose", html: `<p>Worth pausing on: the counter (Module 4), the impulse and step (Modules 11-12), the ramp — every one of these
     is itself a form of stimulus generation, already used constantly throughout this course without being named as
     a category. This module formalizes two more, DDS and LFSR, into the same toolkit — genuinely useful whenever you
     need to feed a design something more realistic than a single hand-picked test vector.</p>` },

@@ -2016,7 +2016,7 @@ VIZ_RENDERERS.pwmDutyCycle = function (root, cfg) {
       <div class="viz-note">
         duty = <b>${duty}</b>/<b>${period}</b> (${dutyPct}%) &middot; resolution = <b>${period}</b> distinct steps.
         Raise the period slider for finer resolution — notice the waveform gets slower to compensate; that's the
-        frequency/resolution trade-off Section 20.3 describes, not just an implementation quirk.
+        frequency/resolution trade-off Section 30.3 describes, not just an implementation quirk.
       </div>`;
   }
 

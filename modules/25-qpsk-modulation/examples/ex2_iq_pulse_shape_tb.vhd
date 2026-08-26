@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- No new design file here - this testbench directly reuses
--- fir_generic FROM MODULE 7 (compile modules/11-fir-filters/examples/
+-- fir_generic FROM MODULE 11 (compile modules/11-fir-filters/examples/
 -- ex2_fir_generic.vhd alongside this file). This is deliberate: a real
 -- project accumulates a library of trusted, reusable blocks over time,
 -- and this is the first place in the course pulling a component in from

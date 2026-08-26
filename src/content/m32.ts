@@ -85,7 +85,7 @@ const M32: ModuleInput = {
       kind: "prose",
       html: `<p>Module 32's headline is that resource sharing costs throughput and nothing else \u2014 and the
       analysis panel on the coursework tab demonstrates exactly that, with an error plot flat at zero.</p>
-      <p>Which is true, and worth qualifying now that Modules 6 to 9 have said where the numerical cost of a
+      <p>Which is true, and worth qualifying now that Modules 10 to 13 have said where the numerical cost of a
       design actually lives. The shared filter is bit-exact because it does the same thing the parallel one does:
       one wide accumulator, one rounding at the end. Had it rounded after each MAC step instead \u2014 which is
       tempting, since the accumulator is being reused anyway and a narrower one looks tidier \u2014 it would have

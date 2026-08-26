@@ -270,7 +270,7 @@ which is the honest substitute.
 
 ### Done
 
-**M09 rounding modes.** Section 5.13 asserted a bias; it now measures
+**M09 rounding modes.** Section 9.13 asserted a bias; it now measures
 one. The thing that was missing entirely is that truncation in two's
 complement is *floor*, not chop-toward-zero — so every value moves down
 regardless of sign and the error is a DC offset rather than noise that

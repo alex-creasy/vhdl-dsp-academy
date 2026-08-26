@@ -45,7 +45,7 @@ const M13: ModuleInput = {
     {
       kind: "callout",
       tone: "note",
-      label: "THE MODULE 8 CALLBACK, MADE PRECISE",
+      label: "THE MODULE 12 CALLBACK, MADE PRECISE",
       html: `An individual integrator stage genuinely is unbounded on its own, exactly like Module 12's cautionary example —
       but a CIC filter always pairs every integrator with a matching comb stage after the rate change, which brings
       the growth back down. The overall cascade is a proper, bounded, stable filter, even though its individual
@@ -93,7 +93,7 @@ const M13: ModuleInput = {
     { kind: "heading", level: 2, text: "13.6 \u2014 Sizing the integrators, exactly" },
     {
       kind: "prose",
-      html: `<p>Section 9.5 gives Hogenauer's formula and this module's examples then use "generously wide"
+      html: `<p>Section 13.5 gives Hogenauer's formula and this module's examples then use "generously wide"
       accumulators instead. Worth being precise, because the consequence of getting it wrong is unusual.</p>
       <p>A CIC's integrators have no leak. They accumulate without bound, and the only reason the design works is
       that the comb stages subtract off what the integrators added \u2014 <em>provided the arithmetic wraps rather
@@ -157,7 +157,7 @@ end process;`,
     },
     { kind: "heading", level: 2, text: "Example 2 — A single comb (differentiator) stage" },
     { kind: "prose", html: `<p><code>y[n] = x[n] - x[n-1]</code> — structurally just a 1-deep delay line feeding a subtraction, the same
-    delay-line pattern from Modules 2 and 7.</p>` },
+    delay-line pattern from Modules 4 and 11.</p>` },
     {
       kind: "fileRef",
       files: [

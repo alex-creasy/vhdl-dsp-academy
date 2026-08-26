@@ -6,7 +6,7 @@ use ieee.numeric_std.all;
 -- (~26.57 deg), rotating by a combined ~71.57 degrees. Notice the WIDTH
 -- generic grows between stages (8 -> 9) to match the previous stage's
 -- widened output - the same "keep the extra headroom, don't narrow
--- early" principle from Modules 5-9, now chained across stages built
+-- early" principle from Modules 9-13, now chained across stages built
 -- from the SAME reusable generic entity, structurally instantiated
 -- exactly like Module 3's half_adder/full_adder composition.
 

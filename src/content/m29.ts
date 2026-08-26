@@ -104,7 +104,7 @@ end if;`,
     },
     { kind: "heading", level: 2, text: "29.6 — What this module doesn't cover" },
     { kind: "prose", html: `<p>Real I2C controllers add <strong>multi-master arbitration</strong> (detecting and resolving two masters
-    starting a transaction simultaneously), <strong>clock stretching</strong> (Section 19.5), <strong>repeated
+    starting a transaction simultaneously), <strong>clock stretching</strong> (Section 29.5), <strong>repeated
     START</strong> (a second START without an intervening STOP, common when switching from a write to a read within
     one logical transaction), and <strong>10-bit addressing</strong> (an extension beyond the standard 7-bit
     address space). This module's examples cover the START/STOP/ACK fundamentals every one of those builds on.</p>` },
@@ -184,7 +184,7 @@ else
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Deliberately reintroduce the <code>not sda</code> bug from Section 19.4 into a copy of Example 2, then
+      html: `Deliberately reintroduce the <code>not sda</code> bug from Section 29.4 into a copy of Example 2, then
       re-run the NACK scenario. You should see <code>ack_received</code> come back as <code>'X'</code> rather than
       a clean '0' — a concrete demonstration of exactly why explicit comparison against '0'/'1' matters whenever a
       signal might be <code>'Z'</code>.`,
@@ -257,7 +257,7 @@ else
       html: `Extend the sequencer with a <code>S_REPEATED_START</code> path: after one transaction's ACK, instead of
       always going to <code>S_STOPPING</code>, conditionally pulse <code>gen_start_p</code> again directly (a
       "repeated START," skipping the STOP entirely) when an added <code>repeated_start</code> input is high. This is
-      the real mechanism Section 19.6 names but doesn't implement — genuinely useful for the common real pattern of
+      the real mechanism Section 29.6 names but doesn't implement — genuinely useful for the common real pattern of
       writing a register address, then immediately reading its value, all within one uninterrupted bus transaction.`,
     },
   ],

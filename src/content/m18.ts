@@ -23,7 +23,7 @@ const M18: ModuleInput = {
     { kind: "heading", level: 2, text: "18.1 — The numbers do not fit" },
     {
       kind: "prose",
-      html: `<p>Everything in Modules 28 and 29 assumed the arithmetic works. It does not, and the reason is one
+      html: `<p>Everything in Modules 16 and 17 assumed the arithmetic works. It does not, and the reason is one
       line from the butterfly walkthrough: a twiddle has magnitude exactly 1, so <code>W·B</code> is the same size
       as <code>B</code>, and <code>A + W·B</code> can therefore be <strong>twice</strong> either input.</p>
       <p>One bit per stage. <code>log2(N)</code> bits in total. A 16-bit input to a 1024-point transform can need

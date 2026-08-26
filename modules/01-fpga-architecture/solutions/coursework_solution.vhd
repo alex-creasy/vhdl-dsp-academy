@@ -11,7 +11,7 @@ use ieee.numeric_std.all;
 -- No gates. No adder. Two sixteen-bit constants and some routing --
 -- which, on real silicon, is very nearly the whole story. (Real adders
 -- use the dedicated carry chain instead, because it is far faster than
--- routing a carry through general LUTs. That is Section 26.4, and the
+-- routing a carry through general LUTs. That is Section 1.4, and the
 -- reason it exists.)
 --
 -- The two INIT values are the whole design. There is no logic.

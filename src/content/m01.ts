@@ -174,7 +174,7 @@ const M01: ModuleInput = {
       tone: "note",
       label: "This is not how a real adder is built",
       html: `<p>and knowing why is worth more than the exercise itself. A real adder uses the dedicated
-      <strong>carry chain</strong> from §26.4, because routing a carry through general-purpose LUTs and
+      <strong>carry chain</strong> from §1.4, because routing a carry through general-purpose LUTs and
       interconnect is far slower than the fast path built into the silicon for exactly this. Your version is
       correct, teaches the mechanism, and would be several times slower on a real device.</p>`,
     },

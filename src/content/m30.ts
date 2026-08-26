@@ -158,7 +158,7 @@ else
       html: `<code>new_duty</code> changes from 2 to 5 at cycle 3 — well before the counter's own wraparound, which (per a
       cycle-accurate model of this exact design) doesn't happen until cycle 7. The testbench confirms the current
       period finishes out completely at the OLD duty (unaffected by the change), and only from cycle 7 onward does
-      the new duty actually take effect — exactly the glitchless behaviour Section 20.5 describes, not just
+      the new duty actually take effect — exactly the glitchless behaviour Section 30.5 describes, not just
       claimed.`,
     },
     {
@@ -168,7 +168,7 @@ else
       html: `Remove the double-buffering from a copy of Example 2 (make <code>duty_reg</code> just directly track
       <code>new_duty</code> combinationally, with no wraparound gating at all) and re-run its testbench unmodified.
       You should see it FAIL exactly at cycle 3 — the moment <code>new_duty</code> changes mid-period — a direct,
-      hands-on demonstration of the runt-pulse hazard Section 20.4 describes, not just a description of it.`,
+      hands-on demonstration of the runt-pulse hazard Section 30.4 describes, not just a description of it.`,
     },
   ],
 

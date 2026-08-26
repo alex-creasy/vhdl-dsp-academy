@@ -194,7 +194,7 @@ miso <= shift_reg(7);`,
       html: `Add a second <code>spi_slave_loopback</code> instance to Example 2's testbench with its own, separate
       <code>cs_n</code> signal held permanently high (deselected) throughout the whole test, sharing the same
       <code>sclk</code>/<code>mosi</code> wires as the real one. Confirm its <code>received_data</code> never
-      changes from its own <code>preload_data</code> — direct, hands-on proof of Section 18.5's claim that a
+      changes from its own <code>preload_data</code> — direct, hands-on proof of Section 28.5's claim that a
       deselected slave on a shared bus genuinely ignores the clock.`,
     },
   ],

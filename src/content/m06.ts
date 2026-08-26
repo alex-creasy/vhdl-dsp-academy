@@ -31,7 +31,7 @@ const M06: ModuleInput = {
       strengthened rather than left as something you picked up by imitation.`,
     },
     { kind: "heading", level: 2, text: "6.1 — What you've already been doing, named properly" },
-    { kind: "prose", html: `<p>Every testbench across Modules 1–3 followed the same shape: drive stimulus, wait, compare against an expected
+    { kind: "prose", html: `<p>Every testbench across Modules 3–5 followed the same shape: drive stimulus, wait, compare against an expected
     value, report PASS/FAIL, tally a running total, print a final summary. That shape has a name —
     <strong>self-checking testbench</strong> — and it's worth naming explicitly now that it's second nature, because
     this module is about deliberately levelling it up rather than introducing something unrelated.</p>` },
