@@ -434,6 +434,29 @@ def test_save_endpoint():
               open(full, encoding="utf-8").read() == original)
         check("revert returns the content", (res or {}).get("content") == original)
 
+        # Revert must not be a one-way door.
+        #
+        # It is one click with no confirmation, and it restores a file
+        # whose entire purpose is to contain none of your work. It
+        # destroyed a half-adder someone had just written. The .orig is
+        # no help there -- by definition it is the blank version -- so
+        # the discarded text has to be kept somewhere of its own.
+        kept = full + ".discarded"
+        check("revert keeps what it threw away", os.path.exists(kept))
+        if os.path.exists(kept):
+            check("...and it is the EDITED text, not the pristine one",
+                  open(kept, encoding="utf-8").read() == edited)
+            check("...and the response says where it went",
+                  str((res or {}).get("discarded", "")).endswith(".discarded"),
+                  repr((res or {}).get("discarded")))
+            os.remove(kept)
+
+        # A revert with nothing to lose should not litter.
+        post_to("/api/save", {"key": "ex2_mux4to1", "file": target, "content": original})
+        post_to("/api/revert", {"key": "ex2_mux4to1", "file": target})
+        check("no .discarded when the file already matched the original",
+              not os.path.exists(kept))
+
         status, _ = post_to("/api/revert",
                             {"key": "ex2_mux4to1", "file": "../../etc/passwd"})
         check("revert refuses traversal too", status == 400, "got %s" % status)

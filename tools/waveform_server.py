@@ -839,14 +839,46 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.exists(backup):
             return self._send_json(
                 {"error": "No original on file for %s — it hasn't been edited here." % want}, 400)
+
+        # Keep what is being thrown away.
+        #
+        # Revert is one click, has no confirmation, and restores a
+        # skeleton whose whole purpose is to contain none of your work.
+        # It destroyed a half-adder someone had just written -- they were
+        # looking at the wrong file because of a UI bug, pressed discard
+        # to clear it, and lost an answer that had nothing to do with the
+        # file on screen. The .orig was no help: by definition it is the
+        # blank version.
+        #
+        # A revert is now recoverable. The discarded text goes to
+        # <file>.discarded, overwritten each time, which is enough to
+        # undo the mistake anyone actually makes -- discarding once, then
+        # realising. Gitignored, like the other local artefacts.
+        discarded = None
+        try:
+            if os.path.exists(full):
+                current = open(full, encoding="utf-8", errors="replace").read()
+                pristine = open(backup, encoding="utf-8", errors="replace").read()
+                if current.strip() and current != pristine:
+                    with open(full + ".discarded", "w", encoding="utf-8",
+                              newline="\n") as fh:
+                        fh.write(current)
+                    discarded = want.replace("\\", "/") + ".discarded"
+        except OSError:
+            # Never let the safety net stop the operation the user asked
+            # for -- just report that there is no net this time.
+            discarded = None
+
         try:
             shutil.copy2(backup, full)
             content = open(full, encoding="utf-8").read()
         except OSError as e:
             return self._send_json({"error": "Could not restore %s: %s" % (want, e)}, 500)
 
-        sys.stderr.write("  reverted %s\n" % want)
-        return self._send_json({"ok": True, "file": want.replace("\\", "/"), "content": content})
+        sys.stderr.write("  reverted %s%s\n"
+                         % (want, " (previous saved to .discarded)" if discarded else ""))
+        return self._send_json({"ok": True, "file": want.replace("\\", "/"),
+                                "content": content, "discarded": discarded})
 
     def _read_payload(self):
         length = int(self.headers.get("Content-Length") or 0)
