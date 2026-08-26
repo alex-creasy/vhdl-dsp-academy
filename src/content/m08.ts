@@ -77,8 +77,8 @@ const M08: ModuleInput = {
     { kind: "heading", level: 2, text: "8.3 — Controller and datapath" },
     {
       kind: "prose",
-      html: `<p>Module 5 built FSMs that produced outputs. Module 32 used one to sequence a shared multiplier. The
-      general pattern is worth naming: a <strong>datapath</strong> that can do things, and a
+      html: `<p>Module 5 built FSMs that produced outputs. Module 32 will put one to work sequencing a shared
+      multiplier. The general pattern is worth naming: a <strong>datapath</strong> that can do things, and a
       <strong>controller</strong> that decides when.</p>
       <p>The controller's job is almost entirely about the two handshakes at the edges. It must know when it can
       accept, when it has a result, and — the part people skip — that those two questions are independent. A

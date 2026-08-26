@@ -3,9 +3,12 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 -- Exhaustive: all sixteen input combinations, checked against the
--- function the INIT value claims to implement. Module 6 argued that
--- exhaustive testing is worth doing whenever the input space is small
--- enough -- sixteen cases is as small as it gets.
+-- function the INIT value claims to implement.
+--
+-- Testing every possible input is a luxury, and Module 6 will set out
+-- when it is available to you. The rule is simply whether the input
+-- space is small enough to walk: sixteen cases is as small as it gets,
+-- and where you can do this, no cleverer test is worth writing.
 
 entity lut4_tb is
 end entity lut4_tb;

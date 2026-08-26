@@ -34,10 +34,14 @@ const M01: ModuleInput = {
       kind: "callout",
       tone: "foundation",
       label: "Why the course has been shaped this way",
-      html: `<p>This explains things you have already had to accept. Why a signal assignment doesn't happen in order
-      — there is no order, only wires settling. Why everything is parallel by default. Why an array read outside a
-      clocked process silently costs a hundred times the area: block RAM is a specific physical thing, and asking
-      for something it cannot do means the tool builds your memory out of the general-purpose fabric instead.</p>`,
+      html: `<p>This module comes first so that the rest reads as consequences rather than rules. Once you know the
+      chip is a field of look-up tables and wires, several things that would otherwise have to be memorised stop
+      needing to be. Why a signal assignment doesn't happen in order — there is no order, only wires settling. Why
+      everything is parallel by default. Why an array read outside a clocked process can silently cost a hundred
+      times the area: block RAM is a specific physical thing, and asking for something it cannot do means the tool
+      builds your memory out of the general-purpose fabric instead.</p>
+      <p>None of that will mean much yet. It is here so that when you meet each one — the first is two modules
+      away — you recognise it as something the silicon already told you.</p>`,
     },
     { kind: "heading", level: 2, text: "1.2 — The look-up table" },
     {

@@ -348,6 +348,37 @@ def out_of_range_literals(path):
     return bad
 
 
+PAST_TENSE = (r"said|built|taught|argued|showed|covered|introduced|established"
+              r"|met|gave|proved|used|explained|described|spent|left|treated")
+FORWARD_REF_RE = re.compile(
+    r"Module (\d{1,2})('s)?\s+(%s)\b" % PAST_TENSE, re.I)
+
+
+def past_tense_forward_refs(path, own_number):
+    """A module writing about a LATER module in the past tense.
+
+    "Module 22 built a two-flip-flop synchroniser" is fine in module 30
+    and wrong in module 2, and the difference is not visible while
+    writing -- it only appears once the running order changes.
+
+    That is exactly what happened here. M01 and M02 were authored last,
+    as modules 26 and 27, so they referred to the whole course behind
+    them. Moving them to the front made every one of those references
+    point forwards while still reading as recollection: a learner on
+    page one was told what Module 22 "taught" them.
+
+    Cheap to detect, invisible to proofreading, and guaranteed to recur
+    the next time the sequence is rearranged.
+    """
+    src = open(path, encoding="utf-8", errors="replace").read()
+    out = []
+    for m in FORWARD_REF_RE.finditer(src):
+        if int(m.group(1)) > own_number:
+            line = src[:m.start()].count("\n") + 1
+            out.append((line, m.group(0)))
+    return out
+
+
 def illegal_identifiers(path):
     """VHDL basic identifiers that the analyser will reject outright.
 
@@ -843,6 +874,30 @@ def main():
             collisions += 1
     if not collisions:
         ok("%d files, no case-colliding declarations" % len(vhd))
+
+    # 14. a module cannot remember what a later module will say
+    print("\n[14] no module refers to a later one in the past tense")
+    fwd = 0
+    content_dir = os.path.join(ROOT, "src", "content")
+    to_scan = []
+    for f in sorted(os.listdir(content_dir)):
+        m = re.fullmatch(r"m(\d\d)\.ts", f)
+        if m:
+            to_scan.append((os.path.join(content_dir, f), int(m.group(1))))
+    for root, _dirs, names in os.walk(os.path.join(ROOT, "modules")):
+        m = re.search(r"modules[/\\](\d\d)-", root)
+        if not m:
+            continue
+        for name in names:
+            if name.endswith(".vhd"):
+                to_scan.append((os.path.join(root, name), int(m.group(1))))
+    for path, own in to_scan:
+        for line, frag in past_tense_forward_refs(path, own):
+            fail("%s:%d says %r, but that module comes later"
+                 % (os.path.relpath(path, ROOT).replace("\\", "/"), line, frag))
+            fwd += 1
+    if not fwd:
+        ok("%d files, every backward reference really is backward" % len(to_scan))
 
     # 13. literals that do not fit the width they are converted to
     print("\n[13] every to_signed/to_unsigned literal fits its width")

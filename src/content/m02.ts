@@ -121,9 +121,10 @@ set_property IOSTANDARD  LVCMOS33 [get_ports clk]`,
       kind: "callout",
       tone: "foundation",
       label: "This is why pipelining works",
-      html: `<p>Module 10 said that splitting a long combinational path with a register buys clock frequency. Here is
-      the mechanism: fewer levels of logic between two flip-flops means a smaller arrival time, which means more
-      slack, which means the period can be shortened until slack returns to zero. Pipelining does not make the work
+      html: `<p>Module 10 will make the case that splitting a long combinational path with a register buys clock
+      frequency. Here is the mechanism behind it, available to you now: fewer levels of logic between two
+      flip-flops means a smaller arrival time, which means more slack, which means the period can be shortened
+      until slack returns to zero. Pipelining does not make the work
       faster — it makes each <em>step</em> shorter, and the clock is limited by the longest step.</p>`,
     },
     { kind: "heading", level: 2, text: "2.5 — Hold time, and why it is a different kind of problem" },
@@ -139,8 +140,9 @@ set_property IOSTANDARD  LVCMOS33 [get_ports clk]`,
     { kind: "heading", level: 2, text: "2.6 — Constraining a clock domain crossing" },
     {
       kind: "prose",
-      html: `<p>Module 22 built a two-flip-flop synchroniser and argued it is the correct way to move a signal
-      between clock domains. It is. But the timing tool does not know that.</p>
+      html: `<p>Moving a signal between two unrelated clock domains needs a two-flip-flop synchroniser — a pair of
+      registers on the destination clock, which Module 22 builds and justifies properly. Take it on trust for the
+      moment; what matters here is that the timing tool does not know any of it.</p>
       <p>What the tool sees is a path from a register on clock A to a register on clock B, with no defined
       relationship between the two clocks. It will either compute a meaningless requirement from their arbitrary
       alignment and report enormous negative slack, or — worse — try to <em>fix</em> it, and in doing so undermine
@@ -170,7 +172,8 @@ set_max_delay -datapath_only 8.000 \\
       html: `<p>This is the part that is genuinely hard to discover on your own. The RTL is right, the simulation is
       right, and the design can still fail on hardware because the tools were never told the two clocks are
       unrelated — so they optimised, retimed or reported across a boundary that exists only in your head.</p>
-      <p>Module 22 taught the circuit. This is the other half, and neither is sufficient alone.</p>`,
+      <p>Module 22 covers the circuit. This is the other half, and neither is sufficient alone — which is why the
+      two sit at opposite ends of the course and still have to be learned together.</p>`,
     },
     { kind: "heading", level: 2, text: "2.7 — Reading a utilisation report" },
     {
@@ -323,7 +326,7 @@ set_max_delay -datapath_only 8.000 \\
       ],
       correct: 1,
       explain:
-        "Module 22 taught the circuit; this is the other half. Neither is sufficient alone, and the missing half fails only on hardware.",
+        "The circuit is Module 22's subject; the constraint is this module's. Neither is sufficient alone, and the missing half fails only on hardware.",
     },
     {
       q: "Why use a clock enable rather than a divided clock?",

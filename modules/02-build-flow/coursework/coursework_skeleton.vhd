@@ -40,7 +40,14 @@ begin
                 --    one-clock strobe, not a level -- leave it high and
                 --    the counter downstream advances every clock, which
                 --    is the bug this whole module exists to avoid.
-                --
+                tick <= '0';
+                if cnt = DIV-1 then
+                  tick <= '1';
+                  cnt <= 0;
+                else 
+                  cnt <= cnt + 1;
+                end if;
+                  
                 -- 2) count 0, 1, ... DIV-1 and wrap.
                 --
                 -- 3) raise tick for the single cycle that completes each

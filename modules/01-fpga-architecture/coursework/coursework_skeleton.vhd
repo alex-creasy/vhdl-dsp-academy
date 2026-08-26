@@ -47,11 +47,11 @@ architecture rtl of full_adder_lut is
     --     ... and bits 8..15 repeat bits 0..7, because i(3) is ignored.
     --
     -- Write the value as a decimal natural.
-    constant SUM_INIT  : natural := 0;
+    constant SUM_INIT  : natural := 38550;
 
     -- TODO 2: the truth table for  cout = majority(a, b, cin)
     -- i.e. 1 whenever two or more of the three inputs are 1.
-    constant COUT_INIT : natural := 0;
+    constant COUT_INIT : natural := 59624;
 begin
     inputs <= '0' & cin & b & a;      -- i(3)='0', i(2)=cin, i(1)=b, i(0)=a
 
