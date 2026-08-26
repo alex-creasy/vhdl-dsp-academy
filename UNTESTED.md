@@ -105,8 +105,9 @@ covered. Priority order, worst consequence first:
 
 Every module has a quiz. `npm run validate` checks the *schema* — that
 each question has options and exactly one marked correct. Nothing checks
-that the marked answer is the right one. Roughly 100 questions, all
-graded against my own opinion.
+that the marked answer is the right one. **241 questions** (I previously
+wrote "roughly 100" here from memory; counted, it is 241), all graded
+against my own opinion.
 
 No tooling can fix this; it needs reading. Worth doing a module at a
 time as you study each one — you are the ideal reviewer, because a
