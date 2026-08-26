@@ -47,12 +47,43 @@ const work: ProgressMap = { m07: { checks: { a: true }, quizScore: 5 } };
 const older: ProgressMap = { m01: { theory: true } };
 
 chk("empty browser adopts the disk copy", chooseProgress({}, work), work);
-chk("a browser with work keeps it", chooseProgress(work, older), work);
+/*
+ * These two asserted that local wins OUTRIGHT, and that rule is what
+ * lost a real learner two finished modules.
+ *
+ * The app marks a tab visited on mount and saves. That save raced the
+ * asynchronous restore and won, so local was no longer empty, so the
+ * old rule kept it -- three `theory: true` flags -- and mirrored them
+ * over a file holding checklist ticks and quiz scores.
+ *
+ * "Local wins" protects local work and quietly discards the file's.
+ * What is actually wanted is that NEITHER side loses, so the rule is
+ * now a union. These tests keep their original intent -- local work
+ * survives -- and drop the assumption that survival requires the other
+ * copy to be thrown away.
+ */
+chk("local work survives, and the disk's is added to it",
+  chooseProgress(work, older),
+  { ...work, ...older });
 
-// The one that matters: a stale file must never win over local work.
-chk("disk cannot overwrite local work even if bigger",
+chk("a bigger disk copy cannot displace local work",
   chooseProgress(work, { ...older, m02: { theory: true }, m03: { theory: true } }),
-  work);
+  { ...work, ...older, m02: { theory: true }, m03: { theory: true } });
+
+// The exact loss that was reported, as a regression test.
+chk("a thin session cannot erase a rich file",
+  chooseProgress(
+    { m01: { theory: true }, m02: { theory: true } },
+    { m01: { theory: true, examples: true, checks: { a: true, b: true }, quizScore: 5 },
+      m02: { theory: true, checks: { c: true }, quizScore: 4 } },
+  ),
+  { m01: { theory: true, examples: true, checks: { a: true, b: true }, quizScore: 5 },
+    m02: { theory: true, examples: false, checks: { c: true }, quizScore: 4 } });
+
+// Merging must not invent progress that neither side had.
+chk("a module nobody touched stays untouched",
+  chooseProgress({ m01: { theory: true } }, { m02: { quizScore: 4 } }),
+  { m01: { theory: true }, m02: { quizScore: 4 } });
 
 chk("no disk copy is harmless", chooseProgress(work, null), work);
 chk("both empty stays empty", chooseProgress({}, {}), {});

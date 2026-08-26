@@ -67,14 +67,28 @@ export default function App() {
   // file when there is no local work it could overwrite.
   useEffect(() => {
     let cancelled = false;
-    void P.loadFromDisk().then((disk) => {
-      if (cancelled || !disk) return;
-      setProgress((local) => {
-        const chosen = P.chooseProgress(local, disk);
-        if (chosen !== local) P.save(chosen);
-        return chosen;
+    void P.loadFromDisk()
+      .then((disk) => {
+        if (cancelled) return;
+        setProgress((local) => {
+          const chosen = P.chooseProgress(local, disk);
+          // Adopt before unlocking the mirror, so the first thing written
+          // to disk is the merged state and not whatever this session has
+          // happened to touch so far.
+          if (chosen !== local) {
+            P.markHydrated();
+            P.save(chosen);
+            return chosen;
+          }
+          P.markHydrated();
+          return local;
+        });
+      })
+      .finally(() => {
+        // Even when there is no file, no helper, or the read failed:
+        // saving must resume, or nothing would ever be mirrored again.
+        if (!cancelled) P.markHydrated();
       });
-    });
     return () => { cancelled = true; };
   }, []);
   const [helper, setHelper] = useState<HelperStatus>({

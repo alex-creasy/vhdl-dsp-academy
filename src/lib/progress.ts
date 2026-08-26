@@ -123,7 +123,30 @@ const MIRROR_DELAY_MS = 800;
 let pending: ReturnType<typeof setTimeout> | undefined;
 
 /** Write to disk, debounced. Best-effort: no helper, no mirror, no fuss. */
+/*
+ * Nothing may be written to disk until the disk has been READ.
+ *
+ * The mirror was overwritten with three `theory: true` flags and nothing
+ * else, destroying checklist ticks and quiz scores for two finished
+ * modules. The sequence: the app marks a tab as visited on mount and
+ * saves; that save raced the asynchronous restore and won; local was no
+ * longer empty, so chooseProgress kept it; and the thin state was
+ * mirrored over the rich file.
+ *
+ * A mirror that can overwrite its source before reading it is not a
+ * backup. This gate closes the window: saves during startup update
+ * localStorage as usual and simply do not touch the file until the
+ * restore has finished, one way or the other.
+ */
+let hydrated = false;
+
+/** Called once the disk copy has been read, or established not to exist. */
+export function markHydrated(): void {
+  hydrated = true;
+}
+
 export function mirrorToDisk(p: ProgressMap): void {
+  if (!hydrated) return;
   if (typeof fetch !== "function") return;
   if (pending !== undefined) clearTimeout(pending);
   pending = setTimeout(() => {
@@ -181,13 +204,50 @@ export function isEmpty(p: ProgressMap | null | undefined): boolean {
  * silently discard whichever session happened to be behind, which is the
  * failure worth avoiding.
  */
+/*
+ * At startup, take the union of what both stores know.
+ *
+ * The previous rule picked a winner: local if non-empty, else disk. That
+ * is wrong whenever both hold something, which is exactly the case when
+ * a browser has partial state and the file has the rest -- a new origin
+ * (127.0.0.1 vs localhost have separate localStorage), a cleared cache
+ * mid-course, or a save that raced the restore.
+ *
+ * Merging is monotonic: a tick, a visit or a higher score is never
+ * removed by combining. That is the right bias for a learning record,
+ * where the failure modes are asymmetric -- wrongly keeping a tick costs
+ * a moment's confusion, wrongly dropping one costs an evening's work.
+ *
+ * This runs at startup only, so resetting a quiz still works within a
+ * session: later saves replace, they do not merge.
+ */
+export function mergeProgress(a: ProgressMap, b: ProgressMap): ProgressMap {
+  const out: ProgressMap = { ...a };
+  for (const [id, bm] of Object.entries(b)) {
+    const am = out[id];
+    if (!am) { out[id] = bm; continue; }
+    out[id] = {
+      ...am,
+      theory: Boolean(am.theory || bm.theory),
+      examples: Boolean(am.examples || bm.examples),
+      checks: { ...(bm.checks ?? {}), ...(am.checks ?? {}) },
+      quizAnswers:
+        Object.keys(am.quizAnswers ?? {}).length >= Object.keys(bm.quizAnswers ?? {}).length
+          ? am.quizAnswers
+          : bm.quizAnswers,
+      quizScore: Math.max(am.quizScore ?? 0, bm.quizScore ?? 0) || undefined,
+    };
+  }
+  return out;
+}
+
 export function chooseProgress(
   local: ProgressMap,
   disk: ProgressMap | null,
 ): ProgressMap {
-  if (!isEmpty(local)) return local;
-  if (disk && !isEmpty(disk)) return disk;
-  return local;
+  if (!disk || isEmpty(disk)) return local;
+  if (isEmpty(local)) return disk;
+  return mergeProgress(local, disk);
 }
 
 /* ---------- derived state ---------- */
