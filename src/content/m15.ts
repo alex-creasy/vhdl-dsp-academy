@@ -1,10 +1,9 @@
 /* ============================================================
-   Module 15 — Resource-Shared, FSM-Controlled Filter
+   Module 15 — Division, Square Root & Multi-Cycle Arithmetic
 
-   Generated from the legacy app.js by tools/migrate_module.py,
-   then verified against the original by tools/verify_migration.py.
-   Safe to hand-edit from here on; re-running the converter would
-   overwrite it.
+   Fills the gap between M10 (MAC, one result per clock) and M14
+   (CORDIC). The unifying idea is that some operations cannot be done
+   in a cycle, so the design has to have a shape: start, busy, done.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,196 +11,139 @@ import type { ModuleInput } from "../schema.ts";
 const M15: ModuleInput = {
   id: "m15",
   index: 15,
-  group: "CAPSTONE",
-  title: "Resource-Shared, FSM-Controlled Filter",
-  tagline: "The capstone: nearly every module in this course, converged into one resource-conscious design.",
+  group: "DSP CORE",
+  title: "Division, Square Root & Multi-Cycle Arithmetic",
+  tagline:
+    "There is no divide operator you can synthesise. What there is, is long division — and a shape for any operation that takes more than one clock.",
 
   theory: [
-    { kind: "heading", level: 2, text: "15.1 — The trade-off Module 7 never had to make" },
-    { kind: "prose", html: `<p>Module 7's FIR filter used one multiplier <strong>per tap</strong>, wired in parallel via
-    <code>generate</code> — fast (a new result every single clock cycle), but the multiplier count scales directly
-    with tap count. A 51-tap filter needs 51 multipliers running in parallel. For a high tap count, or a
-    resource-constrained device, that's a real cost worth avoiding when you don't need a result every cycle.</p>` },
-    { kind: "heading", level: 2, text: "15.2 — Resource sharing: one multiplier, reused" },
-    { kind: "prose", html: `<p>The alternative: <strong>one</strong> multiplier, fed a different (data, coefficient) pair each cycle via a
-    multiplexer, accumulating across multiple cycles instead of computing everything at once. This trades speed for
-    resources — an N-tap filter now takes roughly N cycles per result instead of 1 — a genuinely common, real FPGA
-    design pattern whenever throughput requirements are relaxed enough to make the trade worthwhile.</p>` },
+    { kind: "heading", level: 2, text: "15.1 — Why there is no divider" },
+    {
+      kind: "prose",
+      html: `<p>An FPGA gives you adders for free, multipliers as dedicated DSP blocks, and nothing at all for
+      division. Write <code>a / b</code> in VHDL and it simulates perfectly; put it through synthesis and you get
+      either an error or an enormous combinational block that will never meet timing, depending on the tool.</p>
+      <p>The reason is structural. Addition is a chain of local decisions with a carry. Multiplication is a grid of
+      those, which is why it fits in silicon. Division is <em>inherently sequential</em>: you cannot know the
+      second digit of the quotient until you know the first, because the first determines what you subtract.</p>`,
+    },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: THE TRADE-OFF, AS A PLAIN ANALOGY",
-      html: `Module 7's parallel FIR is like hiring 51 workers, one per tap, each doing exactly one multiplication and
-      handing it off — everyone finishes at once, fast, but you're paying for 51 workers. This module's design is
-      one worker doing all 51 multiplications themselves, one after another, into the same running total — slower
-      to finish (51 turns instead of 1), but only ever needing one worker's desk and one calculator. Neither
-      approach is "better" in the abstract — which one makes sense depends entirely on whether you actually need a
-      brand-new result every single clock cycle, or can comfortably wait several cycles for each one.`,
+      label: "Except when it isn't division",
+      html: `<p>Dividing by a power of two is a shift, which every module since M09 has been quietly relying on.
+      Dividing by a fixed constant can often be done as a multiply by its reciprocal plus a shift — worth knowing,
+      because "I need to divide by 3" sometimes has a one-cycle answer. It is <em>variable</em> division by a
+      runtime value that costs you a sequence.</p>`,
     },
+    { kind: "heading", level: 2, text: "15.2 — It is the long division you already know" },
     {
-      kind: "viz",
-      viz: "resourceShare",
-      config: {},
-      title: "ANIMATED — THE CAPSTONE TRADE-OFF, RUNNING",
-      caption: "One filter computation, both architectures at once. The parallel version finishes in a single cycle using three multipliers; the shared version takes three cycles using one, with the FSM stepping its mux through the taps. Same answer, completely different silicon cost.",
+      kind: "prose",
+      html: `<p>Bring down the next digit. Does the divisor go in? Subtract if so, write the digit, repeat. In
+      binary, "does it go in" has exactly two answers — so each step is one comparison and one conditional
+      subtract, and there are as many steps as the dividend has bits.</p>
+      <p>Eight bits, eight steps, no multiplier, no lookup table. It is worth doing one division on paper in binary
+      before reading the code, because the code is then a transcription rather than a new idea.</p>`,
     },
-    { kind: "heading", level: 2, text: "15.3 — The FSM's job: sequencing the mux" },
-    { kind: "prose", html: `<p>Something has to decide, cycle by cycle, which (data, coefficient) pair the shared multiplier sees next, and
-    when the final result is ready — exactly Module 3's two-process FSM pattern, reused here to control a datapath
-    rather than just produce a simple output. This is genuinely what the "FSM-controlled" half of this module's
-    title means: the FSM doesn't do any arithmetic itself, it just sequences which data the shared hardware sees.</p>` },
-    { kind: "heading", level: 2, text: "15.4 — Everything this design pulls together" },
-    { kind: "prose", html: `<p>Worth naming explicitly, since this is the actual point of a capstone: Module 3's two-process FSM structure,
-    Module 5's fixed-point reasoning (widths, the accumulator), Module 6's MAC shape (multiply then accumulate,
-    just time-multiplexed instead of pipelined), and Module 7's filter coefficients — reused, not reinvented. This
-    module doesn't teach a single new VHDL construct; it's entirely about combining constructs you already have
-    into a genuinely different hardware trade-off than anything built so far.</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "A DELIBERATE SCOPING CHOICE",
-      html: `This module's design is a "single-shot" computation — given three samples directly and a start pulse, it
-      computes one filtered result and signals done, rather than continuously streaming samples through a
-      shift-register delay line the way Module 7's filters did. That's deliberate: combining resource-sharing,
-      FSM control, AND a continuous streaming interface all at once would multiply the complexity (and the risk of
-      a subtle bug) considerably. This version isolates the resource-sharing/FSM lesson cleanly. Extending it to a
-      continuously streaming version — reintroducing Module 7's tapped delay line, now read out one tap at a time
-      instead of all at once — is a genuinely good next step if you want to push further after this course.`,
+      label: "One bit wider than you expect",
+      html: `<p>The working remainder needs <code>WIDTH+1</code> bits. After shifting in a new dividend bit it can
+      reach nearly twice the divisor before the subtract brings it back down, and truncating it to
+      <code>WIDTH</code> silently produces wrong quotients for large operands only — which passes any test that
+      uses small numbers.</p>`,
+    },
+    { kind: "heading", level: 2, text: "15.3 — Square root is long division's cousin" },
+    {
+      kind: "prose",
+      html: `<p>Squaring doubles the number of bits, so a 16-bit input has an 8-bit root, and the algorithm consumes
+      <strong>two</strong> input bits per step rather than one.</p>
+      <p>At each step you hold a partial root and ask whether its next bit can be a 1. The test comes straight out
+      of <code>(r+1)² = r² + 2r + 1</code>: the extra amount needed is <code>2r + 1</code>, which in the shifted
+      working domain is <code>(root &lt;&lt; 2) | 1</code>. Compare, subtract if it fits, shift the answer bit in.</p>
+      <p>No multiplier appears anywhere. A square root built from shifts, one comparison and one subtract per step
+      is the kind of result that makes fixed-point hardware feel less like a compromise.</p>`,
+    },
+    { kind: "heading", level: 2, text: "15.4 — The shape of a multi-cycle operation" },
+    {
+      kind: "prose",
+      html: `<p>Every design in this course until now produced a result every clock, or every N clocks on a fixed
+      schedule. These do not: the answer takes as many cycles as the operand is wide, and while it is working the
+      block cannot accept anything else.</p>
+      <p>That forces an interface — <code>start</code>, <code>busy</code>, <code>done</code> — and it is the same
+      shape as Module 8's controller, seen from inside. <code>done</code> is a one-cycle strobe, not a level:
+      leave it high and whoever is downstream counts one answer as several.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Don't count cycles in the testbench",
+      html: `<p>Both testbenches here <em>wait</em> for <code>done</code> rather than waiting a fixed number of
+      clocks. A design that takes a different number of steps than you expected is not necessarily wrong — one
+      that never finishes is, and a guard counter catches that without hard-coding a latency the design is free to
+      change.</p>`,
     },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — SEEING THE TRADE-OFF IN VIVADO'S OWN NUMBERS",
-      html: `This module's saving isn't just theoretical — it's directly visible in Vivado's post-synthesis utilization
-      report. Compile this design and Module 7's Example 2 (equivalent tap count) separately, run synthesis on each,
-      and compare the DSP48 slice counts in the utilization report: the resource-shared version should show 1
-      (or very few), while the parallel version scales with tap count directly. This is the single most concrete way
-      to confirm the entire premise of this module rather than taking the theory's word for it. The same report
-      also shows LUT and register counts — worth comparing those too, since the FSM and mux add a small amount of
-      control logic the parallel version doesn't need at all.`,
-    },
-    { kind: "heading", level: 2, text: "15.5 \u2014 What sharing does to the numbers" },
-    {
-      kind: "prose",
-      html: `<p>Module 15's headline is that resource sharing costs throughput and nothing else \u2014 and the
-      analysis panel on the coursework tab demonstrates exactly that, with an error plot flat at zero.</p>
-      <p>Which is true, and worth qualifying now that Modules 6 to 9 have said where the numerical cost of a
-      design actually lives. The shared filter is bit-exact because it does the same thing the parallel one does:
-      one wide accumulator, one rounding at the end. Had it rounded after each MAC step instead \u2014 which is
-      tempting, since the accumulator is being reused anyway and a narrower one looks tidier \u2014 it would have
-      three roundings instead of one, and Module 6's arithmetic says that is 4.8 dB.</p>
-      <p style="margin-bottom:0">So "sharing is numerically free" is a property of <em>this</em> implementation
-      rather than of sharing. The free version and the 4.8 dB version differ by where a single
-      <code>resize</code> goes.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "foundation",
-      label: "The whole budget, for this design",
-      html: `<p>Worth assembling once, because a dynamic-range budget is four numbers and nobody ever writes them
-      down:</p>
-      <ul>
-        <li><strong>Input:</strong> 8-bit data, so <code>6.02&times;8 + 1.76 = 49.9 dB</code> before anything
-        happens. That is the ceiling; nothing downstream can improve on it.</li>
-        <li><strong>Filter gain:</strong> <code>[1, 2, 1]</code> has a peak gain of 4 (L1) and an RMS gain of
-        2.45 (L2) \u2014 so between 2 and 3 bits of headroom depending on which you budget for, and 4.26 dB
-        sitting unused if you take the safe one.</li>
-        <li><strong>Rounding:</strong> one, at the output. Zero cost.</li>
-        <li><strong>Accumulator:</strong> 16 bits against a worst case needing 8 + 2 = 10. Comfortably safe, and
-        six bits wider than it needs to be \u2014 which is free here and would not be in a design with a hundred
-        of them.</li>
-      </ul>
-      <p style="margin-bottom:0">Four lines. Doing this before writing the RTL is what separates a width that was
-      chosen from one that was guessed, and it is the single most useful habit in this half of the course.</p>`,
+      label: "Try this yourself",
+      html: `<p>The divider takes eight cycles for eight bits. Make it take four, by processing two bits per step —
+      the same trick square root uses. You will need to test three multiples of the divisor rather than one, which
+      is the classic area-versus-latency trade: fewer cycles, more logic per cycle, and a longer combinational
+      path that may cost you clock frequency. That trade is what Module 10's pipelining was about, arriving from
+      the other direction.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Shared multiplier (datapath only)" },
-    { kind: "prose", html: `<p>The resource-sharing idea in isolation: a 2-way mux feeding a single multiplier, no FSM yet.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — Restoring division" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/15-resource-shared-filter/examples/ex1_shared_multiplier.vhd", note: "On disk at" },
-      ],
+      kind: "prose",
+      html: `<p>Eight bits, eight steps, producing a quotient and a remainder. Watch the <code>shifted</code>
+      variable: it is computed, compared and subtracted all within one clock edge, which a signal could not do.</p>`,
     },
-    {
-      kind: "code",
-      name: "ex1_shared_multiplier.vhd (core)",
-      lang: "vhdl",
-      source: `mux_a <= signed(a0) when sel = '0' else signed(a1);
-mux_b <= signed(b0) when sel = '0' else signed(b1);
-
-product <= std_logic_vector(mux_a * mux_b);  -- THE single, shared multiplier`,
-    },
-    { kind: "run", exercise: "ex1_shared_mult", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — Step sequencer (control only)" },
-    { kind: "prose", html: `<p>The FSM control pattern in isolation — Module 3's exact two-process style, sequencing through 3 steps and
-    signalling done, with no real datapath attached yet.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/15-resource-shared-filter/examples/ex2_step_sequencer.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_step_sequencer.vhd (core)",
-      lang: "vhdl",
-      source: `case state is
-    when S_IDLE  => if start = '1' then next_state <= S_STEP0; else next_state <= S_IDLE; end if;
-    when S_STEP0 => next_state <= S_STEP1;
-    when S_STEP1 => next_state <= S_STEP2;
-    when S_STEP2 => next_state <= S_DONE;
-    when S_DONE  => next_state <= S_IDLE;
-end case;`,
-    },
-    { kind: "run", exercise: "ex2_step_sequencer", label: "Simulate this example" },
+    { kind: "code", file: "modules/15-division-sqrt/examples/ex1_divider.vhd" },
+    { kind: "code", file: "modules/15-division-sqrt/examples/ex1_divider_tb.vhd" },
+    { kind: "run", exercise: "ex1_divider", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "WHAT'S LEFT TO COMBINE",
-      html: `Example 1 shows the shared hardware; Example 2 shows the sequencing. The coursework wires the sequencer's
-      state directly into the mux's select logic, and adds an accumulator — turning "share a multiplier" and
-      "sequence through steps" into an actual filter.`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "STRETCH — TRY THIS YOURSELF",
-      html: `Redraw Example 2's sequencer using a single generic-controlled counter (0 to NUM_TAPS-1, plus IDLE/DONE) rather
-      than a fixed named-state enumeration for S_STEP0/S_STEP1/S_STEP2. Functionally identical for 3 taps, but this
-      version scales to any tap count just by changing a generic — exactly the "hardcoded vs. genuinely generic"
-      distinction Module 7 first raised with its own <code>for...generate</code> block, now applied to FSM states
-      instead of parallel hardware instances.`,
+      label: "The three cases that catch people",
+      html: `<p>The testbench includes a divisor larger than the dividend (quotient 0, remainder the dividend), a
+      dividend of zero, and a divisor of one (the dividend back, unchanged). All three are trivial on paper and all
+      three break implementations that were only ever tried on comfortable numbers.</p>
+      <p>Not included, deliberately: division by zero. There is no right answer in hardware — you either detect it
+      and flag it, or you produce all-ones and document that. Deciding is part of the specification, not part of
+      the algorithm.</p>`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — FSM-Controlled, Resource-Shared 3-Tap Filter" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Computes <code>h[0]*x0 + h[1]*x1 + h[2]*x2</code> for the same
-    <code>h=[1,2,1]</code> kernel from Module 7 — using ONE multiplier and ONE accumulator instead of three
-    parallel multipliers, sequenced by an FSM identical in structure to Example 2's.</p>` },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>The FSM is given, exactly matching Example 2. Fill in:</p>
-
-<ol>
-      <li>The datapath mux (<code>mux_x</code>, <code>mux_h</code>) — selecting which sample and coefficient feed
-      the shared multiplier, based on the current state (<code>S_MAC0</code> → tap 0, etc.) — directly extending
-      Example 1's 2-way mux idea to 3 ways.</li>
-      <li>The accumulator process — clearing on a new <code>start</code>, accumulating during the three MAC states,
-      holding otherwise.</li>
-    </ol>` },
+    { kind: "heading", level: 2, text: "Coursework — integer square root" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/15-resource-shared-filter/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-      ],
+      kind: "prose",
+      html: `<p>16 bits in, 8 bits of root out, two input bits consumed per step. The state machine, the widths and
+      the interface are given; the arithmetic in <code>RUN</code> is yours.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Spec" },
+    {
+      kind: "prose",
+      html: `<ol>
+        <li><code>shifted</code> := the remainder shifted left by two, with the next <em>pair</em> of bits of
+        <code>x_r</code> brought down — that pair is <code>x_r(2*step+1 downto 2*step)</code>.</li>
+        <li><code>trial</code> := <code>(root_r &lt;&lt; 2) or 1</code>. Resize <code>root_r</code> to the
+        remainder's width first, or it won't fit.</li>
+        <li>If <code>shifted &gt;= trial</code>: subtract it and shift a <strong>1</strong> into the root.
+        Otherwise keep the remainder and shift a <strong>0</strong>.</li>
+        <li>At <code>step = 0</code> go to FINISH, otherwise decrement.</li>
+      </ol>
+      <p>Check yourself against <code>sqrt(144) = 12</code> before running anything: 144 is 1001_0000 in binary,
+      and 12 is 1100.</p>`,
     },
     {
       kind: "code",
-      file: "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      file: "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -210,178 +152,89 @@ end case;`,
     {
       kind: "checklist",
       items: [
-        { id: "mux", label: "mux correctly selects (x0,H0), (x1,H1), (x2,H2) across the three MAC states" },
-        { id: "clear", label: "accumulator correctly clears when a new computation starts" },
-        { id: "accumulate", label: "accumulator correctly sums across all three MAC states" },
-        { id: "reuse", label: "a second computation, right after the first, produces the correct new result — confirming genuine reuse" },
-        { id: "hold", label: "I can explain why the streaming wrapper must hold its window still, and what a smeared window would look like" },
-        { id: "characterise", label: "I have characterised my own filter against the ideal and seen the error plot sit at zero" },
+        { id: "why_seq", label: "I can explain why division is inherently sequential and multiplication isn't" },
+        { id: "long_div", label: "I have done one binary long division on paper and recognise it in the code" },
+        { id: "widths", label: "I know why the working remainder needs an extra bit, and what breaks without it" },
+        { id: "algebra", label: "I can derive the (root << 2) | 1 trial value from (r+1)² = r² + 2r + 1" },
+        { id: "works", label: "All seven roots come out right, including 0, 1 and 65535" },
       ],
     },
     {
       kind: "solution",
-      files: [
-        "modules/15-resource-shared-filter/solutions/coursework_solution.vhd",
-      ],
-      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
-    },
-    { kind: "heading", level: 2, text: "Characterise it — the last step of the capstone" },
-    { kind: "prose", html: `<p>Ten vectors passing tells you the design isn't obviously broken. It doesn't tell you what the design
-    <em>is</em>. Everything the course has built since — generated stimulus, the analysis panel, the error plot —
-    exists so a design can be measured instead, and the capstone is the right place to use it.</p>
-    <p>One thing has to change first. The filter takes <code>x0</code>, <code>x1</code> and <code>x2</code> in
-    parallel and computes on demand; measuring it against an ideal FIR means feeding it a <em>stream</em>. So it
-    needs a wrapper — and writing that wrapper turns out to teach something the coursework alone doesn't.</p>` },
-    { kind: "code", file: "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd" },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Why the window has to be held still",
-      html: `<p>The shared datapath reads <code>x0</code>, then <code>x1</code>, then <code>x2</code>, on three
-      consecutive cycles. If the sliding window kept shifting underneath it, each tap would be taken from a
-      <em>different</em> window and the result would be a diagonal smear across three of them.</p>
-      <p>That failure is nasty precisely because it looks fine. The output is still smooth, still monotonic for a
-      monotonic input, still roughly the right magnitude. It is simply not a filter. Which is why the testbench
-      drives a ramp: with <code>x_in = 1, 2, 3, …</code> every correct result differs from the last by exactly 20 —
-      the window advances 5 samples and the kernel's DC gain is 4 — and a smeared window gets that spacing wrong
-      while still looking perfectly reasonable on a waveform.</p>
-      <p>This is Module 23's lesson arriving at the capstone from behind: a shared datapath needs its inputs held
-      for as long as it takes to walk them, and holding them is the controller's job, not the datapath's.</p>`,
-    },
-    { kind: "run", exercise: "ex3_shared_stream", label: "Check the wrapper" },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "This compiles YOUR filter, not the reference solution",
-      html: `<p>The wrapper instantiates <code>fsm_shared_mac_filter</code> from
-      <code>coursework_skeleton.vhd</code> — the file you edited. If the coursework isn't finished, this won't
-      pass either, and that is deliberate: characterising the capstone should require having built the capstone.</p>`,
-    },
-    {
-      kind: "stimulus",
-      exercise: "stim_m15",
-      file: "modules/15-resource-shared-filter/generated/shared_stim_tb.vhd",
-      entity: "shared_stim_tb",
-      dut: "shared_fir_stream",
-      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16]],
-      inputWidth: 8,
-      outputWidth: 16,
-      resetPort: "reset",
-      validPort: "y_valid",
-      shape: "chirp",
-      samples: 512,
-      amplitude: 0.9,
-      cycles: 8,
-      endCycles: 200,
-      seed: 20260808,
-      title: "Feed it something worth measuring",
-      caption:
-        "A chirp sweeps from slow to fast, so one run shows the whole frequency response: [1,2,1] passes the low " +
-        "end at a gain of 4 and nulls the high end completely. Watch the output amplitude collapse as the input " +
-        "speeds up — that is the lowpass, drawn by the design rather than asserted by the theory tab.",
-    },
-    {
-      kind: "analysis",
-      exercise: "stim_m15",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      valid: "y_valid",
-      latency: 6,
-      model: { fn: "fir", coefficients: [1, 2, 1] },
-      title: "Sharing costs cycles. Does it cost accuracy?",
-      caption:
-        "The answer is no, and that is worth seeing rather than being told. Every other trade-off in this course " +
-        "has cost you something numerical — truncation biased M08 low, quantisation cost M07 its last bits, " +
-        "M09's decimation aliased what it didn't filter. Resource sharing costs none of it: the arithmetic is " +
-        "identical to the parallel version, executed over more clocks. Expect an EXACT match, with the error plot " +
-        "flat at zero. The price was throughput, one result every 5 clocks, and nothing else.",
+      html: `<p>Six lines of arithmetic. The work was in the widths and in seeing that the algebra removes the
+      multiply — not in the code.</p>`,
+      files: ["modules/15-division-sqrt/solutions/coursework_solution.vhd"],
     },
     {
       kind: "callout",
       tone: "note",
-      label: "About that latency of 6",
-      html: `<p>Six clocks from a sample entering the window to its result appearing on <code>y_out</code>: one to
-      reach <code>w0</code>, up to five more for the pass that snapshots it, plus the output register. It was
-      derived by hand from the cadence rather than measured, so if the panel's latency hint offers you a different
-      number, believe the hint — it is reading your actual waveform, and it only speaks up when the alternative is
-      at least four times better. <code>npm run verify:analysis</code> checks the same thing from the command line
-      once you have simulated this.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "STRETCH GOAL — OPTIONAL — THE COURSE'S FINAL CHALLENGE",
-      html: `Generalize this entire design to an arbitrary <code>NUM_TAPS</code> generic: replace the fixed S_MAC0/S_MAC1/
-      S_MAC2 states with a counter-driven state machine (the sequencer redesign from the examples tab's stretch),
-      index into <code>x</code>/<code>H</code> arrays using that counter instead of named states, and confirm your
-      testbench (extended to a 5-tap kernel, e.g. Module 7's own <code>[1,2,3,2,1]</code>) still produces the correct
-      result. Pulling this off means you've genuinely combined Module 3's FSMs, Module 6's MAC shape, and Module 7's
-      generic/generate reasoning into one design that scales the way real reusable IP has to — a fitting way to close
-      out the syllabus.`,
+      label: "Where this goes next",
+      html: `<p>Module 14's CORDIC computes magnitude — <code>sqrt(i² + q²)</code> — without ever squaring or
+      rooting anything, by rotating a vector onto an axis. Having built a square root the direct way, that
+      comparison is worth making: same answer, completely different structure, and a different cost.</p>`,
     },
   ],
 
   quiz: [
     {
-      q: "What does a resource-shared filter design trade away, compared to Module 7's fully-parallel FIR?",
+      q: "Why can't `a / b` with a runtime divisor be synthesised as a single operation?",
       options: [
-        "Correctness — resource-shared filters are inherently less accurate",
-        "Throughput — an N-tap filter now takes roughly N cycles per result instead of producing one every cycle, in exchange for needing far fewer multipliers",
-        "Nothing — there is no real trade-off involved",
-        "The ability to use fixed-point arithmetic at all",
+        "Division isn't defined for std_logic_vector",
+        "It's inherently sequential — the second quotient digit depends on what the first one caused you to subtract, so it becomes a chain rather than a grid like multiplication",
+        "FPGAs have no subtractors",
+        "It can be, but only for unsigned operands",
       ],
       correct: 1,
     },
     {
-      q: "In this module's design, what is the FSM actually responsible for?",
+      q: "Which division does NOT need a multi-cycle sequence?",
       options: [
-        "Performing the multiply and accumulate operations itself",
-        "Sequencing which data/coefficient pair the shared multiplier sees each cycle, and signalling when the final result is ready — no arithmetic of its own",
-        "Storing the filter coefficients in a lookup table",
-        "Generating the clock signal for the rest of the design",
+        "Division by a runtime value that happens to be small",
+        "Division by a power of two — that's a shift, and by a fixed constant it's often a multiply by the reciprocal plus a shift",
+        "Division where the dividend is smaller than the divisor",
+        "None; all division is sequential",
       ],
       correct: 1,
     },
     {
-      q: "Why does this module's design compute one result from 3 directly-supplied samples, rather than continuously streaming samples through a delay line like Module 7?",
+      q: "Why does the working remainder in the divider need WIDTH+1 bits?",
       options: [
-        "Streaming interfaces are impossible to combine with FSM control",
-        "Combining resource-sharing, FSM control, AND a continuous streaming interface all at once would multiply complexity and risk considerably — this version isolates the core lesson cleanly",
-        "The Zynq UltraScale+ does not support streaming designs",
-        "It's mathematically impossible to time-multiplex a streaming filter",
+        "To hold the sign",
+        "After shifting in a new dividend bit it can approach twice the divisor before the subtract brings it back — truncating gives wrong quotients only for large operands, which small test values never reveal",
+        "Because the quotient is WIDTH+1 bits",
+        "It doesn't; WIDTH is sufficient",
       ],
       correct: 1,
     },
     {
-      q: "The coursework's accumulator process clears itself when 'state=S_IDLE and start=1'. Why check both conditions rather than just start='1'?",
+      q: "Why does square root consume two input bits per step rather than one?",
       options: [
-        "It's unnecessary — checking start alone would work identically",
-        "Because start might be observed while genuinely in another state due to signal timing, so checking state=S_IDLE too ensures the clear only happens at the correct, intended moment — beginning a fresh computation",
-        "VHDL requires at least two conditions in every if statement",
-        "S_IDLE has no real significance and the check could reference any state",
+        "To halve the latency",
+        "Squaring doubles the bit count, so a 16-bit input has an 8-bit root — each step of the answer corresponds to two steps' worth of input",
+        "Because the remainder is two bits wider",
+        "It's an arbitrary optimisation",
       ],
       correct: 1,
     },
     {
-      q: "Which earlier modules does this capstone design most directly combine?",
+      q: "Where does the trial value (root << 2) | 1 come from?",
       options: [
-        "Module 1 (combinational logic) and Module 4 (testbenches) only",
-        "Module 3 (two-process FSMs), Module 5 (fixed-point/width reasoning), Module 6 (the MAC shape), and Module 7 (filter coefficients)",
-        "Only Module 7 (FIR filters) — the other modules are unrelated",
-        "Module 11 (CDC) and Module 12 (AXI4-Stream) exclusively",
+        "It's an empirical constant that happens to work",
+        "From (r+1)² = r² + 2r + 1 — the extra amount needed to raise the root by one is 2r+1, rearranged so no multiplier is required",
+        "It's the reciprocal of the root",
+        "From a lookup table of squares",
       ],
       correct: 1,
     },
     {
-      q: "(Stretch) What's the most concrete, direct way to confirm this module's resource-sharing design actually uses fewer DSP48 slices than Module 7's parallel FIR for the same tap count?",
+      q: "Why do both testbenches wait for `done` rather than a fixed number of clocks?",
       options: [
-        "Compare the two designs' post-synthesis utilization reports in Vivado — the shared version should show roughly 1 DSP48 slice used, the parallel version one per tap",
-        "Trust the theory tab's explanation without checking further, since simulation can't show resource usage",
-        "Count the lines of VHDL code in each file",
-        "Run both testbenches and compare how long the simulation takes to execute",
+        "Because the latency is unpredictable in simulation",
+        "A design that takes a different number of steps isn't necessarily wrong — but one that never finishes is, and a guard counter catches that without hard-coding a latency the design may legitimately change",
+        "To make the simulation shorter",
+        "Because done is asynchronous",
       ],
-      correct: 0,
+      correct: 1,
     },
   ],
 };

@@ -41,7 +41,7 @@ export function exerciseKeys(): string[] {
   return Object.keys(EXERCISES);
 }
 
-/** Exercises belonging to a module id like "m01". */
+/** Exercises belonging to a module id like "m03". */
 export function exercisesForModule(moduleId: string): [string, Exercise][] {
   const num = moduleId.replace(/^m/, "");
   return Object.entries(EXERCISES).filter(([, e]) => e.module === num);

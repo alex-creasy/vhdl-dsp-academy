@@ -110,7 +110,7 @@ export interface CompareOptions {
    * is then computed from stimulus shifted one sample early, and a
    * perfectly correct design is reported as one sample late.
    *
-   * That is exactly what Module 7 showed: max error 3.00 on a design
+   * That is exactly what Module 11 showed: max error 3.00 on a design
    * whose testbench passes every check.
    */
   inputSkew?: number;
@@ -128,7 +128,7 @@ export interface CompareOptions {
    * Not cosmetic. A testbench that holds reset over the first edge feeds
    * a leading sample the design was never allowed to respond to; the
    * model has no reset and happily processes it, so every later sample
-   * is offset. M09's CIC shows this plainly -- included, the decimated
+   * is offset. M13's CIC shows this plainly -- included, the decimated
    * sums come out 6 and 22; excluded, 10 and 26, which is what the
    * testbench actually checks.
    */
@@ -249,7 +249,7 @@ export function estimateLatency(
   // The previous version padded the reference with `lag` zeros and scored
   // the padding as if it were data. For a signal that grows, comparing
   // against zeros can look BETTER than comparing against the truth, so
-  // large lags win by having less real reference left. Module 8's
+  // large lags win by having less real reference left. Module 12's
   // accumulator hit this exactly: measured 5,10,15,-12,-7 against an
   // ideal climbing to 30, and the estimator confidently reported "the
   // error drops to 9.55 at latency 6" -- a lag at which it was comparing
@@ -276,7 +276,7 @@ export function estimateLatency(
  * How much better a lag must score before it is worth mentioning.
  *
  * Merely "better" is not evidence. A design that diverges from its model
- * -- Module 8's wrapping accumulator, say -- has some shift that happens
+ * -- Module 12's wrapping accumulator, say -- has some shift that happens
  * to score lower, because sliding the traces past each other changes
  * which large errors line up. That is arithmetic, not a pipeline stage.
  *

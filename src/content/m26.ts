@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 26 — What an FPGA Actually Is
+   Module 26 — UART Communication
 
-   The audit that prompted this found "LUT" mentioned in 21 of 25
-   modules and explained in none of them. The course had been saying
-   "this infers block RAM" and "this uses a DSP48" for 26,000 words
-   without ever saying what those are.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,266 +12,315 @@ import type { ModuleInput } from "../schema.ts";
 const M26: ModuleInput = {
   id: "m26",
   index: 26,
-  group: "FPGA FUNDAMENTALS",
-  title: "What an FPGA Actually Is",
-  tagline:
-    "Not a chip that runs your code. A field of look-up tables, flip-flops and wires, configured to become the circuit you described.",
+  group: "EMBEDDED INTERFACES",
+  title: "UART Communication",
+  tagline: "The simplest real embedded interface there is — and the first time this course's hardware has to talk to something that doesn't share its clock.",
 
   theory: [
-    { kind: "heading", level: 2, text: "26.1 — The thing that is not happening" },
+    { kind: "heading", level: 2, text: "26.1 — What UART is, and why it needs no shared clock" },
+    { kind: "prose", html: `<p>A <strong>UART</strong> (Universal Asynchronous Receiver/Transmitter) sends bytes one bit at a time over a
+    single wire, with no separate clock line at all — "asynchronous" is the operative word. Both ends simply agree,
+    in advance, on a <strong>baud rate</strong> (bits per second) and a <strong>frame shape</strong>, then each side
+    free-runs its own local timing from that agreement alone. This is exactly how a USB-to-serial adapter, a GPS
+    module, or a debug console talks to an FPGA — no shared PLL, no negotiation, just two wires (TX and RX) and a
+    prior agreement on timing.</p>` },
+    { kind: "heading", level: 2, text: "26.2 — The frame" },
+    { kind: "prose", html: `<p>The line idles <strong>high</strong>. One UART frame, in order:</p>` },
     {
-      kind: "prose",
-      html: `<p>An FPGA does not execute your VHDL. There is no processor, no instruction, nothing being interpreted.
-      That sentence is easy to nod at and hard to actually believe, and until you believe it the rest of this course
-      is a set of rules rather than a set of consequences.</p>
-      <p>What is on the die is a large field of very simple, identical, <em>configurable</em> pieces: small memories
-      that can act as any logic function, flip-flops to hold values, and a switchable interconnect between them.
-      "Programming" an FPGA means loading the contents of those small memories and setting the switches. After that
-      the chip <em>is</em> your circuit, and it does what it does because of its shape, not because anything is
-      reading a program.</p>`,
+      kind: "code",
+      name: "uart_frame.txt",
+      lang: "vhdl",
+      source: `idle(1) -> START(0) -> bit0 -> bit1 -> ... -> bit7 -> STOP(1) -> idle(1)...`,
     },
+    { kind: "prose", html: `<p>A <strong>start bit</strong> (the line dropping to 0) tells the receiver "a byte begins now." Then 8 data
+    bits, <strong>LSB first</strong> — the opposite convention from SPI (Module 28), worth remembering precisely
+    because it trips people up when working with both interfaces in the same project. Finally a <strong>stop
+    bit</strong> (the line returning to 1) — really just a guaranteed idle period confirming the frame ended cleanly.
+    That's the entire protocol: one start bit, eight data bits, one stop bit, repeat.</p>` },
+    {
+      kind: "viz",
+      viz: "uartFrame",
+      config: { byte: 0x53 },
+      title: "INTERACTIVE — BUILD A FRAME, BIT BY BIT",
+      caption: "Set a byte value, then press PLAY or STEP. Watch the frame assemble on the TX line (start bit, then LSB-first data, then stop bit), and watch the receiver's decoded byte reassemble in step, one confirmed bit at a time.",
+    },
+    { kind: "heading", level: 2, text: "26.3 — Generating a bit period: the baud tick" },
+    { kind: "prose", html: `<p>Both TX and RX need to know how many system clock cycles make up one bit period. In a real design this is a
+    generic computed as <code>CLKS_PER_BIT = CLK_FREQ_HZ / BAUD_RATE</code> (e.g. 100 MHz / 115200 baud ≈ 868). This
+    module's examples use a small <code>CLKS_PER_BIT</code> generic directly (4, by default) — the same "small
+    numbers, same structure" approach Module 13's CIC decimator used for its decimation factor, so a full frame only
+    takes a few dozen clock edges to simulate and trace by hand.</p>` },
+    { kind: "heading", level: 2, text: "26.4 — Transmitting: a shift-out FSM" },
+    { kind: "prose", html: `<p>The transmitter is a small FSM (IDLE → START_BIT → DATA_BITS → STOP_BIT) plus a bit-period counter — you've
+    built exactly this shape of state machine before, in Module 5. Each state holds the line at the right level for
+    exactly <code>CLKS_PER_BIT</code> cycles, then advances. The 8 data bits are just Module 4's shift register
+    concept again, read out one bit per counter rollover instead of all at once.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "Why the course has been shaped this way",
-      html: `<p>This explains things you have already had to accept. Why a signal assignment doesn't happen in order
-      — there is no order, only wires settling. Why everything is parallel by default. Why an array read outside a
-      clocked process silently costs a hundred times the area: block RAM is a specific physical thing, and asking
-      for something it cannot do means the tool builds your memory out of the general-purpose fabric instead.</p>`,
+      label: "FOUNDATIONS: WHY LSB FIRST, AND WHY \"ASYNCHRONOUS\" DOESN'T MEAN \"UNTIMED\"",
+      html: `UART sends the least-significant bit first purely by historical convention (it traces back to how early
+      hardware shift registers were wired) — there's no deeper reason, but it's a fact you have to know, not derive.
+      And "asynchronous" doesn't mean timing doesn't matter — it means there's no shared clock <em>wire</em>. Timing
+      matters enormously: both ends must agree on the baud rate closely enough (typically within a percent or two)
+      that neither side's frame overruns before the other's counter finishes. The lack of a shared clock is exactly
+      why the receiver — not the transmitter — carries almost all of this module's real complexity.`,
     },
-    { kind: "heading", level: 2, text: "26.2 — The look-up table" },
+    { kind: "heading", level: 2, text: "26.5 — Receiving: finding the start bit, then sampling at the middle" },
+    { kind: "prose", html: `<p>The receiver has no clock in common with whatever is sending it data, so it can't simply sample on every
+    edge — it has to find the start bit itself (a falling edge while idle), then sample every following bit at its
+    <strong>midpoint</strong>: as far from both surrounding edges as possible, the most timing-tolerant instant in
+    the whole bit period. Concretely: wait half a bit period from the falling edge (confirming, at that midpoint,
+    that it's really a start bit and not a glitch), then every subsequent midpoint is exactly one full bit period
+    later — a plain counter keeps every following sample centred without ever needing to look at the line to
+    resynchronise again.</p>` },
     {
-      kind: "prose",
-      html: `<p>Here is the central idea, and it is smaller than people expect.</p>
-      <p>A <strong>LUT</strong> is a tiny memory — 16 bits for a 4-input LUT, 64 for the 6-input ones on modern
-      parts. Its inputs are the address. Its output is whatever bit is stored there. To implement a logic function,
-      the synthesiser computes the function's <em>truth table</em> and stores it in that memory.</p>
-      <p>That is the whole mechanism. Every AND, every mux, every comparator, the entirety of Module 1 — none of it
-      builds gates. It works out what the answer should be for each input combination and stores the answers.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "lutExplorer",
-      config: {},
-      title: "Sixteen bits is the entire configuration",
-      caption:
-        "Pick a function and watch its INIT value appear, or click individual rows to flip output bits and invent your own. Nothing about the function exists anywhere else on the chip — change these sixteen bits and the logic is a different circuit.",
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "Why 6 inputs, and why it matters to you",
-      html: `<p>A 6-input LUT costs 64 configuration bits. Seven inputs would cost 128, and the extra capability
-      isn't worth the area — most logic naturally decomposes into small chunks. So functions of more than six
-      inputs are split across several LUTs in series, and <em>that series is a delay</em>. A deeply nested
-      combinational expression becomes a chain of LUTs, each adding propagation time. This is why "just write the
-      whole thing as one expression" and "pipeline it" have different timing, and it is the physical reason behind
-      Module 6.</p>`,
-    },
-    { kind: "heading", level: 2, text: "26.3 — Slices, CLBs, and what surrounds a LUT" },
-    {
-      kind: "prose",
-      html: `<p>LUTs do not sit alone. A few LUTs plus flip-flops and some dedicated extras form a
-      <strong>slice</strong>; a couple of slices form a <strong>CLB</strong> (configurable logic block); the die is
-      mostly a grid of CLBs.</p>
-      <p>The flip-flop next to each LUT is the reason registering a result is nearly free. It is already there,
-      wired to the LUT output, and not using it does not save you anything. That is worth internalising: in
-      software an extra variable costs memory, but here an extra pipeline register frequently costs
-      <em>nothing at all</em> and buys you clock frequency.</p>`,
-    },
-    { kind: "heading", level: 2, text: "26.4 — The hard blocks" },
-    {
-      kind: "prose",
-      html: `<p>Some things are too common and too inefficient in LUTs to leave to the fabric, so they are built as
-      dedicated silicon scattered through the array:</p>
-      <ul>
-        <li><strong>Carry chains.</strong> A dedicated fast path between adjacent slices, specifically for
-        addition. This is why an adder is fast and why your LUT-built full adder in the coursework, while perfectly
-        correct, is not how a real adder is implemented.</li>
-        <li><strong>Block RAM.</strong> Columns of dedicated memory, typically 36 kbit each, dual-ported, with
-        registered outputs. Module 22's rules come from this being a real, fixed, physical thing.</li>
-        <li><strong>DSP blocks.</strong> Hard multiply-accumulate units. Module 6's MAC and Module 7's filter taps
-        map onto these, which is why a multiply is cheap and a divide is not — there is silicon for one and not the
-        other.</li>
-      </ul>
-      <p>Hard blocks are enormously more efficient than the equivalent in fabric, and there are a fixed number of
-      them. Running out of DSP blocks while LUTs sit idle is a completely normal way for a design not to fit.</p>`,
-    },
-    { kind: "heading", level: 2, text: "26.5 — Clock regions and I/O banks" },
-    {
-      kind: "prose",
-      html: `<p>Two more physical facts that leak into your RTL whether you like it or not.</p>
-      <p>A clock has to reach thousands of flip-flops at very nearly the same instant, which needs a dedicated
-      distribution network rather than ordinary routing. The die is divided into <strong>clock regions</strong>,
-      each with a limited number of these networks. A design using more distinct clocks than a region can
-      distribute will not place — not slowly, not badly, but at all.</p>
-      <p>Pins are grouped into <strong>I/O banks</strong>, and every pin in a bank shares one supply voltage. You
-      cannot have 1.8 V and 3.3 V signalling on the same bank. This is a constraint that shapes board layout, and
-      it is the sort of thing that turns up late and expensively if nobody thought about it early.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "fpgaFabric",
-      config: {},
-      title: "What is actually on the die",
-      caption:
-        "Hover or tap each part. Not to scale and not a specific device, but the arrangement is real: logic in bulk, memory and multipliers in columns, pins in banks around the edge, clock regions cutting across everything.",
+      kind: "code",
+      name: "rx_midpoint_idea.vhd",
+      lang: "vhdl",
+      source: `-- after the start bit's midpoint is confirmed, every later bit's
+-- midpoint is just "one more full bit period from here" — no
+-- re-synchronisation needed until the next frame starts
+if clk_count = CLKS_PER_BIT - 1 then
+    clk_count <= 0;
+    shift_reg(bit_index) <= rx;   -- sampled exactly at this bit's midpoint
+    ...`,
     },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Open one of your working designs in Vivado and run synthesis, then look at the utilisation report.
-      Count the LUTs and flip-flops. Then change something — widen a bus, add a pipeline stage — and look again.
-      The course cannot run that flow for you, but the numbers are the most direct evidence there is that
-      everything above is true rather than a story.</p>`,
+      label: "GOING FURTHER — WHY MIDPOINT SAMPLING TOLERATES CLOCK MISMATCH",
+      html: `Two independent clocks are never in <em>perfect</em> agreement — a receiver's idea of "one bit period" will
+      always drift slightly from the transmitter's. Sampling at the midpoint is what makes standard UART tolerate
+      this in practice: as long as the two clocks agree closely enough that the accumulated drift across 10 bit
+      periods (start + 8 data + stop) stays well under half a bit period, every sample still lands on the correct
+      side of the bit. This is also exactly why UART frames are kept short (one byte at a time, framed individually)
+      rather than sending, say, a 64-byte block with only one start bit — drift has far less distance to accumulate
+      before the next resynchronising start bit comes along.`,
+    },
+    { kind: "heading", level: 2, text: "26.6 — What this module doesn't cover" },
+    { kind: "prose", html: `<p>Real UART peripherals commonly add a <strong>parity bit</strong> (a simple error-detection bit inserted
+    before the stop bit), <strong>hardware flow control</strong> (RTS/CTS lines, letting a receiver signal "pause" —
+    conceptually similar to Module 23's TREADY backpressure, just on dedicated wires instead of inside the same
+    protocol), and a small <strong>FIFO</strong> on each side so software doesn't have to service every single byte
+    the instant it arrives. This module's examples cover the framing and sampling fundamentals underneath all of
+    that — worth knowing the boundary exists before assuming a plain UART core does more than it does.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — WHERE UART SHOWS UP IN PRACTICE",
+      html: `Nearly every microcontroller and FPGA dev board exposes at least one UART, usually wired to a USB-to-serial
+      chip for a debug console — it's very likely the first interface you'll bring up on real hardware, precisely
+      because it needs no protocol negotiation, no addressing, nothing beyond an agreed baud rate. GPS receivers,
+      Bluetooth/Wi-Fi modules, and countless sensors default to a UART interface for exactly this reason: it's the
+      lowest common denominator two arbitrary devices can almost always talk over.`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A look-up table, in VHDL" },
+    { kind: "heading", level: 2, text: "Example 1 — UART Transmitter" },
+    { kind: "prose", html: `<p>Shifts one byte out onto <code>tx</code> as a complete frame: start bit, 8 data bits LSB-first, stop bit.</p>` },
     {
-      kind: "prose",
-      html: `<p>This is not a <em>model</em> of a LUT. It is a LUT: a 16-bit constant indexed by four inputs. The
-      testbench checks all sixteen combinations against the function the INIT value claims to implement.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/26-uart-communication/examples/ex1_uart_tx.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/26-fpga-architecture/examples/ex1_lut4.vhd" },
-    { kind: "code", file: "modules/26-fpga-architecture/examples/ex1_lut4_tb.vhd" },
-    { kind: "run", exercise: "ex1_lut4", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_uart_tx.vhd (core)",
+      lang: "vhdl",
+      source: `when DATA_BITS =>
+    tx_reg <= shift_reg(bit_index);           -- LSB (bit 0) first
+    if clk_count = CLKS_PER_BIT - 1 then
+        clk_count <= 0;
+        if bit_index = 7 then
+            state <= STOP_BIT;
+        else
+            bit_index <= bit_index + 1;
+        end if;
+    else
+        clk_count <= clk_count + 1;
+    end if;`,
+    },
+    { kind: "run", exercise: "ex1_uart_tx", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "The strange part",
-      html: `<p>Synthesise <code>o &lt;= (a and b) or (c xor d);</code> and synthesise this LUT with
-      <code>INIT = 0x8FF8</code>, and you get <strong>the same thing</strong> — one LUT, identically configured.
-      The first is what you would write; the second is what it becomes. Seeing that they are the same object is
-      the point of the whole module.</p>`,
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It sends the byte 0x53 and samples the <code>tx</code> line on every one of the 40 clock edges the frame
+      takes (CLKS_PER_BIT=4 × 10 bit-times), comparing against a sequence worked out by hand in advance — 4 cycles
+      low (start), each data bit for 4 cycles LSB-first, then 4 cycles high (stop).`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — UART Receiver" },
+    { kind: "prose", html: `<p>Recovers a byte from <code>rx</code>: finds the start bit, samples every following bit at its midpoint, and
+    pulses <code>rx_valid</code> for one cycle once a full byte has landed.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/26-uart-communication/examples/ex2_uart_rx.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_uart_rx.vhd (core)",
+      lang: "vhdl",
+      source: `when START_BIT =>
+    if clk_count = HALF_BIT - 1 then
+        if rx = '0' then                       -- confirmed at the midpoint: real start bit
+            clk_count <= 0; bit_index <= 0; state <= DATA_BITS;
+        else
+            state <= IDLE;                       -- was just a glitch — abandon
+        end if;
+    else
+        clk_count <= clk_count + 1;
+    end if;`,
+    },
+    { kind: "run", exercise: "ex2_uart_rx", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It bit-bangs the exact same 40-cycle waveform Example 1's transmitter is independently verified to produce for
+      0x53, straight onto <code>rx</code>, then confirms <code>rx_valid</code> pulses with <code>rx_data</code>
+      exactly 0x53 — proving the receiver correctly reconstructs a transmitter's output without the two ever being
+      connected in this particular test.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Edit Example 2's testbench to flip one bit deep inside the frame (e.g. change one of the data-bit groups) and
+      re-run it. You should still see a clean <code>rx_valid</code> pulse — just with the wrong byte recovered —
+      because this receiver design has no error detection at all (no parity, Section 16.6). Confirming that a
+      corrupted frame is accepted just as readily as a correct one is a good, concrete way to see exactly what a
+      parity bit would buy you.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — a full adder with no logic in it" },
-    {
-      kind: "prose",
-      html: `<p>Build a one-bit full adder out of two look-up tables. There is no logic to write — only two
-      sixteen-bit truth tables to work out.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Spec" },
-    {
-      kind: "prose",
-      html: `<p>Both LUTs see <code>a</code> on <code>i(0)</code>, <code>b</code> on <code>i(1)</code> and
-      <code>cin</code> on <code>i(2)</code>; <code>i(3)</code> is unused. Fill in two constants:</p>
-      <ol>
-        <li><code>SUM_INIT</code> — the truth table of <code>a XOR b XOR cin</code></li>
-        <li><code>COUT_INIT</code> — the truth table of <code>majority(a, b, cin)</code></li>
-      </ol>
-      <p>Bit N of the value is the output when the inputs, read as the binary number
-      <code>i(3)i(2)i(1)i(0)</code>, equal N. Because <code>i(3)</code> is ignored, bits 8–15 repeat bits 0–7 —
-      so both answers have the same top and bottom byte, which is a useful check that you have not gone wrong.</p>`,
-    },
+    { kind: "heading", level: 2, text: "Coursework — UART Loopback" },
+    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Wire Example 1 directly into Example 2 — the transmitter's
+    <code>tx</code> output IS the receiver's <code>rx</code> input, a genuine single-wire serial loopback. This is
+    exactly how you'd bench-test a real UART core before it ever touches actual hardware.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Declare one internal signal, <code>serial_line</code> (std_logic).</li>
+      <li>Instantiate <code>uart_tx</code>, with its <code>tx</code> output driving <code>serial_line</code>.</li>
+      <li>Instantiate <code>uart_rx</code>, with its <code>rx</code> input driven FROM the same
+      <code>serial_line</code>.</li>
+    </ol>` },
     {
       kind: "callout",
       tone: "note",
-      label: "This is not how a real adder is built",
-      html: `<p>and knowing why is worth more than the exercise itself. A real adder uses the dedicated
-      <strong>carry chain</strong> from §26.4, because routing a carry through general-purpose LUTs and
-      interconnect is far slower than the fast path built into the silicon for exactly this. Your version is
-      correct, teaches the mechanism, and would be several times slower on a real device.</p>`,
+      label: "WHAT SHOULD HAPPEN",
+      html: `Whatever byte you send in via <code>tx_start</code>/<code>tx_data</code> should come back out via
+      <code>rx_valid</code>/<code>rx_data</code>, completely unchanged — every bit the transmitter puts on the wire
+      is exactly what the receiver's FSM was designed to decode.`,
+    },
+    {
+      kind: "fileRef",
+      label: "Also needed: both example files (compile all four together)",
+      files: [
+        { path: "modules/26-uart-communication/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/26-uart-communication/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/26-fpga-architecture/coursework/coursework_skeleton.vhd",
+      file: "modules/26-uart-communication/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
-        "This is the file to edit, and you can edit it right here — press EDIT, fill in the two constants, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m26", label: "Simulate your coursework attempt" },
     {
       kind: "checklist",
       items: [
-        { id: "not_running", label: "I can explain why an FPGA is not executing my VHDL, and what it is doing instead" },
-        { id: "lut", label: "I can describe a LUT as a memory, and say what its inputs and contents are" },
-        { id: "depth", label: "I understand why a function of many inputs becomes a chain of LUTs, and why that is a delay" },
-        { id: "hard", label: "I can name what block RAM, DSP blocks and carry chains are for, and why they exist as hard silicon" },
-        { id: "regions", label: "I can explain what a clock region and an I/O bank constrain" },
-        { id: "adder", label: "My two INIT values make eight input combinations add correctly" },
+        { id: "signal", label: "serial_line signal declared" },
+        { id: "tx", label: "uart_tx instantiated, tx wired to serial_line" },
+        { id: "rx", label: "uart_rx instantiated, rx wired to serial_line" },
+        { id: "testbench", label: "coursework_tb.vhd reports rx_data=0xA5 recovered correctly" },
       ],
     },
     {
       kind: "solution",
-      html: `<p><code>0x9696</code> and <code>0xE8E8</code>. Note the repeated bytes — the signature of a 3-input
-      function sitting in a 4-input table.</p>`,
-      files: ["modules/26-fpga-architecture/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/26-uart-communication/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "Where this goes next",
-      html: `<p>Knowing what the silicon <em>is</em> makes the build flow legible: synthesis decides which LUTs,
-      block RAMs and DSP blocks your design needs; implementation decides <em>which physical ones</em> and how to
-      route between them; and timing analysis asks whether the signals arrive in time given where they ended up.
-      That is the next module.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>parity</code> generic to your loopback's testbench thinking, without touching the RTL: after
+      confirming loopback works, sketch (on paper, or as a genuine third VHDL file if you want to build it) an
+      <code>even_parity(byte)</code> function, and imagine inserting its result as a 9th shifted bit before the stop
+      bit in <code>uart_tx</code>, with <code>uart_rx</code> recomputing parity over its received 8 bits and
+      comparing. This is the real mechanism Section 16.6 mentions but doesn't implement — genuinely worth building
+      once loopback is solid, as your own follow-on exercise beyond this course's scope.`,
     },
   ],
 
   quiz: [
     {
-      q: "What is actually stored in a LUT?",
+      q: "Why is UART called 'asynchronous'?",
       options: [
-        "A sequence of instructions describing the logic function",
-        "The truth table of the function — the output value for every possible input combination, addressed by the inputs",
-        "A netlist of gates to be built at power-up",
-        "The VHDL source, compiled to a compact form",
+        "Because it never actually transmits data reliably",
+        "There's no shared clock wire between transmitter and receiver — both sides agree on a baud rate in advance and free-run their own timing from it",
+        "Because it can only send one bit at a time, ever",
+        "Because the data bits are sent in random order",
       ],
       correct: 1,
     },
     {
-      q: "Why does a function of more than six inputs cost you timing, not just area?",
+      q: "What is the correct UART frame shape used in this module?",
       options: [
-        "Wide functions need more configuration memory to load at power-up",
-        "It must be split across several LUTs in series, and that series is a propagation delay — which is the physical reason pipelining buys clock frequency",
-        "The synthesiser refuses to optimise functions above six inputs",
-        "It doesn't; LUT depth has no timing effect",
+        "Stop bit, then data bits MSB-first, then start bit",
+        "Start bit (line low), 8 data bits LSB-first, stop bit (line high)",
+        "8 data bits, then a start bit, then a stop bit",
+        "A shared clock pulse, then 8 data bits MSB-first",
       ],
       correct: 1,
     },
     {
-      q: "Why is registering a result usually close to free on an FPGA?",
+      q: "Why does the receiver sample each data bit at its MIDPOINT rather than right at the start of the bit period?",
       options: [
-        "Flip-flops are synthesised from spare LUTs",
-        "There is already a flip-flop next to each LUT, wired to its output — not using it saves nothing",
-        "Registers are stored in block RAM",
-        "It isn't free; each register costs a slice",
+        "It doesn't matter where it samples, midpoint is just convention",
+        "The midpoint is the most timing-tolerant instant — furthest from both surrounding edges — which is what lets two independently-clocked devices tolerate small timing drift across a frame",
+        "Sampling at the start would be illegal VHDL syntax",
+        "It only matters for the transmitter, not the receiver",
       ],
       correct: 1,
     },
     {
-      q: "Why are block RAM and DSP blocks hard silicon rather than built from fabric?",
+      q: "When the receiver detects a falling edge while idle and waits half a bit period, what is it actually checking at that point?",
       options: [
-        "They need higher supply voltages",
-        "They are common enough and inefficient enough in LUTs to justify dedicated circuits — which is also why there is a fixed number of them, and why running out of DSPs while LUTs sit idle is a normal way to not fit",
-        "They can't be described in VHDL",
-        "For licensing reasons",
+        "Nothing — it always proceeds regardless of what it finds",
+        "Whether the line is still low at the presumed start bit's midpoint — confirming a real start bit rather than a brief glitch, before committing to receive a full frame",
+        "The parity of the incoming byte",
+        "Whether the transmitter's clock frequency matches its own exactly",
       ],
       correct: 1,
     },
     {
-      q: "What does an I/O bank constrain?",
+      q: "This module's examples use a small CLKS_PER_BIT generic (default 4) rather than a real value like 868 (100MHz/115200 baud). Why?",
       options: [
-        "The maximum toggle rate of its pins",
-        "Its supply voltage is shared by every pin in it, so a single bank cannot mix 1.8 V and 3.3 V signalling — a constraint that shapes board design",
-        "How many clocks may enter the device",
-        "The number of differential pairs available",
+        "Small values are required by the VHDL standard",
+        "It keeps a full frame to a few dozen clock edges — easy to simulate and trace by hand — while using exactly the same FSM structure a real baud-rate divisor would use",
+        "It makes the design synthesize faster on real hardware",
+        "UART cannot support baud rates that require larger divisors",
       ],
       correct: 1,
     },
     {
-      q: "Your coursework builds a full adder from two LUTs. Why is that not how a real adder is implemented?",
+      q: "(Stretch) This module's uart_rx has no parity checking. If one data bit is corrupted in transit, what happens?",
       options: [
-        "It is exactly how they are implemented",
-        "A real adder uses the dedicated carry chain, because routing a carry through general LUTs and interconnect is far slower than the fast path built into the silicon for it",
-        "Two LUTs cannot fit in one slice",
-        "Because the truth tables would be too large for wider adders",
+        "The receiver automatically detects and corrects the error",
+        "rx_valid still pulses normally, but with the wrong byte in rx_data — nothing in this design distinguishes a corrupted frame from a correct one without an added parity bit",
+        "The receiver refuses to ever assert rx_valid again",
+        "The stop bit check alone is enough to catch any single-bit data corruption",
       ],
       correct: 1,
     },

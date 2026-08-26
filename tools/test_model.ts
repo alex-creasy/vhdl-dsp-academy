@@ -7,7 +7,7 @@
 
    src/model.ts is deliberately dependency-free so this is possible.
    These tests exist because this is exactly where v1 went wrong: it
-   decided "is this module complete?" from a hardcoded list of Module 1's
+   decided "is this module complete?" from a hardcoded list of Module 3's
    checklist items, applied to all 20 modules, so 19 of them could never
    be completed and nothing caught it for the life of the project.
    ============================================================ */
@@ -63,8 +63,8 @@ const checklist = (...ids: string[]): Block => ({
 // Two modules with completely different item names. In v1, module B's
 // completion was tested against module A's item names, so B could never
 // complete. Here each module is measured against its own items.
-const modA = mod("m01", [checklist("half_adder", "full_adder", "ripple", "testbench")]);
-const modB = mod("m17", [checklist("edge", "reset", "signals", "update")]);
+const modA = mod("m03", [checklist("half_adder", "full_adder", "ripple", "testbench")]);
+const modB = mod("m27", [checklist("edge", "reset", "signals", "update")]);
 
 chk("m01 declares its own items", checklistItems(modA), [
   "half_adder", "full_adder", "ripple", "testbench",
@@ -107,14 +107,14 @@ chk("empty checklist yields no items", checklistItems(mod("m99", [])), []);
 // Multiple checklist blocks in one tab should union.
 chk(
   "multiple checklist blocks union",
-  checklistItems(mod("m02", [checklist("a", "b"), checklist("c")])),
+  checklistItems(mod("m04", [checklist("a", "b"), checklist("c")])),
   ["a", "b", "c"],
 );
 
 /* ---- reference extraction ---- */
 
 const rich = mod(
-  "m03",
+  "m05",
   [
     { kind: "code", file: "modules/x/a.vhd", lang: "vhdl" },
     { kind: "fileRef", files: [{ path: "modules/x/b.vhd" }, { path: "modules/x/c.vhd" }] },

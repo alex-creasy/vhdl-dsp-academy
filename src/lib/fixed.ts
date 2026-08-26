@@ -7,7 +7,7 @@
    whether it's signed, and where the binary point sits.
 
    That's Q notation. Q<i>.<f> is i integer bits and f fractional bits;
-   the stored integer is the real value times 2^f. Module 5 teaches this
+   the stored integer is the real value times 2^f. Module 9 teaches this
    and every DSP module after it depends on it, so getting it exactly
    right here matters more than the line count suggests.
 

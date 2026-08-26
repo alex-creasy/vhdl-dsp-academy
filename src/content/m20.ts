@@ -1,10 +1,13 @@
 /* ============================================================
-   Module 20 — PWM Generation
+   Module 20 — Multirate: Polyphase, Half-Band and Resampling
 
-   Generated from the legacy app.js by tools/migrate_module.py,
-   then verified against the original by tools/verify_migration.py.
-   Safe to hand-edit from here on; re-running the converter would
-   overwrite it.
+   M13 changed sample rate with a CIC, which is multiplier-free and has
+   a response you cannot choose. This is the other half: an ordinary
+   FIR, arranged so it doesn't compute results it throws away.
+
+   The coefficients are M19's, and that is not decoration — the filter
+   designed there turns out to be half-band, which is exactly what a
+   decimate-by-2 wants.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,292 +15,360 @@ import type { ModuleInput } from "../schema.ts";
 const M20: ModuleInput = {
   id: "m20",
   index: 20,
-  group: "EMBEDDED INTERFACES",
-  title: "PWM Generation",
-  tagline: "A counter and a comparator you've already built, doing something genuinely useful — plus one real trade-off and one real timing hazard.",
+  group: "DSP CORE",
+  title: "Multirate: Polyphase, Half-Band & Resampling",
+  tagline:
+    "A decimating filter computes results it immediately discards. Rearranging the same arithmetic so it doesn't is one of the largest free wins in DSP.",
 
   theory: [
-    { kind: "heading", level: 2, text: "20.1 — What PWM is" },
-    { kind: "prose", html: `<p><strong>PWM</strong> (Pulse-Width Modulation) is a fixed-frequency square wave whose <strong>duty
-    cycle</strong> — the fraction of each period spent high — encodes an analog-like value in a purely digital
-    signal. Average an LED's brightness over time, or a motor's speed, or (after a low-pass filter) recover an
-    actual analog voltage, and what matters isn't any single edge — it's that average, set entirely by the duty
-    cycle.</p>` },
-    { kind: "heading", level: 2, text: "20.2 — The core structure: a counter and a comparator" },
-    { kind: "prose", html: `<p>A free-running counter (Module 2) counts <code>0</code> to <code>PERIOD-1</code> and wraps; the output is
-    high whenever the counter is below <code>DUTY</code> (Module 1's comparator), low otherwise:</p>` },
+    { kind: "heading", level: 2, text: "20.1 — The waste, stated plainly" },
     {
-      kind: "code",
-      name: "pwm_basic.vhd (core)",
-      lang: "vhdl",
-      source: `pwm_out <= '1' when counter < DUTY else '0';`,
+      kind: "prose",
+      html: `<p>Decimating by <code>M</code> means: filter to prevent aliasing, then keep one sample in
+      <code>M</code>. Written that way, the filter computes <code>M</code> outputs for every one that survives.
+      At <code>M = 2</code> with a 9-tap filter that is nine multiplies per input sample and eighteen per output
+      sample you actually keep.</p>
+      <p>Half the arithmetic is discarded the instant it is produced. Not approximately half — exactly half, every
+      time, forever.</p>
+      <p>Interpolation has the mirror-image problem. Upsampling by <code>L</code> means inserting <code>L-1</code>
+      zeros between samples and filtering, so the filter spends most of its time multiplying coefficients by
+      zeros it inserted itself.</p>`,
     },
-    { kind: "prose", html: `<p>That's the entire mechanism. Everything else in this module is about making <code>DUTY</code> safely
-    changeable while the counter keeps running.</p>` },
-    {
-      kind: "viz",
-      viz: "pwmDutyCycle",
-      config: {},
-      title: "INTERACTIVE — DRAG DUTY AND PERIOD, WATCH THE AVERAGE MOVE",
-      caption: "The waveform is the actual PWM output; the bar below it is the resulting average value — exactly what a motor or an LED (or a low-pass filter) would actually respond to.",
-    },
-    { kind: "heading", level: 2, text: "20.3 — Frequency vs. resolution: a genuine trade-off" },
-    { kind: "prose", html: `<p>PWM frequency = <code>CLK_FREQ_HZ / PERIOD</code>; the number of distinct duty steps available (the
-    <strong>resolution</strong>) is exactly <code>PERIOD</code>. At a fixed clock frequency, raising the PWM
-    frequency (to push it above the range of human hearing, say, or reduce visible LED flicker) means lowering
-    <code>PERIOD</code> — which directly lowers how many distinct duty levels are available. This isn't a
-    workaround-able implementation detail; it's an actual trade-off you'll hit in real designs.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: WHY THIS TRADE-OFF IS REAL, WITH NUMBERS",
-      html: `At a 100 MHz clock, <code>PERIOD=1000</code> gives a 100 kHz PWM frequency with 1000 distinct duty
-      levels (fine control). Push the frequency up to 1 MHz (<code>PERIOD=100</code>) and you're down to 100 duty
-      levels — coarser control, in exchange for a PWM frequency comfortably above audible range for a motor
-      driver, or fast enough that an LED's flicker becomes imperceptible. Neither choice is "wrong" — it depends
-      entirely on what the PWM output is actually driving.`,
+      label: "The Noble identities",
+      html: `<p>The formal statement of what to do about it, and it is two lines:</p>
+      <ul>
+        <li>Filtering with <code>H(z^M)</code> then decimating by <code>M</code> is the same as decimating first,
+        then filtering with <code>H(z)</code>.</li>
+        <li>Upsampling by <code>L</code> then filtering with <code>H(z^L)</code> is the same as filtering with
+        <code>H(z)</code> first, then upsampling.</li>
+      </ul>
+      <p style="margin-bottom:0">In words: <strong>a rate change can be moved to the cheap side of a filter</strong>,
+      provided the filter is written in terms of <code>z^M</code>. Polyphase decomposition is what rewrites an
+      arbitrary filter into that form.</p>`,
     },
-    { kind: "heading", level: 2, text: "20.4 — The timing hazard: changing duty while the counter is running" },
-    { kind: "prose", html: `<p>If a "change the duty cycle" request updates the comparator's value the instant it arrives — mid-period,
-    while the counter is already partway through comparing against the OLD value — the current period ends up part
-    old-duty, part new-duty: a <strong>runt pulse</strong>, neither the old value nor the new one. This is a
-    genuinely real hazard, not a hypothetical: any design where duty updates asynchronously to the counter's own
-    period boundary will hit it.</p>` },
-    { kind: "heading", level: 2, text: "20.5 — The fix: double-buffering, applied to a value instead of a bit" },
-    { kind: "prose", html: `<p>The fix is exactly the same shape of idea as Module 17's GPIO synchronizer or Module 18's SPI mode-matching —
-    control precisely <em>when</em> a value is allowed to take effect. Here: latch a new duty value into the
-    register the counter actually compares against <strong>only at the counter's own wraparound</strong>:</p>` },
+    { kind: "heading", level: 2, text: "20.2 — Polyphase decomposition, derived" },
+    {
+      kind: "prose",
+      html: `<p>Take a decimate-by-2. The surviving outputs are</p>
+      <p style="text-align:center;font-family:var(--font-mono)">y[m] = &Sigma;<sub>k</sub> h[k]&middot;x[2m &minus; k]</p>
+      <p>and split the sum by the parity of <code>k</code>:</p>
+      <p style="text-align:center;font-family:var(--font-mono)">
+        y[m] = &Sigma;<sub>j</sub> h[2j]&middot;x[2m&minus;2j]
+             + &Sigma;<sub>j</sub> h[2j+1]&middot;x[2m&minus;2j&minus;1]
+      </p>
+      <p>Look at what each sum touches. The first uses only even-numbered input samples with even-numbered
+      coefficients; the second only odd with odd. They are two independent filters, each with half the taps, each
+      seeing one sample every two clocks.</p>
+      <p>That is the whole idea. No approximation, no cleverness — the same multiplies, grouped so that none of
+      them is wasted, and each group running at the output rate rather than the input rate.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The alignment is where this goes wrong",
+      html: `<p>The two branches must be fed the right samples relative to each other. Output <code>y[2m]</code>
+      pairs even coefficients with <code>x[2m&minus;2j]</code> and odd coefficients with
+      <code>x[2m&minus;2j&minus;1]</code> — so the odd samples it needs are the ones that arrived <em>before</em>
+      the current even one, not after.</p>
+      <p style="margin-bottom:0">Get that backwards and the output is smooth, roughly the right size, and a
+      different filter. I made exactly this mistake writing this module's reference solution; it only surfaced when
+      checked against a full-rate implementation over random data. Every property you would think to eyeball still
+      held.</p>`,
+    },
+    { kind: "heading", level: 2, text: "20.3 — Half-band filters, and a coincidence that isn't one" },
+    {
+      kind: "viz",
+      viz: "decimationAlias",
+      config: { f: 0.35 },
+      title: "INTERACTIVE — WHY THE FILTER IS NOT OPTIONAL",
+      caption:
+        "Drop the filter and decimation stops being a rate change and becomes a lie. " +
+        "Push the input above fs/4 with the filter off and watch the kept samples trace " +
+        "out a DIFFERENT, lower frequency \u2014 one that no later stage can distinguish " +
+        "from a signal that was genuinely there. Switch the half-band filter on and that " +
+        "same input is removed instead: the signal is gone, which is the honest outcome, " +
+        "because it cannot be represented at half the rate. Below fs/4 the filter barely " +
+        "matters, which is exactly why skipping it seems to work right up until it doesn't.",
+    },
+    {
+      kind: "prose",
+      html: `<p>A <strong>half-band</strong> filter has its cutoff at exactly <code>fs/4</code>, and a remarkable
+      consequence: <em>every even-indexed coefficient is zero except the centre one</em>. Roughly half the taps are
+      free.</p>
+      <p>Look at what Module 19's filter split into:</p>`,
+    },
     {
       kind: "code",
-      name: "pwm_glitchless.vhd (core)",
-      lang: "vhdl",
-      source: `elsif counter = PERIOD - 1 then
-    counter  <= 0;
-    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound
-else
-    counter <= counter + 1;
-    -- duty_reg intentionally NOT touched here — holds steady all period`,
+      name: "the polyphase split of M19's coefficients",
+      lang: "text",
+      source: `h    =  0, -743,   0, 8978, 16298, 8978,   0, -743,  0
+
+even =  0,    0,  16298,   0,    0        <- one non-zero tap
+odd  = -743, 8978, 8978, -743`,
     },
-    { kind: "prose", html: `<p>A change arriving mid-period simply finishes out the current period completely unaffected, and only takes
-    effect starting the next one — no runt pulse, ever, regardless of exactly when within a period the new value
-    happened to arrive.</p>` },
+    {
+      kind: "prose",
+      html: `<p>The even branch is a single scaled delay. Five multiplies per output at half rate, against eighteen
+      for the naive version — a factor of seven, from noticing something about the arithmetic rather than from any
+      cleverness in the hardware.</p>
+      <p>And this is not luck. Module 19 asked for a cutoff at <code>fs/4</code> because that is where an
+      anti-alias filter for a decimate-by-2 belongs — and a windowed sinc at <code>fs/4</code> has its nulls
+      landing exactly on the even taps. The design decision and the structural saving are the same decision.</p>`,
+    },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — \"DOUBLE-BUFFERING\" AS A GENERAL PATTERN",
-      html: `This module's <code>duty_reg</code> (the value actively used) versus <code>new_duty</code> (the value waiting
-      to take effect) is the same double-buffering idea that shows up constantly in real hardware: video frame
-      buffers (don't display a frame that's still being drawn), configuration registers with a "commit" pulse, and
-      Module 17's GPIO synchronizer are all the same underlying principle — separate "what's in effect now" from
-      "what's been requested," and control precisely when the handoff happens.`,
+      label: "Which is why big rate changes are done in stages",
+      html: `<p>Decimating by 8 in one step needs a filter with a transition width of <code>fs/16</code>, which by
+      Module 19's Kaiser estimate is a lot of taps, all running at the full input rate.</p>
+      <p>Three cascaded half-band decimate-by-2 stages do the same job. Each has a gentle transition, each is
+      half-band so half its taps are zero, and each stage after the first runs at a lower rate than the one before
+      — so the last stage is nearly free.</p>
+      <p style="margin-bottom:0">The usual arrangement in a radio receiver is a CIC (Module 13) for the big
+      multiplier-free rate reduction, followed by one or two half-band FIRs to clean up the response and correct
+      the CIC's passband droop. That cascade is most of a receiver's front end.</p>`,
     },
-    { kind: "heading", level: 2, text: "20.6 — What this module doesn't cover" },
-    { kind: "prose", html: `<p>Real PWM peripherals commonly add <strong>dead-time insertion</strong> (a small gap between complementary
-    outputs driving a half-bridge, so both switches are never on simultaneously — critical for motor drivers and
-    power supplies), <strong>center-aligned</strong> PWM (counting up then down instead of just wrapping, which
-    changes the harmonic content of the output), and hardware fault inputs that immediately force the output safe
-    regardless of the counter. This module's examples cover the counter/comparator/double-buffering fundamentals
-    every one of those builds on.</p>` },
+    { kind: "heading", level: 2, text: "20.4 — Interpolation, which is the same thing backwards" },
+    {
+      kind: "prose",
+      html: `<p>To upsample by <code>L</code>: insert <code>L-1</code> zeros between samples, then lowpass to
+      remove the images the insertion created. Done naively, the filter is multiplying by those zeros
+      <code>(L-1)/L</code> of the time.</p>
+      <p>Polyphase again: each of the <code>L</code> sub-filters produces one output <em>phase</em>, and every one
+      of them runs at the low input rate. No coefficient is ever multiplied by an inserted zero, because the zeros
+      are never actually inserted — they were only ever a way of describing the output rate.</p>
+      <p>The gain needs care, though: inserting zeros divides the average signal power by <code>L</code>, so the
+      interpolation filter usually carries a gain of <code>L</code> to compensate. A design that forgets loses
+      <code>20&middot;log10(L)</code> dB and looks like an attenuator.</p>`,
+    },
+    { kind: "heading", level: 2, text: "20.5 — Rational and arbitrary resampling" },
+    {
+      kind: "prose",
+      html: `<p>Changing rate by <code>L/M</code> — 48 kHz to 44.1 kHz is 147/160 — is interpolate by
+      <code>L</code>, then decimate by <code>M</code>, with a single filter in the middle doing both jobs (its
+      cutoff is the lower of the two Nyquist limits). Polyphase makes it affordable; done naively it would run at
+      <code>L</code> times the input rate.</p>
+      <p>When the ratio is not rational, or changes as you go — resampling to a recovered clock in a receiver,
+      say — you need an output between two input samples, at a fractional delay that varies. A
+      <strong>Farrow</strong> structure computes that: a small set of fixed sub-filters whose outputs are combined
+      by a polynomial in the fractional delay, so the delay becomes a runtime input rather than a design-time
+      constant.</p>
+      <p>That is the standard timing-recovery mechanism in every digital receiver, and it is worth knowing exists
+      even if you never build one.</p>`,
+    },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — WHERE PWM SHOWS UP IN PRACTICE",
-      html: `PWM is everywhere a digital system needs to control something inherently analog cheaply: LED dimming, DC
-      motor speed control, servo positioning (a PWM signal at a fixed ~50 Hz frame rate, with pulse WIDTH — not
-      duty cycle — encoding the commanded angle), and as the output stage of many simple audio/DAC applications
-      once passed through a low-pass filter.`,
+      label: "Try this yourself",
+      html: `<p>Take the coursework's decimator and cascade two of them for a decimate-by-4. Count the multiplies
+      per output sample and compare against a single-stage decimate-by-4 designed with Module 19's Kaiser
+      estimate for the same stopband.</p>
+      <p style="margin-bottom:0">Then feed the cascade a tone just above <code>fs/4</code> and watch it alias
+      down — the reason the anti-alias filter has to be right before the rate changes, not after.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Basic PWM" },
-    { kind: "prose", html: `<p>The minimal counter-and-comparator PWM generator, with a fixed duty cycle set at elaboration time.</p>` },
+    { kind: "heading", level: 2, text: "The example is the coursework's other half" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/20-pwm-generation/examples/ex1_pwm_basic.vhd", note: "On disk at" },
-      ],
+      kind: "prose",
+      html: `<p>There is no separate worked design. The interesting object is the polyphase split itself, and
+      Module 19's filter provides it — the coefficients you derived there, regrouped by parity, are exactly what
+      the coursework builds.</p>
+      <p>What is worth doing before writing any code is the derivation in section 20.2, on paper, for the specific
+      nine taps. Write out <code>y[0]</code> as nine terms, circle the ones with even <code>k</code>, and see the
+      two branches fall out.</p>`,
     },
-    {
-      kind: "code",
-      name: "ex1_pwm_basic.vhd (core)",
-      lang: "vhdl",
-      source: `pwm_out <= '1' when counter < DUTY else '0';`,
-    },
-    { kind: "run", exercise: "ex1_pwm_basic", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "HOW THE TESTBENCH VERIFIES THIS",
-      html: `It runs 3 full periods (PERIOD=8, DUTY=3) and checks <code>pwm_out</code> against
-      <code>counter &lt; DUTY</code> on every single cycle — high for exactly the first 3 of every 8 cycles, low
-      for the rest, repeating identically every period.`,
-    },
-    { kind: "heading", level: 2, text: "Example 2 — Glitchless PWM (double-buffered duty)" },
-    { kind: "prose", html: `<p>Adds a runtime-changeable <code>new_duty</code> input, latched into the comparator's actual register only at
-    the counter's own wraparound.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_pwm_glitchless.vhd (core)",
-      lang: "vhdl",
-      source: `elsif counter = PERIOD - 1 then
-    counter  <= 0;
-    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound`,
-    },
-    { kind: "run", exercise: "ex2_pwm_glitchless", label: "Simulate this example" },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "HOW THE TESTBENCH VERIFIES THIS",
-      html: `<code>new_duty</code> changes from 2 to 5 at cycle 3 — well before the counter's own wraparound, which (per a
-      cycle-accurate model of this exact design) doesn't happen until cycle 7. The testbench confirms the current
-      period finishes out completely at the OLD duty (unaffected by the change), and only from cycle 7 onward does
-      the new duty actually take effect — exactly the glitchless behaviour Section 20.5 describes, not just
-      claimed.`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "STRETCH — TRY THIS YOURSELF",
-      html: `Remove the double-buffering from a copy of Example 2 (make <code>duty_reg</code> just directly track
-      <code>new_duty</code> combinationally, with no wraparound gating at all) and re-run its testbench unmodified.
-      You should see it FAIL exactly at cycle 3 — the moment <code>new_duty</code> changes mid-period — a direct,
-      hands-on demonstration of the runt-pulse hazard Section 20.4 describes, not just a description of it.`,
+      label: "Bit-identical, not approximately equal",
+      html: `<p>A polyphase decimator produces <em>exactly</em> the same numbers as filtering at the full rate and
+      discarding every second output — same rounding, same everything. It was checked that way over forty random
+      samples before this module was written.</p>
+      <p style="margin-bottom:0">Which makes it an unusually satisfying optimisation: seven times less arithmetic
+      and nothing given up at all. Most of this course's trades cost something.</p>`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Breathing LED" },
-    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Example 2's glitchless PWM core is already instantiated for you —
-    your job is a small FSM that ramps the duty value up to <code>PERIOD</code>, back down to 0, and repeats: the
-    classic "breathing LED" effect.</p>` },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<ol>
-      <li>Declare <code>ramp_counter</code>, <code>duty_val</code>, <code>direction</code>, and <code>new_duty</code>
-      signals as described in the skeleton's comments.</li>
-      <li>In a clocked process: count <code>ramp_counter</code> 0 to <code>PERIOD-1</code>, wrapping each period —
-      your own independent counter, since this component has no access to <code>pwm_glitchless</code>'s internal
-      one.</li>
-      <li>At each wrap: increment <code>duty_val</code> while <code>direction='1'</code>, UNLESS it's already at
-      <code>PERIOD</code> (flip to counting down instead); symmetric logic decrementing back down to 0, where it
-      flips back to counting up.</li>
-      <li>Drive <code>new_duty</code> (and the exposed <code>duty_out</code>) from <code>duty_val</code>.</li>
-    </ol>` },
+    { kind: "heading", level: 2, text: "Coursework — a polyphase decimate-by-2" },
     {
-      kind: "callout",
-      tone: "note",
-      label: "WHAT SHOULD HAPPEN",
-      html: `<code>duty_out</code> counts 1, 2, 3, ... up to <code>PERIOD</code>, then reverses: <code>PERIOD-1</code>,
-      <code>PERIOD-2</code>, ... down to 0, then back up again — a continuous, glitchless triangle-wave duty cycle,
-      thanks to Example 2's own double-buffering already handling the "safe update" half of the problem for you.`,
+      kind: "prose",
+      html: `<p>Split Module 19's filter by index parity and build the two branches. One sample per clock in, one
+      output per two clocks out, and five multiplies per output instead of eighteen.</p>`,
     },
+    { kind: "heading", level: 3, text: "Spec" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/20-pwm-generation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/20-pwm-generation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-        { path: "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd", note: "Also needed: (the pwm_glitchless component)" },
-      ],
+      kind: "prose",
+      html: `<ol>
+        <li>Demultiplex the input: even-numbered samples into the <code>E</code> delay line, odd into
+        <code>O</code>, with a phase bit alternating every clock.</li>
+        <li>Sum the two branches — <code>E</code> against its line, <code>O</code> against its — and produce a
+        result on the phase where a full pair has arrived.</li>
+        <li>Round, rescale, and raise <code>y_valid</code> for exactly one clock in two.</li>
+      </ol>
+      <p>Use variables rather than the delay-line signals when computing, for the same reason as Module 7's FIFO
+      count: the result must include the sample arriving on this edge.</p>`,
     },
     {
       kind: "code",
-      file: "modules/20-pwm-generation/coursework/coursework_skeleton.vhd",
+      file: "modules/20-multirate/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m20", label: "Simulate your coursework attempt" },
     {
+      kind: "callout",
+      tone: "warn",
+      label: "Two impulses, because there are two branches",
+      html: `<p>The testbench sends an impulse on an even input index and again on an odd one, so each branch is
+      excited alone. The even one should produce a single non-zero output — the half-band property, visible. The
+      odd one should produce the four remaining coefficients.</p>
+      <p>Getting the branches swapped, or the alignment between them wrong, passes neither. Getting only one wrong
+      passes one and fails the other, which tells you which half to look at.</p>
+      <p style="margin-bottom:0">It also resets before each test rather than flushing with zeros — because the
+      phase after a run depends on how many clocks it took, so "wait a while" does not return the design to a
+      known phase. The version that flushed silently ran the even test twice and passed both.</p>`,
+    },
+    {
       kind: "checklist",
       items: [
-        { id: "signals", label: "ramp_counter, duty_val, direction, new_duty declared" },
-        { id: "wrap", label: "ramp_counter correctly wraps every PERIOD cycles" },
-        { id: "bounce", label: "duty_val increments then correctly reverses at PERIOD and 0" },
-        { id: "drive", label: "new_duty and duty_out both driven from duty_val" },
+        { id: "waste", label: "I can say exactly how much arithmetic a naive decimator throws away, and why" },
+        { id: "derive", label: "I derived the polyphase split from the convolution sum myself" },
+        { id: "noble", label: "I can state the Noble identities and what they let you move" },
+        { id: "align", label: "I understand which odd samples pair with which even one, and what a misalignment looks like" },
+        { id: "halfband", label: "I can explain why a half-band filter has zero even taps, and why M19's design is one" },
+        { id: "stages", label: "I know why a big rate change is done as cascaded stages rather than in one step" },
+        { id: "interp", label: "I can explain interpolation's mirror-image saving, and where the gain of L comes from" },
+        { id: "farrow", label: "I know what a Farrow structure is for" },
+        { id: "works", label: "My decimator passes all four checks, including both single-branch impulses" },
       ],
     },
     {
       kind: "solution",
-      files: [
-        "modules/20-pwm-generation/solutions/coursework_solution.vhd",
-      ],
-      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "STRETCH GOAL — OPTIONAL",
-      html: `Add a <code>HOLD_PERIODS</code> generic that holds each duty value steady for several full PWM periods before
-      advancing, instead of advancing every single period — slowing the breathing effect down to a genuinely
-      visible rate on real hardware, where a raw 100 MHz-derived PWM period is far too fast for a human eye to
-      perceive any transition at all.`,
+      html: `<p>The comment above the accumulate explains why the result is computed on the even phase and not the
+      odd one — which is the bug I wrote first, and the one the full-rate cross-check caught.</p>`,
+      files: ["modules/20-multirate/solutions/coursework_solution.vhd"],
     },
   ],
 
   quiz: [
     {
-      q: "What determines PWM's average output value?",
+      q: "How much arithmetic does a naive decimate-by-M FIR waste?",
       options: [
-        "The exact voltage level of the high state alone",
-        "The duty cycle — the fraction of each fixed period spent high",
-        "The total number of periods elapsed since reset",
-        "Whether the counter counts up or down",
+        "None — the filter has to run at the input rate anyway",
+        "Exactly (M−1)/M of it: the filter computes M outputs for every one kept, and the rest are discarded the instant they're produced",
+        "It depends on the coefficient values",
+        "Half, regardless of M",
       ],
       correct: 1,
     },
     {
-      q: "What is the core structure of a basic PWM generator?",
+      q: "What do the Noble identities let you do?",
       options: [
-        "A shift register and a multiplexer",
-        "A free-running counter (0 to PERIOD-1) and a comparator: output high while the counter is below DUTY",
-        "An FSM with 8 states, one per bit",
-        "A FIR filter applied to a clock signal",
+        "Reduce the number of coefficients a filter needs",
+        "Move a rate change to the cheap side of a filter, provided the filter is expressed in terms of z^M — which is what polyphase decomposition arranges",
+        "Convert an FIR filter into an IIR one",
+        "Guarantee linear phase after decimation",
       ],
       correct: 1,
     },
     {
-      q: "At a fixed clock frequency, what happens to PWM resolution (distinct duty steps available) if you raise the PWM frequency?",
+      q: "Polyphase decomposition splits a filter by:",
       options: [
-        "Nothing — frequency and resolution are completely independent",
-        "Resolution goes DOWN — raising frequency means lowering PERIOD, and resolution equals PERIOD exactly, a genuine trade-off",
-        "Resolution always goes up along with frequency",
-        "Resolution becomes undefined at high frequencies",
+        "Magnitude, putting the large coefficients in one branch",
+        "The parity of the coefficient index — even coefficients meet even-numbered samples, odd meet odd, and the two sums are independent filters each running at the output rate",
+        "Frequency band",
+        "Splitting the coefficients in half at the centre tap",
       ],
       correct: 1,
     },
     {
-      q: "What is a 'runt pulse' in the context of changing PWM duty cycle?",
+      q: "You build a polyphase decimator and pair each even coefficient with an odd sample from the wrong side. What do you see?",
       options: [
-        "A deliberately shortened pulse used for calibration",
-        "The result of updating the comparator's duty value mid-period — the current period ends up part old-duty, part new-duty, matching neither value correctly",
-        "A pulse that's too long rather than too short",
-        "An error that only occurs at DUTY=0",
+        "Obvious garbage on the output",
+        "A smooth, plausible, roughly right-sized output that is a DIFFERENT filter — it passes every property you'd think to eyeball and only shows up against a full-rate reference",
+        "The output rate halves again",
+        "An unstable filter",
+      ],
+      correct: 1,
+      explain:
+        "I made exactly this mistake writing the reference solution for this module.",
+    },
+    {
+      q: "What makes a filter half-band, and why does it matter here?",
+      options: [
+        "Its passband covers half the spectrum, so it needs half the taps",
+        "Its cutoff is exactly fs/4, which forces every even-indexed coefficient to zero except the centre — so the even polyphase branch collapses to a single scaled delay",
+        "It uses half-width coefficients to save memory",
+        "It only filters half the samples",
       ],
       correct: 1,
     },
     {
-      q: "How does the glitchless design (Example 2) prevent a runt pulse?",
+      q: "M19's filter turns out to be half-band. Coincidence?",
       options: [
-        "It ignores any duty change request entirely",
-        "It latches a new duty value into the register the counter compares against ONLY at the counter's own wraparound — a change mid-period simply waits until the next period boundary to take effect",
-        "It resets the counter to 0 immediately whenever duty changes",
-        "It runs the counter twice as fast to average out the change",
+        "Yes — it happened to fall out of the Hamming window",
+        "No. Its cutoff was specified at fs/4 because that's where a decimate-by-2's anti-alias filter belongs, and a windowed sinc at fs/4 has its nulls on the even taps. The design decision and the structural saving are the same decision",
+        "No — any 9-tap filter is half-band",
+        "Yes, and it would not hold for a different window",
       ],
       correct: 1,
     },
     {
-      q: "(Stretch) The coursework's ramp generator uses its OWN independent counter rather than reading pwm_glitchless's internal one. Why does this still stay glitchless?",
+      q: "Why is a decimate-by-8 usually built as three cascaded stages?",
       options: [
-        "It doesn't — the coursework's design has a hidden glitch bug",
-        "Both counters share the same clock, reset, and PERIOD, so they wrap in lockstep; pwm_glitchless's own wraparound-gated latch (already proven glitchless by Example 2's testbench) is what actually protects against runt pulses, regardless of which component tracks the period boundary",
-        "Glitches are only possible if a design has a single counter total",
-        "The ramp generator's counter runs at a different frequency specifically to avoid glitches",
+        "Because 8 is not a power of two in the filter's arithmetic",
+        "A single stage needs a transition width of fs/16 and therefore a great many taps, all at the full input rate. Three half-band stages each have a gentle transition, half their taps are zero, and each runs slower than the last",
+        "To avoid overflow",
+        "Because polyphase only works for M=2",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In polyphase interpolation, what happens to the inserted zeros?",
+      options: [
+        "They're multiplied by coefficients as usual, just more efficiently",
+        "They're never inserted at all — each sub-filter produces one output phase from the real input samples, so no coefficient is ever multiplied by a zero",
+        "They're replaced by interpolated estimates before filtering",
+        "They're removed by the anti-image filter",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Your interpolate-by-4 output is 12 dB quieter than expected. Why?",
+      options: [
+        "The anti-image filter is too aggressive",
+        "Inserting L−1 zeros divides the average power by L, so the interpolation filter needs a gain of L to compensate — 20·log10(4) is about 12 dB",
+        "Rounding loss in the polyphase branches",
+        "The sample rate change halves the amplitude twice",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What is a Farrow structure for?",
+      options: [
+        "Decimating by a power of two efficiently",
+        "Resampling by a ratio that is irrational or changes at runtime — fixed sub-filters combined by a polynomial in the fractional delay, so the delay becomes an input rather than a design-time constant",
+        "Implementing half-band filters with fewer multipliers",
+        "Correcting a CIC's passband droop",
+      ],
+      correct: 1,
+      explain:
+        "It's the standard timing-recovery mechanism in every digital receiver.",
+    },
+    {
+      q: "Compared with filtering at the full rate and discarding, a polyphase decimator's output is:",
+      options: [
+        "A close approximation, with small differences from the reordered arithmetic",
+        "Bit-identical — same multiplies, same rounding, just grouped so none is wasted. Seven times less arithmetic and nothing given up",
+        "Slightly better, because fewer roundings occur",
+        "Only equivalent for symmetric filters",
       ],
       correct: 1,
     },

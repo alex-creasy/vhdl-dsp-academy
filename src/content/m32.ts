@@ -1,13 +1,10 @@
 /* ============================================================
-   Module 32 — Multirate: Polyphase, Half-Band and Resampling
+   Module 32 — Resource-Shared, FSM-Controlled Filter
 
-   M09 changed sample rate with a CIC, which is multiplier-free and has
-   a response you cannot choose. This is the other half: an ordinary
-   FIR, arranged so it doesn't compute results it throws away.
-
-   The coefficients are M31's, and that is not decoration — the filter
-   designed there turns out to be half-band, which is exactly what a
-   decimate-by-2 wants.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -15,362 +12,376 @@ import type { ModuleInput } from "../schema.ts";
 const M32: ModuleInput = {
   id: "m32",
   index: 32,
-  group: "DSP CORE",
-  title: "Multirate: Polyphase, Half-Band & Resampling",
-  tagline:
-    "A decimating filter computes results it immediately discards. Rearranging the same arithmetic so it doesn't is one of the largest free wins in DSP.",
+  group: "CAPSTONE",
+  title: "Resource-Shared, FSM-Controlled Filter",
+  tagline: "The capstone: nearly every module in this course, converged into one resource-conscious design.",
 
   theory: [
-    { kind: "heading", level: 2, text: "32.1 — The waste, stated plainly" },
+    { kind: "heading", level: 2, text: "32.1 — The trade-off Module 11 never had to make" },
+    { kind: "prose", html: `<p>Module 11's FIR filter used one multiplier <strong>per tap</strong>, wired in parallel via
+    <code>generate</code> — fast (a new result every single clock cycle), but the multiplier count scales directly
+    with tap count. A 51-tap filter needs 51 multipliers running in parallel. For a high tap count, or a
+    resource-constrained device, that's a real cost worth avoiding when you don't need a result every cycle.</p>` },
+    { kind: "heading", level: 2, text: "32.2 — Resource sharing: one multiplier, reused" },
+    { kind: "prose", html: `<p>The alternative: <strong>one</strong> multiplier, fed a different (data, coefficient) pair each cycle via a
+    multiplexer, accumulating across multiple cycles instead of computing everything at once. This trades speed for
+    resources — an N-tap filter now takes roughly N cycles per result instead of 1 — a genuinely common, real FPGA
+    design pattern whenever throughput requirements are relaxed enough to make the trade worthwhile.</p>` },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: THE TRADE-OFF, AS A PLAIN ANALOGY",
+      html: `Module 11's parallel FIR is like hiring 51 workers, one per tap, each doing exactly one multiplication and
+      handing it off — everyone finishes at once, fast, but you're paying for 51 workers. This module's design is
+      one worker doing all 51 multiplications themselves, one after another, into the same running total — slower
+      to finish (51 turns instead of 1), but only ever needing one worker's desk and one calculator. Neither
+      approach is "better" in the abstract — which one makes sense depends entirely on whether you actually need a
+      brand-new result every single clock cycle, or can comfortably wait several cycles for each one.`,
+    },
+    {
+      kind: "viz",
+      viz: "resourceShare",
+      config: {},
+      title: "ANIMATED — THE CAPSTONE TRADE-OFF, RUNNING",
+      caption: "One filter computation, both architectures at once. The parallel version finishes in a single cycle using three multipliers; the shared version takes three cycles using one, with the FSM stepping its mux through the taps. Same answer, completely different silicon cost.",
+    },
+    { kind: "heading", level: 2, text: "32.3 — The FSM's job: sequencing the mux" },
+    { kind: "prose", html: `<p>Something has to decide, cycle by cycle, which (data, coefficient) pair the shared multiplier sees next, and
+    when the final result is ready — exactly Module 5's two-process FSM pattern, reused here to control a datapath
+    rather than just produce a simple output. This is genuinely what the "FSM-controlled" half of this module's
+    title means: the FSM doesn't do any arithmetic itself, it just sequences which data the shared hardware sees.</p>` },
+    { kind: "heading", level: 2, text: "32.4 — Everything this design pulls together" },
+    { kind: "prose", html: `<p>Worth naming explicitly, since this is the actual point of a capstone: Module 5's two-process FSM structure,
+    Module 9's fixed-point reasoning (widths, the accumulator), Module 10's MAC shape (multiply then accumulate,
+    just time-multiplexed instead of pipelined), and Module 11's filter coefficients — reused, not reinvented. This
+    module doesn't teach a single new VHDL construct; it's entirely about combining constructs you already have
+    into a genuinely different hardware trade-off than anything built so far.</p>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "A DELIBERATE SCOPING CHOICE",
+      html: `This module's design is a "single-shot" computation — given three samples directly and a start pulse, it
+      computes one filtered result and signals done, rather than continuously streaming samples through a
+      shift-register delay line the way Module 11's filters did. That's deliberate: combining resource-sharing,
+      FSM control, AND a continuous streaming interface all at once would multiply the complexity (and the risk of
+      a subtle bug) considerably. This version isolates the resource-sharing/FSM lesson cleanly. Extending it to a
+      continuously streaming version — reintroducing Module 11's tapped delay line, now read out one tap at a time
+      instead of all at once — is a genuinely good next step if you want to push further after this course.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — SEEING THE TRADE-OFF IN VIVADO'S OWN NUMBERS",
+      html: `This module's saving isn't just theoretical — it's directly visible in Vivado's post-synthesis utilization
+      report. Compile this design and Module 11's Example 2 (equivalent tap count) separately, run synthesis on each,
+      and compare the DSP48 slice counts in the utilization report: the resource-shared version should show 1
+      (or very few), while the parallel version scales with tap count directly. This is the single most concrete way
+      to confirm the entire premise of this module rather than taking the theory's word for it. The same report
+      also shows LUT and register counts — worth comparing those too, since the FSM and mux add a small amount of
+      control logic the parallel version doesn't need at all.`,
+    },
+    { kind: "heading", level: 2, text: "32.5 \u2014 What sharing does to the numbers" },
     {
       kind: "prose",
-      html: `<p>Decimating by <code>M</code> means: filter to prevent aliasing, then keep one sample in
-      <code>M</code>. Written that way, the filter computes <code>M</code> outputs for every one that survives.
-      At <code>M = 2</code> with a 9-tap filter that is nine multiplies per input sample and eighteen per output
-      sample you actually keep.</p>
-      <p>Half the arithmetic is discarded the instant it is produced. Not approximately half — exactly half, every
-      time, forever.</p>
-      <p>Interpolation has the mirror-image problem. Upsampling by <code>L</code> means inserting <code>L-1</code>
-      zeros between samples and filtering, so the filter spends most of its time multiplying coefficients by
-      zeros it inserted itself.</p>`,
+      html: `<p>Module 32's headline is that resource sharing costs throughput and nothing else \u2014 and the
+      analysis panel on the coursework tab demonstrates exactly that, with an error plot flat at zero.</p>
+      <p>Which is true, and worth qualifying now that Modules 6 to 9 have said where the numerical cost of a
+      design actually lives. The shared filter is bit-exact because it does the same thing the parallel one does:
+      one wide accumulator, one rounding at the end. Had it rounded after each MAC step instead \u2014 which is
+      tempting, since the accumulator is being reused anyway and a narrower one looks tidier \u2014 it would have
+      three roundings instead of one, and Module 10's arithmetic says that is 4.8 dB.</p>
+      <p style="margin-bottom:0">So "sharing is numerically free" is a property of <em>this</em> implementation
+      rather than of sharing. The free version and the 4.8 dB version differ by where a single
+      <code>resize</code> goes.</p>`,
     },
     {
       kind: "callout",
       tone: "foundation",
-      label: "The Noble identities",
-      html: `<p>The formal statement of what to do about it, and it is two lines:</p>
+      label: "The whole budget, for this design",
+      html: `<p>Worth assembling once, because a dynamic-range budget is four numbers and nobody ever writes them
+      down:</p>
       <ul>
-        <li>Filtering with <code>H(z^M)</code> then decimating by <code>M</code> is the same as decimating first,
-        then filtering with <code>H(z)</code>.</li>
-        <li>Upsampling by <code>L</code> then filtering with <code>H(z^L)</code> is the same as filtering with
-        <code>H(z)</code> first, then upsampling.</li>
+        <li><strong>Input:</strong> 8-bit data, so <code>6.02&times;8 + 1.76 = 49.9 dB</code> before anything
+        happens. That is the ceiling; nothing downstream can improve on it.</li>
+        <li><strong>Filter gain:</strong> <code>[1, 2, 1]</code> has a peak gain of 4 (L1) and an RMS gain of
+        2.45 (L2) \u2014 so between 2 and 3 bits of headroom depending on which you budget for, and 4.26 dB
+        sitting unused if you take the safe one.</li>
+        <li><strong>Rounding:</strong> one, at the output. Zero cost.</li>
+        <li><strong>Accumulator:</strong> 16 bits against a worst case needing 8 + 2 = 10. Comfortably safe, and
+        six bits wider than it needs to be \u2014 which is free here and would not be in a design with a hundred
+        of them.</li>
       </ul>
-      <p style="margin-bottom:0">In words: <strong>a rate change can be moved to the cheap side of a filter</strong>,
-      provided the filter is written in terms of <code>z^M</code>. Polyphase decomposition is what rewrites an
-      arbitrary filter into that form.</p>`,
-    },
-    { kind: "heading", level: 2, text: "32.2 — Polyphase decomposition, derived" },
-    {
-      kind: "prose",
-      html: `<p>Take a decimate-by-2. The surviving outputs are</p>
-      <p style="text-align:center;font-family:var(--font-mono)">y[m] = &Sigma;<sub>k</sub> h[k]&middot;x[2m &minus; k]</p>
-      <p>and split the sum by the parity of <code>k</code>:</p>
-      <p style="text-align:center;font-family:var(--font-mono)">
-        y[m] = &Sigma;<sub>j</sub> h[2j]&middot;x[2m&minus;2j]
-             + &Sigma;<sub>j</sub> h[2j+1]&middot;x[2m&minus;2j&minus;1]
-      </p>
-      <p>Look at what each sum touches. The first uses only even-numbered input samples with even-numbered
-      coefficients; the second only odd with odd. They are two independent filters, each with half the taps, each
-      seeing one sample every two clocks.</p>
-      <p>That is the whole idea. No approximation, no cleverness — the same multiplies, grouped so that none of
-      them is wasted, and each group running at the output rate rather than the input rate.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "The alignment is where this goes wrong",
-      html: `<p>The two branches must be fed the right samples relative to each other. Output <code>y[2m]</code>
-      pairs even coefficients with <code>x[2m&minus;2j]</code> and odd coefficients with
-      <code>x[2m&minus;2j&minus;1]</code> — so the odd samples it needs are the ones that arrived <em>before</em>
-      the current even one, not after.</p>
-      <p style="margin-bottom:0">Get that backwards and the output is smooth, roughly the right size, and a
-      different filter. I made exactly this mistake writing this module's reference solution; it only surfaced when
-      checked against a full-rate implementation over random data. Every property you would think to eyeball still
-      held.</p>`,
-    },
-    { kind: "heading", level: 2, text: "32.3 — Half-band filters, and a coincidence that isn't one" },
-    {
-      kind: "viz",
-      viz: "decimationAlias",
-      config: { f: 0.35 },
-      title: "INTERACTIVE — WHY THE FILTER IS NOT OPTIONAL",
-      caption:
-        "Drop the filter and decimation stops being a rate change and becomes a lie. " +
-        "Push the input above fs/4 with the filter off and watch the kept samples trace " +
-        "out a DIFFERENT, lower frequency \u2014 one that no later stage can distinguish " +
-        "from a signal that was genuinely there. Switch the half-band filter on and that " +
-        "same input is removed instead: the signal is gone, which is the honest outcome, " +
-        "because it cannot be represented at half the rate. Below fs/4 the filter barely " +
-        "matters, which is exactly why skipping it seems to work right up until it doesn't.",
-    },
-    {
-      kind: "prose",
-      html: `<p>A <strong>half-band</strong> filter has its cutoff at exactly <code>fs/4</code>, and a remarkable
-      consequence: <em>every even-indexed coefficient is zero except the centre one</em>. Roughly half the taps are
-      free.</p>
-      <p>Look at what Module 31's filter split into:</p>`,
-    },
-    {
-      kind: "code",
-      name: "the polyphase split of M31's coefficients",
-      lang: "text",
-      source: `h    =  0, -743,   0, 8978, 16298, 8978,   0, -743,  0
-
-even =  0,    0,  16298,   0,    0        <- one non-zero tap
-odd  = -743, 8978, 8978, -743`,
-    },
-    {
-      kind: "prose",
-      html: `<p>The even branch is a single scaled delay. Five multiplies per output at half rate, against eighteen
-      for the naive version — a factor of seven, from noticing something about the arithmetic rather than from any
-      cleverness in the hardware.</p>
-      <p>And this is not luck. Module 31 asked for a cutoff at <code>fs/4</code> because that is where an
-      anti-alias filter for a decimate-by-2 belongs — and a windowed sinc at <code>fs/4</code> has its nulls
-      landing exactly on the even taps. The design decision and the structural saving are the same decision.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "Which is why big rate changes are done in stages",
-      html: `<p>Decimating by 8 in one step needs a filter with a transition width of <code>fs/16</code>, which by
-      Module 31's Kaiser estimate is a lot of taps, all running at the full input rate.</p>
-      <p>Three cascaded half-band decimate-by-2 stages do the same job. Each has a gentle transition, each is
-      half-band so half its taps are zero, and each stage after the first runs at a lower rate than the one before
-      — so the last stage is nearly free.</p>
-      <p style="margin-bottom:0">The usual arrangement in a radio receiver is a CIC (Module 9) for the big
-      multiplier-free rate reduction, followed by one or two half-band FIRs to clean up the response and correct
-      the CIC's passband droop. That cascade is most of a receiver's front end.</p>`,
-    },
-    { kind: "heading", level: 2, text: "32.4 — Interpolation, which is the same thing backwards" },
-    {
-      kind: "prose",
-      html: `<p>To upsample by <code>L</code>: insert <code>L-1</code> zeros between samples, then lowpass to
-      remove the images the insertion created. Done naively, the filter is multiplying by those zeros
-      <code>(L-1)/L</code> of the time.</p>
-      <p>Polyphase again: each of the <code>L</code> sub-filters produces one output <em>phase</em>, and every one
-      of them runs at the low input rate. No coefficient is ever multiplied by an inserted zero, because the zeros
-      are never actually inserted — they were only ever a way of describing the output rate.</p>
-      <p>The gain needs care, though: inserting zeros divides the average signal power by <code>L</code>, so the
-      interpolation filter usually carries a gain of <code>L</code> to compensate. A design that forgets loses
-      <code>20&middot;log10(L)</code> dB and looks like an attenuator.</p>`,
-    },
-    { kind: "heading", level: 2, text: "32.5 — Rational and arbitrary resampling" },
-    {
-      kind: "prose",
-      html: `<p>Changing rate by <code>L/M</code> — 48 kHz to 44.1 kHz is 147/160 — is interpolate by
-      <code>L</code>, then decimate by <code>M</code>, with a single filter in the middle doing both jobs (its
-      cutoff is the lower of the two Nyquist limits). Polyphase makes it affordable; done naively it would run at
-      <code>L</code> times the input rate.</p>
-      <p>When the ratio is not rational, or changes as you go — resampling to a recovered clock in a receiver,
-      say — you need an output between two input samples, at a fractional delay that varies. A
-      <strong>Farrow</strong> structure computes that: a small set of fixed sub-filters whose outputs are combined
-      by a polynomial in the fractional delay, so the delay becomes a runtime input rather than a design-time
-      constant.</p>
-      <p>That is the standard timing-recovery mechanism in every digital receiver, and it is worth knowing exists
-      even if you never build one.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Take the coursework's decimator and cascade two of them for a decimate-by-4. Count the multiplies
-      per output sample and compare against a single-stage decimate-by-4 designed with Module 31's Kaiser
-      estimate for the same stopband.</p>
-      <p style="margin-bottom:0">Then feed the cascade a tone just above <code>fs/4</code> and watch it alias
-      down — the reason the anti-alias filter has to be right before the rate changes, not after.</p>`,
+      <p style="margin-bottom:0">Four lines. Doing this before writing the RTL is what separates a width that was
+      chosen from one that was guessed, and it is the single most useful habit in this half of the course.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "The example is the coursework's other half" },
+    { kind: "heading", level: 2, text: "Example 1 — Shared multiplier (datapath only)" },
+    { kind: "prose", html: `<p>The resource-sharing idea in isolation: a 2-way mux feeding a single multiplier, no FSM yet.</p>` },
     {
-      kind: "prose",
-      html: `<p>There is no separate worked design. The interesting object is the polyphase split itself, and
-      Module 31's filter provides it — the coefficients you derived there, regrouped by parity, are exactly what
-      the coursework builds.</p>
-      <p>What is worth doing before writing any code is the derivation in section 32.2, on paper, for the specific
-      nine taps. Write out <code>y[0]</code> as nine terms, circle the ones with even <code>k</code>, and see the
-      two branches fall out.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/32-resource-shared-filter/examples/ex1_shared_multiplier.vhd", note: "On disk at" },
+      ],
     },
+    {
+      kind: "code",
+      name: "ex1_shared_multiplier.vhd (core)",
+      lang: "vhdl",
+      source: `mux_a <= signed(a0) when sel = '0' else signed(a1);
+mux_b <= signed(b0) when sel = '0' else signed(b1);
+
+product <= std_logic_vector(mux_a * mux_b);  -- THE single, shared multiplier`,
+    },
+    { kind: "run", exercise: "ex1_shared_mult", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Step sequencer (control only)" },
+    { kind: "prose", html: `<p>The FSM control pattern in isolation — Module 5's exact two-process style, sequencing through 3 steps and
+    signalling done, with no real datapath attached yet.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/32-resource-shared-filter/examples/ex2_step_sequencer.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_step_sequencer.vhd (core)",
+      lang: "vhdl",
+      source: `case state is
+    when S_IDLE  => if start = '1' then next_state <= S_STEP0; else next_state <= S_IDLE; end if;
+    when S_STEP0 => next_state <= S_STEP1;
+    when S_STEP1 => next_state <= S_STEP2;
+    when S_STEP2 => next_state <= S_DONE;
+    when S_DONE  => next_state <= S_IDLE;
+end case;`,
+    },
+    { kind: "run", exercise: "ex2_step_sequencer", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "Bit-identical, not approximately equal",
-      html: `<p>A polyphase decimator produces <em>exactly</em> the same numbers as filtering at the full rate and
-      discarding every second output — same rounding, same everything. It was checked that way over forty random
-      samples before this module was written.</p>
-      <p style="margin-bottom:0">Which makes it an unusually satisfying optimisation: seven times less arithmetic
-      and nothing given up at all. Most of this course's trades cost something.</p>`,
+      label: "WHAT'S LEFT TO COMBINE",
+      html: `Example 1 shows the shared hardware; Example 2 shows the sequencing. The coursework wires the sequencer's
+      state directly into the mux's select logic, and adds an accumulator — turning "share a multiplier" and
+      "sequence through steps" into an actual filter.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Redraw Example 2's sequencer using a single generic-controlled counter (0 to NUM_TAPS-1, plus IDLE/DONE) rather
+      than a fixed named-state enumeration for S_STEP0/S_STEP1/S_STEP2. Functionally identical for 3 taps, but this
+      version scales to any tap count just by changing a generic — exactly the "hardcoded vs. genuinely generic"
+      distinction Module 11 first raised with its own <code>for...generate</code> block, now applied to FSM states
+      instead of parallel hardware instances.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — a polyphase decimate-by-2" },
+    { kind: "heading", level: 2, text: "Coursework — FSM-Controlled, Resource-Shared 3-Tap Filter" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Computes <code>h[0]*x0 + h[1]*x1 + h[2]*x2</code> for the same
+    <code>h=[1,2,1]</code> kernel from Module 11 — using ONE multiplier and ONE accumulator instead of three
+    parallel multipliers, sequenced by an FSM identical in structure to Example 2's.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>The FSM is given, exactly matching Example 2. Fill in:</p>
+
+<ol>
+      <li>The datapath mux (<code>mux_x</code>, <code>mux_h</code>) — selecting which sample and coefficient feed
+      the shared multiplier, based on the current state (<code>S_MAC0</code> → tap 0, etc.) — directly extending
+      Example 1's 2-way mux idea to 3 ways.</li>
+      <li>The accumulator process — clearing on a new <code>start</code>, accumulating during the three MAC states,
+      holding otherwise.</li>
+    </ol>` },
     {
-      kind: "prose",
-      html: `<p>Split Module 31's filter by index parity and build the two branches. One sample per clock in, one
-      output per two clocks out, and five multiplies per output instead of eighteen.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Spec" },
-    {
-      kind: "prose",
-      html: `<ol>
-        <li>Demultiplex the input: even-numbered samples into the <code>E</code> delay line, odd into
-        <code>O</code>, with a phase bit alternating every clock.</li>
-        <li>Sum the two branches — <code>E</code> against its line, <code>O</code> against its — and produce a
-        result on the phase where a full pair has arrived.</li>
-        <li>Round, rescale, and raise <code>y_valid</code> for exactly one clock in two.</li>
-      </ol>
-      <p>Use variables rather than the delay-line signals when computing, for the same reason as Module 22's FIFO
-      count: the result must include the sample arriving on this edge.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/32-resource-shared-filter/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/32-multirate/coursework/coursework_skeleton.vhd",
+      file: "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m32", label: "Simulate your coursework attempt" },
     {
-      kind: "callout",
-      tone: "warn",
-      label: "Two impulses, because there are two branches",
-      html: `<p>The testbench sends an impulse on an even input index and again on an odd one, so each branch is
-      excited alone. The even one should produce a single non-zero output — the half-band property, visible. The
-      odd one should produce the four remaining coefficients.</p>
-      <p>Getting the branches swapped, or the alignment between them wrong, passes neither. Getting only one wrong
-      passes one and fails the other, which tells you which half to look at.</p>
-      <p style="margin-bottom:0">It also resets before each test rather than flushing with zeros — because the
-      phase after a run depends on how many clocks it took, so "wait a while" does not return the design to a
-      known phase. The version that flushed silently ran the even test twice and passed both.</p>`,
-    },
-    {
       kind: "checklist",
       items: [
-        { id: "waste", label: "I can say exactly how much arithmetic a naive decimator throws away, and why" },
-        { id: "derive", label: "I derived the polyphase split from the convolution sum myself" },
-        { id: "noble", label: "I can state the Noble identities and what they let you move" },
-        { id: "align", label: "I understand which odd samples pair with which even one, and what a misalignment looks like" },
-        { id: "halfband", label: "I can explain why a half-band filter has zero even taps, and why M31's design is one" },
-        { id: "stages", label: "I know why a big rate change is done as cascaded stages rather than in one step" },
-        { id: "interp", label: "I can explain interpolation's mirror-image saving, and where the gain of L comes from" },
-        { id: "farrow", label: "I know what a Farrow structure is for" },
-        { id: "works", label: "My decimator passes all four checks, including both single-branch impulses" },
+        { id: "mux", label: "mux correctly selects (x0,H0), (x1,H1), (x2,H2) across the three MAC states" },
+        { id: "clear", label: "accumulator correctly clears when a new computation starts" },
+        { id: "accumulate", label: "accumulator correctly sums across all three MAC states" },
+        { id: "reuse", label: "a second computation, right after the first, produces the correct new result — confirming genuine reuse" },
+        { id: "hold", label: "I can explain why the streaming wrapper must hold its window still, and what a smeared window would look like" },
+        { id: "characterise", label: "I have characterised my own filter against the ideal and seen the error plot sit at zero" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>The comment above the accumulate explains why the result is computed on the even phase and not the
-      odd one — which is the bug I wrote first, and the one the full-rate cross-check caught.</p>`,
-      files: ["modules/32-multirate/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/32-resource-shared-filter/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    { kind: "heading", level: 2, text: "Characterise it — the last step of the capstone" },
+    { kind: "prose", html: `<p>Ten vectors passing tells you the design isn't obviously broken. It doesn't tell you what the design
+    <em>is</em>. Everything the course has built since — generated stimulus, the analysis panel, the error plot —
+    exists so a design can be measured instead, and the capstone is the right place to use it.</p>
+    <p>One thing has to change first. The filter takes <code>x0</code>, <code>x1</code> and <code>x2</code> in
+    parallel and computes on demand; measuring it against an ideal FIR means feeding it a <em>stream</em>. So it
+    needs a wrapper — and writing that wrapper turns out to teach something the coursework alone doesn't.</p>` },
+    { kind: "code", file: "modules/32-resource-shared-filter/bonus/shared_fir_stream.vhd" },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Why the window has to be held still",
+      html: `<p>The shared datapath reads <code>x0</code>, then <code>x1</code>, then <code>x2</code>, on three
+      consecutive cycles. If the sliding window kept shifting underneath it, each tap would be taken from a
+      <em>different</em> window and the result would be a diagonal smear across three of them.</p>
+      <p>That failure is nasty precisely because it looks fine. The output is still smooth, still monotonic for a
+      monotonic input, still roughly the right magnitude. It is simply not a filter. Which is why the testbench
+      drives a ramp: with <code>x_in = 1, 2, 3, …</code> every correct result differs from the last by exactly 20 —
+      the window advances 5 samples and the kernel's DC gain is 4 — and a smeared window gets that spacing wrong
+      while still looking perfectly reasonable on a waveform.</p>
+      <p>This is Module 8's lesson arriving at the capstone from behind: a shared datapath needs its inputs held
+      for as long as it takes to walk them, and holding them is the controller's job, not the datapath's.</p>`,
+    },
+    { kind: "run", exercise: "ex3_shared_stream", label: "Check the wrapper" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "This compiles YOUR filter, not the reference solution",
+      html: `<p>The wrapper instantiates <code>fsm_shared_mac_filter</code> from
+      <code>coursework_skeleton.vhd</code> — the file you edited. If the coursework isn't finished, this won't
+      pass either, and that is deliberate: characterising the capstone should require having built the capstone.</p>`,
+    },
+    {
+      kind: "stimulus",
+      exercise: "stim_m32",
+      file: "modules/32-resource-shared-filter/generated/shared_stim_tb.vhd",
+      entity: "shared_stim_tb",
+      dut: "shared_fir_stream",
+      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16]],
+      inputWidth: 8,
+      outputWidth: 16,
+      resetPort: "reset",
+      validPort: "y_valid",
+      shape: "chirp",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 8,
+      endCycles: 200,
+      seed: 20260808,
+      title: "Feed it something worth measuring",
+      caption:
+        "A chirp sweeps from slow to fast, so one run shows the whole frequency response: [1,2,1] passes the low " +
+        "end at a gain of 4 and nulls the high end completely. Watch the output amplitude collapse as the input " +
+        "speeds up — that is the lowpass, drawn by the design rather than asserted by the theory tab.",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m32",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "y_valid",
+      latency: 6,
+      model: { fn: "fir", coefficients: [1, 2, 1] },
+      title: "Sharing costs cycles. Does it cost accuracy?",
+      caption:
+        "The answer is no, and that is worth seeing rather than being told. Every other trade-off in this course " +
+        "has cost you something numerical — truncation biased M12 low, quantisation cost M11 its last bits, " +
+        "M13's decimation aliased what it didn't filter. Resource sharing costs none of it: the arithmetic is " +
+        "identical to the parallel version, executed over more clocks. Expect an EXACT match, with the error plot " +
+        "flat at zero. The price was throughput, one result every 5 clocks, and nothing else.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "About that latency of 6",
+      html: `<p>Six clocks from a sample entering the window to its result appearing on <code>y_out</code>: one to
+      reach <code>w0</code>, up to five more for the pass that snapshots it, plus the output register. It was
+      derived by hand from the cadence rather than measured, so if the panel's latency hint offers you a different
+      number, believe the hint — it is reading your actual waveform, and it only speaks up when the alternative is
+      at least four times better. <code>npm run verify:analysis</code> checks the same thing from the command line
+      once you have simulated this.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL — THE COURSE'S FINAL CHALLENGE",
+      html: `Generalize this entire design to an arbitrary <code>NUM_TAPS</code> generic: replace the fixed S_MAC0/S_MAC1/
+      S_MAC2 states with a counter-driven state machine (the sequencer redesign from the examples tab's stretch),
+      index into <code>x</code>/<code>H</code> arrays using that counter instead of named states, and confirm your
+      testbench (extended to a 5-tap kernel, e.g. Module 11's own <code>[1,2,3,2,1]</code>) still produces the correct
+      result. Pulling this off means you've genuinely combined Module 5's FSMs, Module 10's MAC shape, and Module 11's
+      generic/generate reasoning into one design that scales the way real reusable IP has to — a fitting way to close
+      out the syllabus.`,
     },
   ],
 
   quiz: [
     {
-      q: "How much arithmetic does a naive decimate-by-M FIR waste?",
+      q: "What does a resource-shared filter design trade away, compared to Module 11's fully-parallel FIR?",
       options: [
-        "None — the filter has to run at the input rate anyway",
-        "Exactly (M−1)/M of it: the filter computes M outputs for every one kept, and the rest are discarded the instant they're produced",
-        "It depends on the coefficient values",
-        "Half, regardless of M",
+        "Correctness — resource-shared filters are inherently less accurate",
+        "Throughput — an N-tap filter now takes roughly N cycles per result instead of producing one every cycle, in exchange for needing far fewer multipliers",
+        "Nothing — there is no real trade-off involved",
+        "The ability to use fixed-point arithmetic at all",
       ],
       correct: 1,
     },
     {
-      q: "What do the Noble identities let you do?",
+      q: "In this module's design, what is the FSM actually responsible for?",
       options: [
-        "Reduce the number of coefficients a filter needs",
-        "Move a rate change to the cheap side of a filter, provided the filter is expressed in terms of z^M — which is what polyphase decomposition arranges",
-        "Convert an FIR filter into an IIR one",
-        "Guarantee linear phase after decimation",
+        "Performing the multiply and accumulate operations itself",
+        "Sequencing which data/coefficient pair the shared multiplier sees each cycle, and signalling when the final result is ready — no arithmetic of its own",
+        "Storing the filter coefficients in a lookup table",
+        "Generating the clock signal for the rest of the design",
       ],
       correct: 1,
     },
     {
-      q: "Polyphase decomposition splits a filter by:",
+      q: "Why does this module's design compute one result from 3 directly-supplied samples, rather than continuously streaming samples through a delay line like Module 11?",
       options: [
-        "Magnitude, putting the large coefficients in one branch",
-        "The parity of the coefficient index — even coefficients meet even-numbered samples, odd meet odd, and the two sums are independent filters each running at the output rate",
-        "Frequency band",
-        "Splitting the coefficients in half at the centre tap",
+        "Streaming interfaces are impossible to combine with FSM control",
+        "Combining resource-sharing, FSM control, AND a continuous streaming interface all at once would multiply complexity and risk considerably — this version isolates the core lesson cleanly",
+        "The Zynq UltraScale+ does not support streaming designs",
+        "It's mathematically impossible to time-multiplex a streaming filter",
       ],
       correct: 1,
     },
     {
-      q: "You build a polyphase decimator and pair each even coefficient with an odd sample from the wrong side. What do you see?",
+      q: "The coursework's accumulator process clears itself when 'state=S_IDLE and start=1'. Why check both conditions rather than just start='1'?",
       options: [
-        "Obvious garbage on the output",
-        "A smooth, plausible, roughly right-sized output that is a DIFFERENT filter — it passes every property you'd think to eyeball and only shows up against a full-rate reference",
-        "The output rate halves again",
-        "An unstable filter",
-      ],
-      correct: 1,
-      explain:
-        "I made exactly this mistake writing the reference solution for this module.",
-    },
-    {
-      q: "What makes a filter half-band, and why does it matter here?",
-      options: [
-        "Its passband covers half the spectrum, so it needs half the taps",
-        "Its cutoff is exactly fs/4, which forces every even-indexed coefficient to zero except the centre — so the even polyphase branch collapses to a single scaled delay",
-        "It uses half-width coefficients to save memory",
-        "It only filters half the samples",
+        "It's unnecessary — checking start alone would work identically",
+        "Because start might be observed while genuinely in another state due to signal timing, so checking state=S_IDLE too ensures the clear only happens at the correct, intended moment — beginning a fresh computation",
+        "VHDL requires at least two conditions in every if statement",
+        "S_IDLE has no real significance and the check could reference any state",
       ],
       correct: 1,
     },
     {
-      q: "M31's filter turns out to be half-band. Coincidence?",
+      q: "Which earlier modules does this capstone design most directly combine?",
       options: [
-        "Yes — it happened to fall out of the Hamming window",
-        "No. Its cutoff was specified at fs/4 because that's where a decimate-by-2's anti-alias filter belongs, and a windowed sinc at fs/4 has its nulls on the even taps. The design decision and the structural saving are the same decision",
-        "No — any 9-tap filter is half-band",
-        "Yes, and it would not hold for a different window",
+        "Module 3 (combinational logic) and Module 6 (testbenches) only",
+        "Module 5 (two-process FSMs), Module 9 (fixed-point/width reasoning), Module 10 (the MAC shape), and Module 11 (filter coefficients)",
+        "Only Module 11 (FIR filters) — the other modules are unrelated",
+        "Module 22 (CDC) and Module 23 (AXI4-Stream) exclusively",
       ],
       correct: 1,
     },
     {
-      q: "Why is a decimate-by-8 usually built as three cascaded stages?",
+      q: "(Stretch) What's the most concrete, direct way to confirm this module's resource-sharing design actually uses fewer DSP48 slices than Module 11's parallel FIR for the same tap count?",
       options: [
-        "Because 8 is not a power of two in the filter's arithmetic",
-        "A single stage needs a transition width of fs/16 and therefore a great many taps, all at the full input rate. Three half-band stages each have a gentle transition, half their taps are zero, and each runs slower than the last",
-        "To avoid overflow",
-        "Because polyphase only works for M=2",
+        "Compare the two designs' post-synthesis utilization reports in Vivado — the shared version should show roughly 1 DSP48 slice used, the parallel version one per tap",
+        "Trust the theory tab's explanation without checking further, since simulation can't show resource usage",
+        "Count the lines of VHDL code in each file",
+        "Run both testbenches and compare how long the simulation takes to execute",
       ],
-      correct: 1,
-    },
-    {
-      q: "In polyphase interpolation, what happens to the inserted zeros?",
-      options: [
-        "They're multiplied by coefficients as usual, just more efficiently",
-        "They're never inserted at all — each sub-filter produces one output phase from the real input samples, so no coefficient is ever multiplied by a zero",
-        "They're replaced by interpolated estimates before filtering",
-        "They're removed by the anti-image filter",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Your interpolate-by-4 output is 12 dB quieter than expected. Why?",
-      options: [
-        "The anti-image filter is too aggressive",
-        "Inserting L−1 zeros divides the average power by L, so the interpolation filter needs a gain of L to compensate — 20·log10(4) is about 12 dB",
-        "Rounding loss in the polyphase branches",
-        "The sample rate change halves the amplitude twice",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What is a Farrow structure for?",
-      options: [
-        "Decimating by a power of two efficiently",
-        "Resampling by a ratio that is irrational or changes at runtime — fixed sub-filters combined by a polynomial in the fractional delay, so the delay becomes an input rather than a design-time constant",
-        "Implementing half-band filters with fewer multipliers",
-        "Correcting a CIC's passband droop",
-      ],
-      correct: 1,
-      explain:
-        "It's the standard timing-recovery mechanism in every digital receiver.",
-    },
-    {
-      q: "Compared with filtering at the full rate and discarding, a polyphase decimator's output is:",
-      options: [
-        "A close approximation, with small differences from the reordered arithmetic",
-        "Bit-identical — same multiplies, same rounding, just grouped so none is wasted. Seven times less arithmetic and nothing given up",
-        "Slightly better, because fewer roundings occur",
-        "Only equivalent for symmetric filters",
-      ],
-      correct: 1,
+      correct: 0,
     },
   ],
 };

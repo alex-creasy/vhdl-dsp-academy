@@ -1,12 +1,10 @@
 /* ============================================================
-   Module 30 — Fixed-Point FFT: Scaling, Noise & Windowing
+   Module 30 — PWM Generation
 
-   Two ways an FFT gives a perfectly-computed wrong answer, and this
-   module is both of them.
-
-   The window half exists because the course had NOTHING on it. Not one
-   module mentioned Hann, leakage or scalloping loss, which for a course
-   that teaches DSP by application is a hole rather than an omission.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -14,429 +12,292 @@ import type { ModuleInput } from "../schema.ts";
 const M30: ModuleInput = {
   id: "m30",
   index: 30,
-  group: "DSP CORE",
-  title: "Fixed-Point FFT: Scaling, Noise & Windowing",
-  tagline:
-    "Two ways to compute a transform perfectly and get the wrong answer: run out of bits, or ask the wrong question. Both have standard fixes and neither is optional.",
+  group: "EMBEDDED INTERFACES",
+  title: "PWM Generation",
+  tagline: "A counter and a comparator you've already built, doing something genuinely useful — plus one real trade-off and one real timing hazard.",
 
   theory: [
-    { kind: "heading", level: 2, text: "30.1 — The numbers do not fit" },
+    { kind: "heading", level: 2, text: "30.1 — What PWM is" },
+    { kind: "prose", html: `<p><strong>PWM</strong> (Pulse-Width Modulation) is a fixed-frequency square wave whose <strong>duty
+    cycle</strong> — the fraction of each period spent high — encodes an analog-like value in a purely digital
+    signal. Average an LED's brightness over time, or a motor's speed, or (after a low-pass filter) recover an
+    actual analog voltage, and what matters isn't any single edge — it's that average, set entirely by the duty
+    cycle.</p>` },
+    { kind: "heading", level: 2, text: "30.2 — The core structure: a counter and a comparator" },
+    { kind: "prose", html: `<p>A free-running counter (Module 4) counts <code>0</code> to <code>PERIOD-1</code> and wraps; the output is
+    high whenever the counter is below <code>DUTY</code> (Module 3's comparator), low otherwise:</p>` },
     {
-      kind: "prose",
-      html: `<p>Everything in Modules 28 and 29 assumed the arithmetic works. It does not, and the reason is one
-      line from the butterfly walkthrough: a twiddle has magnitude exactly 1, so <code>W·B</code> is the same size
-      as <code>B</code>, and <code>A + W·B</code> can therefore be <strong>twice</strong> either input.</p>
-      <p>One bit per stage. <code>log2(N)</code> bits in total. A 16-bit input to a 1024-point transform can need
-      26 bits at the output, and that is not a pessimistic bound — a full-scale DC input hits it exactly, because
-      bin 0 is literally the sum of every sample.</p>`,
+      kind: "code",
+      name: "pwm_basic.vhd (core)",
+      lang: "vhdl",
+      source: `pwm_out <= '1' when counter < DUTY else '0';`,
     },
+    { kind: "prose", html: `<p>That's the entire mechanism. Everything else in this module is about making <code>DUTY</code> safely
+    changeable while the counter keeps running.</p>` },
     {
       kind: "viz",
-      viz: "fftScaling",
+      viz: "pwmDutyCycle",
       config: {},
-      title: "INTERACTIVE — THE THREE WAYS TO HANDLE IT",
-      caption:
-        "Slide N and switch strategy. Full growth is exact and enormous; scaling every stage is uniform and " +
-        "throws away a bit per stage; block floating point is the compromise everyone actually ships.",
+      title: "INTERACTIVE — DRAG DUTY AND PERIOD, WATCH THE AVERAGE MOVE",
+      caption: "The waveform is the actual PWM output; the bar below it is the resulting average value — exactly what a motor or an LED (or a low-pass filter) would actually respond to.",
     },
-    { kind: "heading", level: 2, text: "30.2 — Scaling schedules, and why FFT IP gets called noisy" },
-    {
-      kind: "prose",
-      html: `<p><strong>Scale every stage</strong> — shift right by one after each butterfly — makes overflow
-      impossible and the hardware uniform. It also discards an LSB per stage, so a 16-bit input arrives at the
-      output of a 1024-point transform with about 6 bits of signal left. Small inputs are simply destroyed.</p>
-      <p>This is the default in a lot of IP, and it is why people say the FFT core is noisy. The core is doing
-      exactly what it was configured to do; the configuration threw the signal away.</p>
-      <p>A <strong>scaling schedule</strong> is the middle ground: shift at some stages and not others, chosen
-      from what you know about the input. Vivado's FFT core takes this as a per-stage bit pattern, and getting it
-      wrong in the safe direction costs SNR while getting it wrong in the other direction overflows — which in
-      two's complement means a large positive value wrapping to a large negative one, mid-transform, with the
-      error then propagating through every remaining stage.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Overflow in an FFT does not look like overflow",
-      html: `<p>Wrap one value in stage 3 of ten and the error is spread across the remaining seven stages by the
-      butterflies. What comes out is not a spike in one bin — it is a raised noise floor across the whole
-      spectrum, which looks exactly like a poor ADC or a bad ground.</p>
-      <p style="margin-bottom:0">This is why every real core has an overflow flag, and why ignoring it is a
-      mistake you make once. Module 5's saturating adder is the alternative: clipping degrades gracefully and
-      wrapping does not.</p>`,
-    },
-    { kind: "heading", level: 2, text: "30.3 — Block floating point" },
-    {
-      kind: "prose",
-      html: `<p>Check each stage for how close it came to overflowing, and shift only when it actually needs to —
-      recording the number of shifts as a single exponent shared by the whole block.</p>
-      <p>The datapath stays a fixed width, so the hardware is as uniform as the scale-everything approach. The
-      precision is close to full growth for any signal that does not need the headroom, which is most of them. The
-      cost is the detection logic, one cycle of look-ahead, and an exponent that everything downstream must
-      honour — a magnitude computed from a block-floating-point FFT is meaningless until you have applied it.</p>
-      <p>It is a genuinely elegant answer, and it is what "block exponent" means on an IP core's port list.</p>`,
-    },
+    { kind: "heading", level: 2, text: "30.3 — Frequency vs. resolution: a genuine trade-off" },
+    { kind: "prose", html: `<p>PWM frequency = <code>CLK_FREQ_HZ / PERIOD</code>; the number of distinct duty steps available (the
+    <strong>resolution</strong>) is exactly <code>PERIOD</code>. At a fixed clock frequency, raising the PWM
+    frequency (to push it above the range of human hearing, say, or reduce visible LED flicker) means lowering
+    <code>PERIOD</code> — which directly lowers how many distinct duty levels are available. This isn't a
+    workaround-able implementation detail; it's an actual trade-off you'll hit in real designs.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "Where the noise actually comes from",
-      html: `<p>Three separate sources, worth keeping apart because they behave differently:</p>
-      <ul>
-        <li><strong>Input quantisation</strong> — fixed, <code>6.02N + 1.76</code> dB from Module 5, and nothing
-        the FFT does changes it.</li>
-        <li><strong>Rounding in the butterflies</strong> — one rounding per stage per value, accumulating as a
-        random walk, so it grows as <code>sqrt(log2(N))</code> rather than linearly. Truncating instead of
-        rounding turns this into a DC bias that lands squarely in bin 0.</li>
-        <li><strong>Twiddle quantisation</strong> — multiplicative, and the reason Module 29 insists twiddles get
-        more bits than the data.</li>
-      </ul>
-      <p style="margin-bottom:0">A useful rule: with rounding and a sensible scaling schedule, an
-      <code>N</code>-point fixed-point FFT loses roughly <code>log2(N)/2</code> bits of SNR relative to the input.
-      Ten stages costs about five bits, which is why 16-bit data through a 1024-point transform is a reasonable
-      design and 8-bit data is not.</p>`,
+      label: "FOUNDATIONS: WHY THIS TRADE-OFF IS REAL, WITH NUMBERS",
+      html: `At a 100 MHz clock, <code>PERIOD=1000</code> gives a 100 kHz PWM frequency with 1000 distinct duty
+      levels (fine control). Push the frequency up to 1 MHz (<code>PERIOD=100</code>) and you're down to 100 duty
+      levels — coarser control, in exchange for a PWM frequency comfortably above audible range for a motor
+      driver, or fast enough that an LED's flicker becomes imperceptible. Neither choice is "wrong" — it depends
+      entirely on what the PWM output is actually driving.`,
     },
-    { kind: "heading", level: 2, text: "30.4 — The other way to be exactly wrong" },
+    { kind: "heading", level: 2, text: "30.4 — The timing hazard: changing duty while the counter is running" },
+    { kind: "prose", html: `<p>If a "change the duty cycle" request updates the comparator's value the instant it arrives — mid-period,
+    while the counter is already partway through comparing against the OLD value — the current period ends up part
+    old-duty, part new-duty: a <strong>runt pulse</strong>, neither the old value nor the new one. This is a
+    genuinely real hazard, not a hypothetical: any design where duty updates asynchronously to the counter's own
+    period boundary will hit it.</p>` },
+    { kind: "heading", level: 2, text: "30.5 — The fix: double-buffering, applied to a value instead of a bit" },
+    { kind: "prose", html: `<p>The fix is exactly the same shape of idea as Module 27's GPIO synchronizer or Module 28's SPI mode-matching —
+    control precisely <em>when</em> a value is allowed to take effect. Here: latch a new duty value into the
+    register the counter actually compares against <strong>only at the counter's own wraparound</strong>:</p>` },
     {
-      kind: "prose",
-      html: `<p>Everything above is about bits. This half is about a mistake that survives infinite precision.</p>
-      <p>The DFT assumes the <code>N</code> samples you gave it are one period of something periodic. It has no
-      other option — it only ever saw those samples. So it treats the block as repeating forever, and if the
-      signal does not complete a whole number of cycles in the window, the joins do not match. The transform of a
-      signal with a step discontinuity in it has energy everywhere.</p>
-      <p>That smear is <strong>spectral leakage</strong>, and it is the reason a perfectly good FFT can report a
-      noise floor 13 dB down from a clean sine wave.</p>`,
+      kind: "code",
+      name: "pwm_glitchless.vhd (core)",
+      lang: "vhdl",
+      source: `elsif counter = PERIOD - 1 then
+    counter  <= 0;
+    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound
+else
+    counter <= counter + 1;
+    -- duty_reg intentionally NOT touched here — holds steady all period`,
     },
-    {
-      kind: "viz",
-      viz: "spectralLeakage",
-      config: {},
-      title: "INTERACTIVE — SLIDE OFF A BIN AND WATCH THE SPECTRUM SMEAR",
-      caption:
-        "Exactly on a bin the transform is a single clean spike, which is the case textbooks draw and real " +
-        "signals almost never do. A quarter of a bin off and the energy is everywhere. The arithmetic is " +
-        "identical in both cases.",
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "Why on-bin is the unrealistic case",
-      html: `<p>A tone lands exactly on a bin only when its frequency is an exact multiple of
-      <code>fs/N</code>. That happens when you generate the test signal from the same clock that samples it — in
-      other words, in a simulation. Real signals arrive at whatever frequency they please.</p>
-      <p style="margin-bottom:0">Which means leakage is the normal case and the clean spike is the exception, and
-      a design verified only against on-bin tones has been verified against the one input that cannot occur.</p>`,
-    },
-    { kind: "heading", level: 2, text: "30.5 — Windows: what they are and what they cost" },
-    {
-      kind: "prose",
-      html: `<p>The fix is to taper the block's ends to zero, so there is no discontinuity where it wraps. That
-      taper is a <strong>window</strong>, and applying one is a single multiply per sample.</p>
-      <p>It is not free, and the cost is not subtle. Tapering the ends throws away most of the block's energy and
-      smears each tone across more bins. Every window is a position on one trade:</p>
-      <ul>
-        <li><strong>Peak sidelobe</strong> — how far down the leakage floor is. Lower is better for seeing a weak
-        tone beside a strong one.</li>
-        <li><strong>Main lobe width</strong> — how many bins one tone occupies. Narrower is better for separating
-        two tones close together.</li>
-      </ul>
-      <p>No window wins both. Choosing one is choosing which of those two problems you have.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "windowCompare",
-      config: {},
-      title: "INTERACTIVE — SIX WINDOWS, AND THE FIGURES THAT DECIDE BETWEEN THEM",
-      caption:
-        "Every number here is computed from the window's own coefficients, and the test suite checks them " +
-        "against Harris's 1978 table \\u2014 which is where every textbook's version of this table comes from.",
-    },
-    { kind: "heading", level: 3, text: "The four figures, and what each is for" },
-    {
-      kind: "prose",
-      html: `<table style="width:100%;border-collapse:collapse;font-size:13.5px">
-        <tr style="color:var(--text-dim);text-align:left">
-          <th style="padding:4px 8px">Window</th>
-          <th style="padding:4px 8px">Sidelobe</th>
-          <th style="padding:4px 8px">−3 dB width</th>
-          <th style="padding:4px 8px">Coherent gain</th>
-          <th style="padding:4px 8px">ENBW</th>
-          <th style="padding:4px 8px">Scalloping</th>
-        </tr>
-        <tr><td style="padding:4px 8px">Rectangular</td><td>−13.3 dB</td><td>0.89 bins</td><td>1.00</td><td>1.00</td><td>−3.92 dB</td></tr>
-        <tr><td style="padding:4px 8px">Hann</td><td>−31.5 dB</td><td>1.44</td><td>0.50</td><td>1.50</td><td>−1.42 dB</td></tr>
-        <tr><td style="padding:4px 8px">Hamming</td><td>−42.7 dB</td><td>1.30</td><td>0.54</td><td>1.36</td><td>−1.78 dB</td></tr>
-        <tr><td style="padding:4px 8px">Blackman</td><td>−58.1 dB</td><td>1.68</td><td>0.42</td><td>1.73</td><td>−1.10 dB</td></tr>
-        <tr><td style="padding:4px 8px">Blackman-Harris</td><td>−92 dB</td><td>1.90</td><td>0.36</td><td>2.00</td><td>−0.83 dB</td></tr>
-        <tr><td style="padding:4px 8px">Flat-top</td><td>−88 dB</td><td>3.72</td><td>0.21</td><td>3.83</td><td>−0.01 dB</td></tr>
-      </table>
-      <p style="margin-top:12px"><strong>Coherent gain</strong> is what the window does to a tone's amplitude —
-      the mean of the coefficients. A Hann-windowed sine reads half its true height, so you divide by 0.5 to get
-      the level back. Forgetting this is the single most common windowing mistake, and it produces an answer that
-      is wrong by exactly a factor of two, which looks like a units error rather than a bug.</p>
-      <p><strong>ENBW</strong> (equivalent noise bandwidth) is how many bins' worth of noise each bin collects.
-      It is what you divide by when converting a spectrum to a noise density in V/√Hz, and it is why a broadband
-      noise measurement and a tone measurement need different corrections from the same data.</p>
-      <p><strong>Scalloping loss</strong> is how much a tone loses by sitting exactly between two bins. For a
-      rectangular window that is 3.9 dB — a tone can read 36% low purely because of where it happened to fall.
-      For a flat-top it is 0.01 dB, which is the entire reason that window exists.</p>`,
-    },
+    { kind: "prose", html: `<p>A change arriving mid-period simply finishes out the current period completely unaffected, and only takes
+    effect starting the next one — no runt pulse, ever, regardless of exactly when within a period the new value
+    happened to arrive.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Which one should you actually use?",
-      html: `<p><strong>Hann</strong>, unless you have a specific reason. It is the default in almost every tool,
-      its sidelobes fall away quickly, and its main lobe is tolerable.</p>
-      <p><strong>Flat-top</strong> if you are measuring how big a tone is rather than where it is — calibration,
-      instrumentation, anything reporting a level. Its 0.01 dB scalloping is worth four bins of resolution.</p>
-      <p><strong>Blackman-Harris</strong> if you need to see something 80 dB down. Bear in mind that is below the
-      noise floor of most 16-bit ADCs, so it is often more window than the data can justify.</p>
-      <p style="margin-bottom:0"><strong>Rectangular</strong> — which is to say none — only when the signal is
-      genuinely periodic in the block. That is a synthetic test or a tone locked to the sample clock, and almost
-      nothing else.</p>`,
+      label: "GOING FURTHER — \"DOUBLE-BUFFERING\" AS A GENERAL PATTERN",
+      html: `This module's <code>duty_reg</code> (the value actively used) versus <code>new_duty</code> (the value waiting
+      to take effect) is the same double-buffering idea that shows up constantly in real hardware: video frame
+      buffers (don't display a frame that's still being drawn), configuration registers with a "commit" pulse, and
+      Module 27's GPIO synchronizer are all the same underlying principle — separate "what's in effect now" from
+      "what's been requested," and control precisely when the handoff happens.`,
     },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "A window cannot fix resolution",
-      html: `<p>Windows reduce leakage. They do not, and cannot, help you separate two tones closer together than
-      <code>fs/N</code> — in fact every window makes that <em>worse</em>, because the main lobe gets wider.</p>
-      <p style="margin-bottom:0">Resolution comes from the length of the block and nothing else. If two tones are
-      too close, the answer is more samples, not a cleverer window. People reach for the window because it is the
-      knob in front of them.</p>`,
-    },
+    { kind: "heading", level: 2, text: "30.6 — What this module doesn't cover" },
+    { kind: "prose", html: `<p>Real PWM peripherals commonly add <strong>dead-time insertion</strong> (a small gap between complementary
+    outputs driving a half-bridge, so both switches are never on simultaneously — critical for motor drivers and
+    power supplies), <strong>center-aligned</strong> PWM (counting up then down instead of just wrapping, which
+    changes the harmonic content of the output), and hardware fault inputs that immediately force the output safe
+    regardless of the counter. This module's examples cover the counter/comparator/double-buffering fundamentals
+    every one of those builds on.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Take Module 28's 4-point FFT and feed it a sine at exactly bin 1, then at bin 1.5. Four points is
-      too few for the second to look like anything, which is itself the lesson — then do the same in Python at
-      N=1024 and watch the noise floor of a perfect transform rise by 40 dB purely from the frequency being
-      wrong.</p>
-      <p style="margin-bottom:0">Then apply a Hann window and watch it fall again, and measure the peak: it will
-      be half what it was, which is coherent gain, and dividing by 0.5 recovers it.</p>`,
+      label: "GOING FURTHER — WHERE PWM SHOWS UP IN PRACTICE",
+      html: `PWM is everywhere a digital system needs to control something inherently analog cheaply: LED dimming, DC
+      motor speed control, servo positioning (a PWM signal at a fixed ~50 Hz frame rate, with pulse WIDTH — not
+      duty cycle — encoding the commanded angle), and as the output stage of many simple audio/DAC applications
+      once passed through a low-pass filter.`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example — the arithmetic, before any hardware" },
+    { kind: "heading", level: 2, text: "Example 1 — Basic PWM" },
+    { kind: "prose", html: `<p>The minimal counter-and-comparator PWM generator, with a fixed duty cycle set at elaboration time.</p>` },
     {
-      kind: "prose",
-      html: `<p>This module's worked material is the two interactive figures above rather than a VHDL listing, and
-      deliberately so. Scaling strategy and window choice are decisions made in a spreadsheet or a Python session
-      before a line of RTL exists — and both are decided by numbers you can compute in a minute and cannot
-      usefully guess.</p>
-      <p>What <em>is</em> hardware is applying the window, which is the coursework. It is one multiply, one small
-      ROM, and a counter, and it decides whether everything downstream of it answers your question.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/30-pwm-generation/examples/ex1_pwm_basic.vhd", note: "On disk at" },
+      ],
     },
+    {
+      kind: "code",
+      name: "ex1_pwm_basic.vhd (core)",
+      lang: "vhdl",
+      source: `pwm_out <= '1' when counter < DUTY else '0';`,
+    },
+    { kind: "run", exercise: "ex1_pwm_basic", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "The figures are checked, not asserted",
-      html: `<p>Every number in section 30.5's table is computed from the window's own coefficients by the test
-      suite and compared against Harris's 1978 paper — peak sidelobe, coherent gain, ENBW and scalloping loss, for
-      five windows. Agreement to a tenth of a dB across all of them is not something a wrong implementation
-      achieves by luck.</p>
-      <p style="margin-bottom:0">There is also a test asserting that as sidelobes go down, noise bandwidth goes
-      up, for four windows in order. If a window ever appeared to beat another on both, one of them would be
-      wrong.</p>`,
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It runs 3 full periods (PERIOD=8, DUTY=3) and checks <code>pwm_out</code> against
+      <code>counter &lt; DUTY</code> on every single cycle — high for exactly the first 3 of every 8 cycles, low
+      for the rest, repeating identically every period.`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — Glitchless PWM (double-buffered duty)" },
+    { kind: "prose", html: `<p>Adds a runtime-changeable <code>new_duty</code> input, latched into the comparator's actual register only at
+    the counter's own wraparound.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_pwm_glitchless.vhd (core)",
+      lang: "vhdl",
+      source: `elsif counter = PERIOD - 1 then
+    counter  <= 0;
+    duty_reg <= to_integer(unsigned(new_duty));  -- latched exactly at wraparound`,
+    },
+    { kind: "run", exercise: "ex2_pwm_glitchless", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `<code>new_duty</code> changes from 2 to 5 at cycle 3 — well before the counter's own wraparound, which (per a
+      cycle-accurate model of this exact design) doesn't happen until cycle 7. The testbench confirms the current
+      period finishes out completely at the OLD duty (unaffected by the change), and only from cycle 7 onward does
+      the new duty actually take effect — exactly the glitchless behaviour Section 20.5 describes, not just
+      claimed.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Remove the double-buffering from a copy of Example 2 (make <code>duty_reg</code> just directly track
+      <code>new_duty</code> combinationally, with no wraparound gating at all) and re-run its testbench unmodified.
+      You should see it FAIL exactly at cycle 3 — the moment <code>new_duty</code> changes mid-period — a direct,
+      hands-on demonstration of the runt-pulse hazard Section 20.4 describes, not just a description of it.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — apply a window to a stream" },
+    { kind: "heading", level: 2, text: "Coursework — Breathing LED" },
+    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Example 2's glitchless PWM core is already instantiated for you —
+    your job is a small FSM that ramps the duty value up to <code>PERIOD</code>, back down to 0, and repeats: the
+    classic "breathing LED" effect.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Declare <code>ramp_counter</code>, <code>duty_val</code>, <code>direction</code>, and <code>new_duty</code>
+      signals as described in the skeleton's comments.</li>
+      <li>In a clocked process: count <code>ramp_counter</code> 0 to <code>PERIOD-1</code>, wrapping each period —
+      your own independent counter, since this component has no access to <code>pwm_glitchless</code>'s internal
+      one.</li>
+      <li>At each wrap: increment <code>duty_val</code> while <code>direction='1'</code>, UNLESS it's already at
+      <code>PERIOD</code> (flip to counting down instead); symmetric logic decrementing back down to 0, where it
+      flips back to counting up.</li>
+      <li>Drive <code>new_duty</code> (and the exposed <code>duty_out</code>) from <code>duty_val</code>.</li>
+    </ol>` },
     {
-      kind: "prose",
-      html: `<p>One coefficient per sample from a small ROM, one multiply, and a round back to the input width.
-      That is a window in hardware, in its entirety.</p>`,
+      kind: "callout",
+      tone: "note",
+      label: "WHAT SHOULD HAPPEN",
+      html: `<code>duty_out</code> counts 1, 2, 3, ... up to <code>PERIOD</code>, then reverses: <code>PERIOD-1</code>,
+      <code>PERIOD-2</code>, ... down to 0, then back up again — a continuous, glitchless triangle-wave duty cycle,
+      thanks to Example 2's own double-buffering already handling the "safe update" half of the problem for you.`,
     },
-    { kind: "heading", level: 3, text: "Spec" },
     {
-      kind: "prose",
-      html: `<ol>
-        <li>A window-position counter, wrapping at <code>N</code>, respecting <code>reset</code> and
-        <code>en</code>.</li>
-        <li>The multiply: the input sample times the Q1.15 coefficient at the current position.</li>
-        <li>Round half up before shifting back down — <code>(x·w + 2¹⁴) / 2¹⁵</code> — and register the result
-        along with <code>valid</code>.</li>
-      </ol>
-      <p>The rounding matters more here than usual. Every window coefficient is positive, so truncation's
-      downward bias does not cancel across the block — it accumulates into a DC term that lands squarely in
-      bin 0 of the transform. Module 5's section 5.13, arriving with a consequence.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/30-pwm-generation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/30-pwm-generation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd", note: "Also needed: (the pwm_glitchless component)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/30-fixed-point-fft/coursework/coursework_skeleton.vhd",
+      file: "modules/30-pwm-generation/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m30", label: "Simulate your coursework attempt" },
     {
-      kind: "callout",
-      tone: "foundation",
-      label: "Why the testbench drives a constant",
-      html: `<p>Feed a constant and the output <em>is</em> the window, scaled. Every property becomes directly
-      checkable: the shape, the symmetry, the zeros at both ends, and the block sum — which is coherent gain
-      times <code>N</code>, so it is the table in section 30.5 measured by the simulator.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "The two failures worth understanding",
-      html: `<p><strong>An asymmetric window</strong> — a counter that wraps one sample early or late — puts a
-      small step at every block boundary. A step is broadband, so it lands in every bin at once, and what you see
-      is a raised noise floor rather than the off-by-one it actually is.</p>
-      <p style="margin-bottom:0"><strong>Ignoring <code>en</code></strong> gives you a perfectly good window
-      applied to the wrong samples. Every downstream spectrum is subtly wrong and nothing anywhere points at the
-      cause. The testbench stalls the stream deliberately and checks the position freezes.</p>`,
-    },
-    {
       kind: "checklist",
       items: [
-        { id: "growth", label: "I can explain why an FFT grows by log2(N) bits, and why a DC input hits that bound exactly" },
-        { id: "schedules", label: "I know the three scaling strategies and what each costs" },
-        { id: "overflow", label: "I understand why FFT overflow shows up as a raised noise floor rather than a spike" },
-        { id: "bfp", label: "I can explain block floating point and why the exponent must reach everything downstream" },
-        { id: "leakage", label: "I can explain leakage from the DFT's periodicity assumption, without using the word 'window'" },
-        { id: "onbin", label: "I understand why an on-bin tone is the unrealistic case, not the normal one" },
-        { id: "trade", label: "I can state the sidelobe/main-lobe trade and name a window at each end of it" },
-        { id: "cg", label: "I know what coherent gain is and that forgetting it makes a Hann-windowed tone read half height" },
-        { id: "flattop", label: "I can say why an instrument measuring amplitude uses a flat-top window" },
-        { id: "resolution", label: "I know that a window cannot improve resolution, and what actually does" },
-        { id: "works", label: "My windowing block passes all six checks, including the stall" },
+        { id: "signals", label: "ramp_counter, duty_val, direction, new_duty declared" },
+        { id: "wrap", label: "ramp_counter correctly wraps every PERIOD cycles" },
+        { id: "bounce", label: "duty_val increments then correctly reverses at PERIOD and 0" },
+        { id: "drive", label: "new_duty and duty_out both driven from duty_val" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>Twenty lines, one multiplier and a sixteen-entry table — the whole difference between an FFT that
-      answers your question and one that answers a different one very accurately.</p>`,
-      files: ["modules/30-fixed-point-fft/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/30-pwm-generation/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>HOLD_PERIODS</code> generic that holds each duty value steady for several full PWM periods before
+      advancing, instead of advancing every single period — slowing the breathing effect down to a genuinely
+      visible rate on real hardware, where a raw 100 MHz-derived PWM period is far too fast for a human eye to
+      perceive any transition at all.`,
     },
   ],
 
   quiz: [
     {
-      q: "Why does an FFT grow by log2(N) bits, and is that a pessimistic bound?",
+      q: "What determines PWM's average output value?",
       options: [
-        "Because of rounding accumulation; it's very pessimistic in practice",
-        "A twiddle has magnitude 1, so A + W·B can be twice either input — one bit per stage. And it's exact, not pessimistic: bin 0 is the sum of every sample, so a full-scale DC input hits it precisely",
-        "Because the twiddle factors are greater than 1",
-        "It doesn't grow; the FFT is magnitude-preserving",
+        "The exact voltage level of the high state alone",
+        "The duty cycle — the fraction of each fixed period spent high",
+        "The total number of periods elapsed since reset",
+        "Whether the counter counts up or down",
       ],
       correct: 1,
     },
     {
-      q: "Why do people say FFT IP cores are noisy?",
+      q: "What is the core structure of a basic PWM generator?",
       options: [
-        "The cores have a genuine implementation defect",
-        "Scale-every-stage is a common default, and it discards an LSB per stage — a 16-bit input through a 1024-point transform arrives with about 6 bits of signal. The core does what it was configured to do; the configuration threw the signal away",
-        "Fixed-point arithmetic is inherently noisy",
-        "Because twiddle factors are quantised",
+        "A shift register and a multiplexer",
+        "A free-running counter (0 to PERIOD-1) and a comparator: output high while the counter is below DUTY",
+        "An FSM with 8 states, one per bit",
+        "A FIR filter applied to a clock signal",
       ],
       correct: 1,
     },
     {
-      q: "What does overflow inside an FFT look like on the output spectrum?",
+      q: "At a fixed clock frequency, what happens to PWM resolution (distinct duty steps available) if you raise the PWM frequency?",
       options: [
-        "A large spike in one bin",
-        "A raised noise floor across the whole spectrum, because the butterflies spread the error across every remaining stage — indistinguishable by eye from a poor ADC or a bad ground",
-        "The output goes to zero",
-        "Only bin 0 is affected",
+        "Nothing — frequency and resolution are completely independent",
+        "Resolution goes DOWN — raising frequency means lowering PERIOD, and resolution equals PERIOD exactly, a genuine trade-off",
+        "Resolution always goes up along with frequency",
+        "Resolution becomes undefined at high frequencies",
       ],
       correct: 1,
     },
     {
-      q: "What is block floating point?",
+      q: "What is a 'runt pulse' in the context of changing PWM duty cycle?",
       options: [
-        "Using IEEE-754 floats inside the FFT",
-        "Keeping the datapath a fixed width but shifting only when a stage actually needs it, and recording the shift count as one exponent shared by the whole block",
-        "Processing the signal in blocks rather than continuously",
-        "A scaling schedule with one shift per stage",
-      ],
-      correct: 1,
-      explain:
-        "And the exponent has to reach everything downstream — a magnitude from a BFP FFT is meaningless until it's applied.",
-    },
-    {
-      q: "Where does spectral leakage come from?",
-      options: [
-        "Rounding error in the butterflies",
-        "The DFT can only assume its N samples are one period of something periodic. If the signal doesn't complete a whole number of cycles, the block's ends don't match, and the transform of a discontinuity has energy everywhere",
-        "Quantisation of the twiddle factors",
-        "Insufficient word length in the accumulator",
-      ],
-      correct: 1,
-      explain:
-        "It survives infinite precision — which is what makes it a different class of problem from everything else in this module.",
-    },
-    {
-      q: "Why is a tone landing exactly on a bin the UNREALISTIC case?",
-      options: [
-        "It isn't; most real tones land on bins",
-        "It requires the frequency to be an exact multiple of fs/N, which happens when the test signal comes from the same clock that samples it — i.e. in a simulation. Real signals arrive at whatever frequency they please",
-        "Because ADCs introduce frequency offset",
-        "Because windows shift the tone off-bin",
+        "A deliberately shortened pulse used for calibration",
+        "The result of updating the comparator's duty value mid-period — the current period ends up part old-duty, part new-duty, matching neither value correctly",
+        "A pulse that's too long rather than too short",
+        "An error that only occurs at DUTY=0",
       ],
       correct: 1,
     },
     {
-      q: "A Hann-windowed sine reads half its true amplitude. What's going on?",
+      q: "How does the glitchless design (Example 2) prevent a runt pulse?",
       options: [
-        "The window has attenuated the signal by 6 dB and the measurement is wrong",
-        "Coherent gain — the mean of the window coefficients is 0.5, so you divide by it to recover the level. Forgetting is the most common windowing mistake and looks like a units error rather than a bug",
-        "Scalloping loss between two bins",
-        "The FFT scaling schedule shifted it down",
+        "It ignores any duty change request entirely",
+        "It latches a new duty value into the register the counter compares against ONLY at the counter's own wraparound — a change mid-period simply waits until the next period boundary to take effect",
+        "It resets the counter to 0 immediately whenever duty changes",
+        "It runs the counter twice as fast to average out the change",
       ],
       correct: 1,
     },
     {
-      q: "Why does an instrument measuring a tone's amplitude use a flat-top window?",
+      q: "(Stretch) The coursework's ramp generator uses its OWN independent counter rather than reading pwm_glitchless's internal one. Why does this still stay glitchless?",
       options: [
-        "Because it has the lowest sidelobes",
-        "Its scalloping loss is 0.01 dB, so a tone reads the right height wherever it falls between bins — against 3.9 dB for rectangular, which can read a tone 36% low purely from where it landed",
-        "Because it has the narrowest main lobe",
-        "Because it requires no coherent-gain correction",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Two tones are closer together than fs/N. Which window separates them?",
-      options: [
-        "Blackman-Harris, since it has the lowest sidelobes",
-        "None — windows reduce leakage and every one of them makes resolution WORSE by widening the main lobe. Resolution comes from block length and nothing else",
-        "Rectangular, since it has the narrowest main lobe",
-        "Flat-top, since it has no scalloping loss",
-      ],
-      correct: 1,
-      explain:
-        "Rectangular does have the narrowest main lobe, but it still can't resolve below fs/N. The answer is more samples. People reach for the window because it's the knob in front of them.",
-    },
-    {
-      q: "Why does rounding rather than truncating matter especially in a windowing block?",
-      options: [
-        "It doesn't; the window coefficients absorb the difference",
-        "Every window coefficient is positive, so truncation's downward bias doesn't cancel across the block — it accumulates into a DC term that lands squarely in bin 0",
-        "Because the coefficients are in Q1.15",
-        "Because rounding is required by numeric_std",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Your windowing block's counter wraps one sample early. What do you see downstream?",
-      options: [
-        "An obviously broken output",
-        "An asymmetric window, so a small step at every block boundary — and a step is broadband, so it lands in every bin at once and reads as a raised noise floor",
-        "A frequency offset in every bin",
-        "Nothing; the window is still applied to every sample",
-      ],
-      correct: 1,
-    },
-    {
-      q: "ENBW (equivalent noise bandwidth) tells you:",
-      options: [
-        "The widest frequency the FFT can represent",
-        "How many bins' worth of noise each bin collects — what you divide by when converting a spectrum to a noise density, which is why noise and tone measurements need different corrections from the same data",
-        "The −3 dB width of the main lobe",
-        "The frequency spacing between bins",
+        "It doesn't — the coursework's design has a hidden glitch bug",
+        "Both counters share the same clock, reset, and PERIOD, so they wrap in lockstep; pwm_glitchless's own wraparound-gated latch (already proven glitchless by Example 2's testbench) is what actually protects against runt pulses, regardless of which component tracks the period boundary",
+        "Glitches are only possible if a design has a single counter total",
+        "The ramp generator's counter runs at a different frequency specifically to avoid glitches",
       ],
       correct: 1,
     },

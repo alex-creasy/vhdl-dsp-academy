@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 31 — Filter Design: Where Coefficients Come From
+   Module 31 — Source-Synchronous & High-Speed I/O
 
-   The largest remaining hole in the DSP half. M07 introduced [1,2,1] as
-   if it had always existed, M08 gave an alpha, M15 reused M07's kernel.
-   Nothing anywhere said where a coefficient comes from, which means the
-   course taught filter IMPLEMENTATION and called it filters.
+   Deliberately scoped to the LOGIC around a fast link rather than the
+   primitives inside it. OSERDES, ISERDES and ODDR are device-specific,
+   need vendor libraries to simulate, and pin a design to one part. What
+   they are wired to is ordinary RTL, and it is where the bugs are.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,402 +12,237 @@ import type { ModuleInput } from "../schema.ts";
 const M31: ModuleInput = {
   id: "m31",
   index: 31,
-  group: "DSP CORE",
-  title: "Filter Design: Where Coefficients Come From",
+  group: "EMBEDDED INTERFACES",
+  title: "Source-Synchronous & High-Speed I/O",
   tagline:
-    "Every filter so far arrived with its numbers already chosen. This is the part that chooses them — and the part that decides whether the thing you build can possibly work.",
+    "Bits arrive with no punctuation. Finding where one word ends and the next begins is the whole problem.",
 
   theory: [
-    { kind: "heading", level: 2, text: "31.1 — The question nobody asked yet" },
+    { kind: "heading", level: 2, text: "31.1 — Why fast links stop looking like M26–M30" },
     {
       kind: "prose",
-      html: `<p>Module 7 built a FIR filter with coefficients <code>[1, 2, 1]</code>. Module 8 used an alpha of
-      1/4. Module 15 reused Module 7's kernel. In every case the numbers arrived from somewhere off-stage.</p>
-      <p>That is not a small omission. Choosing coefficients is where a filter is actually designed; everything
-      this course has done with them is <em>implementation</em>. And the two halves fail differently: a bad
-      implementation gives wrong answers, and a bad design gives right answers to the wrong question — which by
-      now should sound familiar.</p>`,
+      html: `<p>UART, SPI and I2C all share a comfort: the clock and the data travel together, slowly enough that the
+      receiver can sample in the middle of a bit and be confident. At a few hundred megabits that stops working. A
+      bit is a nanosecond wide, the trace delay between clock and data is a meaningful fraction of that, and there is
+      no "middle" you can rely on without measuring.</p>
+      <p>The answers come in layers: <strong>source-synchronous</strong> clocking, where the transmitter forwards a
+      clock alongside the data so both suffer the same trace delay; hard <strong>SERDES</strong> blocks that shift
+      at rates the fabric cannot reach; and, above both, framing and alignment logic. This module is about that top
+      layer — because it is the part that is portable, the part you write yourself, and the part that goes wrong.</p>`,
     },
-    { kind: "heading", level: 2, text: "31.2 — Specifying a filter, which is four numbers" },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "What this module deliberately does not cover",
+      html: `<p><code>OSERDES</code>, <code>ISERDES</code>, <code>ODDR</code> and <code>IDELAY</code> are
+      <em>device primitives</em>. They need vendor simulation libraries, they differ between families, and they tie
+      a design to one part. Everything in this course so far has been portable VHDL that runs on any simulator, and
+      that is worth keeping.</p>
+      <p>This is the same honest limit as synthesis and timing analysis: real, important, and not something a
+      simulator-only course can teach without pretending. When you reach a real high-speed interface you will
+      instantiate those primitives from the vendor's template — and the logic around them is what you will actually
+      have to get right.</p>`,
+    },
+    { kind: "heading", level: 2, text: "31.2 — Bit order is a protocol, not a preference" },
     {
       kind: "prose",
-      html: `<p>Before any method, you have to say what you want. A lowpass specification is four numbers and a
-      picture:</p>
-      <ul>
-        <li><strong>Passband edge</strong> <code>fp</code> — below this, the signal must survive.</li>
-        <li><strong>Stopband edge</strong> <code>fs</code> — above this, it must be gone.</li>
-        <li><strong>Passband ripple</strong> <code>&delta;p</code> — how much variation you will tolerate in the
-        part you are keeping, usually quoted in dB.</li>
-        <li><strong>Stopband attenuation</strong> <code>As</code> — how far down "gone" has to be.</li>
-      </ul>
-      <p>The gap between <code>fp</code> and <code>fs</code> is the <strong>transition width</strong>, and it is
-      the expensive one. Halving it roughly doubles the number of taps. There is no filter with a vertical edge,
-      and asking for one is how people end up with a 400-tap design for a job that needed 30.</p>`,
+      html: `<p>A serialiser has to send one bit at a time, so someone has to decide which end goes first. There is
+      no correct answer — UART and Ethernet send LSB first, most SPI devices send MSB first, and 8b/10b has its own
+      convention.</p>
+      <p>What matters is that both ends agree. Get it wrong and the link locks perfectly, delivers a steady stream
+      of bytes, and every one of them is bit-reversed. That reads as data corruption and is actually a convention
+      mismatch, which is a very different thing to debug.</p>`,
+    },
+    { kind: "heading", level: 2, text: "31.3 — The receiver's real problem: no punctuation" },
+    {
+      kind: "prose",
+      html: `<p>Here is the thing that surprises people. A serial link delivers
+      <code>…1011001110…</code> and <strong>nothing in it says where one byte ends and the next begins.</strong>
+      There is no gap, no start bit, no framing at all once you are past the low-speed protocols.</p>
+      <p>Guess the boundary wrong by a single bit and every byte you produce is a blend of two real ones. The data
+      looks plausible. It is entirely wrong. And no word-level parity or checksum will explain why, because the
+      words being checked are not the words that were sent.</p>`,
     },
     {
       kind: "callout",
       tone: "foundation",
-      label: "Kaiser's estimate — how many taps before you start",
-      html: `<p>For a windowed or equiripple FIR, the tap count comes out of the specification directly:</p>
-      <p style="text-align:center;font-family:var(--font-mono)">
-        N &asymp; (As &minus; 8) / (2.285 &middot; &Delta;&omega;)
-      </p>
-      <p>where <code>As</code> is stopband attenuation in dB and <code>&Delta;&omega;</code> is the transition
-      width in radians per sample (<code>2&pi;</code> times the width as a fraction of <code>fs</code>).</p>
-      <p style="margin-bottom:0">Sixty dB of attenuation with a transition of 0.05·fs gives about 66 taps. Worth
-      doing on the back of an envelope <em>before</em> committing to an architecture, because 66 taps at one
-      sample per clock is 66 DSP blocks, and that is a different design from the 8-tap filter you were
-      imagining.</p>`,
+      label: "The comma",
+      html: `<p>The standard answer is a <strong>comma</strong>: a bit pattern the transmitter sends that cannot
+      occur anywhere else in the encoded stream — including <em>across</em> a word boundary, which is the hard
+      part and the reason line codes like 8b/10b exist at all. The receiver shifts bits in continuously and
+      watches for it.</p>
+      <p>Alignment is a state you <em>enter</em>, not a thing you re-check every word. Once the boundary is known
+      it stays known until something breaks the link, at which point you re-hunt.</p>`,
     },
-    { kind: "heading", level: 2, text: "31.3 — The windowed sinc, which you can do by hand" },
+    { kind: "heading", level: 2, text: "31.4 — Why a variable, again" },
     {
       kind: "prose",
-      html: `<p>Start from what you want and work backwards. A perfect lowpass passes everything below
-      <code>fc</code> unchanged and blocks everything above — a rectangle in the frequency domain. The inverse
-      transform of a rectangle is a <strong>sinc</strong>:</p>
-      <p style="text-align:center;font-family:var(--font-mono)">
-        h[n] = 2&middot;fc &middot; sinc(2&middot;fc&middot;n)
-      </p>
-      <p>Two problems, both fatal and both fixable. It is infinitely long, and it is centred on zero so it needs
-      future samples. Truncate it to <code>N</code> taps and shift it right by <code>(N-1)/2</code>, and both
-      problems go away — the shift costs a delay of half the filter's length and nothing else.</p>
-      <p>Truncating, though, is exactly Module 30's rectangular window. Chopping the sinc off abruptly puts a
-      discontinuity in it, and the transform of a discontinuity has energy everywhere: ripple in the passband and
-      a stopband that never gets better than about &minus;21 dB however many taps you add. So multiply by a proper
-      window, for precisely the reason Module 30 gives.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "filterDesign",
-      config: {},
-      title: "INTERACTIVE — DESIGN ONE, AND WATCH THE KNOBS FIGHT",
-      caption:
-        "Every coefficient here is computed by the same recipe the coursework asks you to follow by hand. Turn " +
-        "the window off to see what truncation alone does, then add taps and notice the stopband does not " +
-        "improve \\u2014 only the transition sharpens.",
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Two things this diagram teaches that are easy to get backwards",
-      html: `<p><strong>Taps sharpen the transition. The window sets the stopband.</strong> They are almost
-      independent, and confusing them is the standard way to waste a week: adding taps to fix poor stopband
-      attenuation does nothing at all, because the sidelobe level is a property of the window.</p>
-      <p style="margin-bottom:0"><strong>The cutoff of a windowed sinc is the half-<em>amplitude</em>
-      point</strong> — &minus;6 dB, not the &minus;3 dB an analogue filter would give you. A design that
-      measures &minus;6 dB at its stated cutoff is correct, and looks wrong to anyone expecting analogue
-      conventions.</p>`,
-    },
-    { kind: "heading", level: 2, text: "31.4 — Equiripple, and why it is what tools actually use" },
-    {
-      kind: "prose",
-      html: `<p>A windowed sinc is easy and slightly wasteful. Its error is largest near the transition and tiny
-      far into the stopband — and every dB of that unnecessary far-out attenuation was paid for in taps.</p>
-      <p>The <strong>Parks-McClellan</strong> algorithm (also called Remez exchange, or just "equiripple")
-      distributes the error evenly instead: the same ripple everywhere in the passband, the same everywhere in the
-      stopband. Spreading it evenly means the worst case is as small as it can be, which is why an equiripple
-      design typically needs 20-30% fewer taps than a windowed sinc for the same specification.</p>
-      <p>It is also iterative and numerical — it does not reduce to a formula you can evaluate by hand — which is
-      why this module teaches the windowed sinc and <em>names</em> Parks-McClellan. In practice you call
-      <code>scipy.signal.remez</code> or MATLAB's <code>firpm</code>, and what matters is knowing what the
-      function is doing and why its answer beats yours.</p>`,
-    },
-    { kind: "heading", level: 2, text: "31.5 — IIR: borrowing from analogue" },
-    {
-      kind: "prose",
-      html: `<p>Module 8's IIR filters got their coefficients from nowhere too. The standard route is to design an
-      <em>analogue</em> filter, where a century of theory already exists, and convert it.</p>
-      <ul>
-        <li><strong>Butterworth</strong> — maximally flat passband, gentle rolloff.</li>
-        <li><strong>Chebyshev I</strong> — ripple in the passband, sharper rolloff for the same order.</li>
-        <li><strong>Chebyshev II</strong> — ripple in the stopband instead.</li>
-        <li><strong>Elliptic</strong> — ripple in both, and the sharpest transition of the lot for a given
-        order.</li>
-      </ul>
-      <p>The conversion is the <strong>bilinear transform</strong>, which maps the analogue s-plane onto the
-      digital z-plane in a way that guarantees a stable analogue filter stays stable — the entire left half plane
-      folds inside the unit circle, which is Module 8's stability criterion arriving from the other direction.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "Prewarping, and the reason your cutoff moved",
-      html: `<p>The bilinear transform compresses an infinite frequency axis into a finite one, so frequencies are
-      not preserved: the mapping is <code>&omega;_digital = 2&middot;arctan(&omega;_analogue&middot;T/2)</code>.
-      Near DC it barely matters, and near <code>fs/2</code> it matters enormously.</p>
-      <p style="margin-bottom:0">The fix is to <strong>prewarp</strong> — design the analogue prototype at a
-      deliberately wrong frequency, chosen so the warping lands it where you wanted. Every filter-design library
-      does this for you, and every library also has an issue tracker containing someone asking why their 0.4·fs
-      cutoff came out at 0.35.</p>`,
-    },
-    { kind: "heading", level: 2, text: "31.6 — What quantisation does to a design" },
-    {
-      kind: "prose",
-      html: `<p>You now have coefficients as real numbers. The hardware wants integers, and rounding them is not
-      a rounding error — it is a <em>different filter</em>.</p>
-      <p>For a FIR this is mild. The response wobbles a little, the stopband floor rises to roughly the
-      coefficient quantisation level, and nothing catastrophic happens. Rule of thumb: coefficient word length
-      sets a stopband floor near <code>6&middot;B</code> dB, so 12-bit coefficients cannot deliver 80 dB of
-      stopband no matter how many taps you use.</p>
-      <p>For an IIR it is dangerous. Coefficients set <em>pole positions</em>, and Module 8 established that a
-      pole outside the unit circle means an unstable filter. Round a coefficient and the pole moves. For a
-      high-order filter with poles clustered near the unit circle, the movement can be enough to push one
-      outside — and a filter that was stable in floating point oscillates in fixed point.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Which is why nobody builds a high-order direct-form IIR",
-      html: `<p>In a direct-form implementation every pole depends on every coefficient, so the sensitivity
-      compounds with order. An 8th-order filter can be unusable at 16-bit coefficients while being perfectly well
-      behaved in double precision.</p>
-      <p>The standard answer is to factor it into <strong>cascaded biquads</strong> — second-order sections, each
-      with one pole pair. Each section's poles depend only on its own two coefficients, so quantisation error
-      stays local instead of compounding. It is the same total arithmetic, arranged so that being slightly wrong
-      is survivable.</p>
-      <p style="margin-bottom:0">This is why every IIR design tool outputs second-order sections rather than one
-      long coefficient list, and why <code>scipy</code> calls the format <code>sos</code>.</p>`,
+      html: `<p>The comma test has to see the shift register <em>including</em> the bit arriving on this edge. Read
+      the register signal instead and you are testing the previous seven bits plus one stale one, so the match fires
+      one bit late and the receiver locks to the wrong boundary — permanently, steadily, and producing perfectly
+      consistent wrong bytes.</p>
+      <p>That is the third time in this course a signal-versus-variable choice has decided whether a design is
+      right: Module 7's FIFO count, Module 8's running total, and now this. The pattern is always the same —
+      whenever a decision made <em>this cycle</em> depends on a value computed <em>this cycle</em>, a signal is one
+      delta too slow.</p>`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "Try this yourself",
-      html: `<p>Design the coursework filter in Python with <code>scipy.signal.firwin(9, 0.5)</code> and compare
-      the coefficients to the ones you derived by hand. They should agree to within rounding — and if they don't,
-      one of you has a different convention for what "cutoff" means, which is itself worth chasing down.</p>
-      <p style="margin-bottom:0">Then run <code>scipy.signal.remez</code> for the same specification and count
-      how many fewer taps it needs.</p>`,
+      html: `<p>Once your aligner works, add a loss-of-lock path: if no comma has been seen for, say, 64 words,
+      drop <code>aligned</code> and start hunting again. Real receivers need it, because a cable being unplugged
+      and replugged mid-stream is not a rare event. Then ask yourself what happens if a comma pattern appears in
+      the data by chance — and what a line code does about that.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "The design IS the example" },
+    { kind: "heading", level: 2, text: "Example 1 — An 8:1 serialiser" },
     {
       kind: "prose",
-      html: `<p>There is no separate worked design here, because the coursework is one — and unlike every other
-      module, the answer is not given to you in a skeleton with the interesting part removed. The interesting
-      part is all there is.</p>
-      <p>What the interactive figure above provides is the same recipe, computed live, so you can check your
-      arithmetic as you go and see what each decision costs before you commit to it.</p>`,
+      html: `<p>Takes a byte, emits it one bit per clock, least-significant first, with a start-of-word strobe. It
+      refuses a new word while it is still shifting — a load mid-word would corrupt the word in flight without the
+      receiver noticing anything unusual, since it would still count eight bits.</p>`,
     },
+    { kind: "code", file: "modules/31-high-speed-io/examples/ex1_serialiser.vhd" },
+    { kind: "code", file: "modules/31-high-speed-io/examples/ex1_serialiser_tb.vhd" },
+    { kind: "run", exercise: "ex1_serialiser", label: "Simulate this example" },
     {
       kind: "callout",
-      tone: "foundation",
-      label: "A testbench that checks a specification",
-      html: `<p>The coursework's testbench is unlike any other in this course. It does not compare your output
-      against a table of expected samples — it <strong>measures the filter's frequency response</strong> and
-      checks it against the spec.</p>
-      <p>Three frequencies, each with an exact integer test sequence and no sine table needed:</p>
-      <ul>
-        <li><strong>DC</strong> — drive a constant. The steady output is the input times the sum of the
-        coefficients.</li>
-        <li><strong>fs/4</strong> — drive <code>A, 0, -A, 0, …</code>, which is a cosine sampled four times per
-        cycle. The output's peak is the gain at that frequency.</li>
-        <li><strong>fs/2</strong> — drive <code>A, -A, A, -A, …</code>. The output is the alternating sum.</li>
-      </ul>
-      <p style="margin-bottom:0">Any coefficient set meeting the specification passes, including one you derived
-      by a different method or a better one. That is what designing to a specification means, and it is a
-      different relationship with a testbench than the rest of the course has had.</p>`,
+      tone: "note",
+      label: "0x53 is 0101_0011",
+      html: `<p>So LSB-first it goes out as <code>1, 1, 0, 0, 1, 0, 1, 0</code> — worth reading off the binary
+      yourself before running it, because the reversed version looks just as reasonable on a waveform and you want
+      to know which one you are expecting.</p>`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — design a lowpass, then build it" },
+    { kind: "heading", level: 2, text: "Coursework — find the word boundary" },
     {
       kind: "prose",
-      html: `<p>Nine taps, symmetric, cutoff at <code>fs/4</code>, DC gain exactly 1.0, at least 20 dB down at
-      <code>fs/2</code>. Derive the coefficients, then implement the filter.</p>`,
+      html: `<p>Your receiver joins a stream already in progress. It gets bits, one per clock, and no help. Somewhere
+      in there is a comma — <code>0xBC</code>, which is K28.5's value in 8b/10b — and after it, data.</p>`,
     },
     { kind: "heading", level: 3, text: "Spec" },
     {
       kind: "prose",
-      html: `<ol>
-        <li>Compute <code>h_ideal[n] = 2·fc·sinc(2·fc·(n − M))</code> for <code>n = 0…8</code>, with
-        <code>fc = 0.25</code> and <code>M = 4</code>. Take <code>sinc(0) = 1</code>.</li>
-        <li>Multiply by a Hamming window,
-        <code>w[n] = 0.54 − 0.46·cos(2πn/8)</code>.</li>
-        <li>Scale to Q1.15 and adjust so the coefficients sum to <strong>exactly</strong> 32768.</li>
-        <li>Fill in the multiply-accumulate and the rounding rescale.</li>
+      html: `<p>The shift register is given, and so is the variable holding it including this cycle's bit. Fill in
+      the rest:</p>
+      <ol>
+        <li>Default <code>valid</code> low. It is a one-cycle strobe, not a level you leave high.</li>
+        <li>While <strong>not</strong> locked: compare the register against the comma. On a match, lock and reset
+        the bit counter. <strong>Do not emit the comma as data</strong> — it is punctuation.</li>
+        <li>Once locked: count bits, and every eighth one latch the register into <code>d_out</code> and pulse
+        <code>valid</code>.</li>
       </ol>
-      <p>Do step 1-3 on paper or in Python. It is nine numbers and ten minutes, and the ten minutes are the
-      exercise — typing in an answer you were handed teaches nothing Module 7 didn't already cover.</p>`,
+      <p>The stream is 5 garbage bits, then <code>0xBC</code>, then <code>0x53</code>, then <code>0xC1</code>. Two
+      words should come out.</p>`,
     },
     {
       kind: "callout",
-      tone: "warn",
-      label: "Why the sum must be exactly 32768",
-      html: `<p>A DC gain of 1.005 rather than 1.000 is a 0.5% error, which sounds like nothing. Feed the output
-      into anything that integrates — an accumulator, a control loop, a second filter with feedback — and it
-      accumulates without bound.</p>
-      <p style="margin-bottom:0">The usual fix is to let one tap absorb the rounding error of all the others,
-      normally the centre one, where it has the least effect on the shape. Six of one, but it must land
-      somewhere.</p>`,
+      tone: "note",
+      label: "The garbage is chosen, not random",
+      html: `<p>No eight-bit window before the real comma matches <code>0xBC</code>. A false lock would be a far
+      more confusing failure than no lock — and fixing it would mean redesigning the stream, not the receiver. That
+      is exactly the problem a line code solves properly, by making the comma unrepresentable in data.</p>`,
     },
     {
       kind: "code",
-      file: "modules/31-filter-design/coursework/coursework_skeleton.vhd",
+      file: "modules/31-high-speed-io/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
-    { kind: "run", exercise: "coursework_m31", label: "Measure your filter against the spec" },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "Expect −6 dB at the cutoff, and three zero coefficients",
-      html: `<p>The gain at <code>fs/4</code> should come out near 0.5, not 0.707. A windowed sinc's cutoff is the
-      half-amplitude point.</p>
-      <p style="margin-bottom:0">And three of your nine coefficients should be exactly zero — at a cutoff of
-      <code>fs/4</code> the sinc's nulls land precisely on taps 0, 2, 6 and 8. A nine-tap filter needing five
-      multipliers, or three once symmetry is exploited. Choosing a cutoff at a convenient fraction of
-      <code>fs</code> is worth real hardware, and it is the kind of thing you only notice by doing the
-      arithmetic.</p>`,
-    },
+    { kind: "run", exercise: "coursework_m31", label: "Simulate your coursework attempt" },
     {
       kind: "checklist",
       items: [
-        { id: "spec", label: "I can write a filter specification as four numbers and say which one is expensive" },
-        { id: "kaiser", label: "I can estimate the tap count from a spec before choosing an architecture" },
-        { id: "sinc", label: "I derived the windowed-sinc coefficients myself rather than copying them" },
-        { id: "trunc", label: "I understand that truncating the sinc IS a rectangular window, with M30's consequences" },
-        { id: "indep", label: "I know that taps set the transition width and the window sets the stopband, near-independently" },
-        { id: "6db", label: "I know why the cutoff measures −6 dB rather than −3 dB" },
-        { id: "equiripple", label: "I can say what Parks-McClellan does differently and why it needs fewer taps" },
-        { id: "bilinear", label: "I can explain the bilinear transform's stability guarantee, and what prewarping is for" },
-        { id: "quant", label: "I understand why coefficient quantisation is mild for FIR and dangerous for IIR" },
-        { id: "biquad", label: "I can explain why high-order IIR filters are built as cascaded biquads" },
-        { id: "works", label: "My filter meets all five measured checks, including linear phase" },
+        { id: "why_align", label: "I can explain why a serial stream has no inherent word boundary" },
+        { id: "bitorder", label: "I understand that bit order is an agreement, and what a mismatch looks like" },
+        { id: "comma", label: "I can say why a comma must be impossible in data, including across word boundaries" },
+        { id: "variable", label: "I can explain why the comma test needs a variable rather than the register signal" },
+        { id: "works", label: "My aligner passes all four checks, including not locking early" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>The full derivation is in the file's header — the sinc term, the window term, the product and the
-      Q1.15 value for each of the nine taps, so you can find where yours diverged rather than just seeing that it
-      did.</p>`,
-      files: ["modules/31-filter-design/solutions/coursework_solution.vhd"],
+      html: `<p>Note what is <em>absent</em>: the comma is never emitted as data, and <code>valid</code> is defaulted
+      low at the top of the branch rather than cleared in an else. Both are the kind of thing that works by accident
+      until the one cycle where it doesn't.</p>`,
+      files: ["modules/31-high-speed-io/solutions/coursework_solution.vhd"],
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "Where this goes next",
+      html: `<p>Put Module 7's FIFO after the aligner and you have an elastic buffer, which is how a receiver
+      copes with its recovered clock being a few parts per million away from its own. That combination — align,
+      then absorb the rate difference — is the shape of essentially every high-speed receiver.</p>`,
     },
   ],
 
   quiz: [
     {
-      q: "Which part of a filter specification is the expensive one?",
+      q: "Why does a high-speed serial receiver need comma detection at all?",
       options: [
-        "Stopband attenuation — every extra dB roughly doubles the taps",
-        "Transition width — halving the gap between passband and stopband edges roughly doubles the tap count. There is no filter with a vertical edge",
-        "Passband ripple",
-        "The sample rate",
+        "To detect transmission errors",
+        "Because the bit stream contains nothing that marks where one word ends and the next begins — guess wrong by one bit and every byte is a blend of two real ones",
+        "To recover the clock from the data",
+        "To decide the bit order",
       ],
       correct: 1,
     },
     {
-      q: "Why is the ideal lowpass impulse response a sinc?",
+      q: "What must be true of a comma pattern?",
       options: [
-        "It's an approximation chosen for its convenient shape",
-        "A perfect lowpass is a rectangle in the frequency domain, and the inverse transform of a rectangle is a sinc — it's the exact answer, and the problem is that it's infinite and non-causal",
-        "Because sinc functions are easy to compute in hardware",
-        "It isn't; the ideal response is a Gaussian",
+        "It must be all ones, for maximum transition density",
+        "It must be impossible in encoded data — including across a word boundary, which is a large part of why line codes like 8b/10b exist",
+        "It must appear at least once per byte",
+        "It must be the same on every link in the system",
       ],
       correct: 1,
     },
     {
-      q: "You truncate the sinc to N taps and apply no window. What have you actually done?",
+      q: "The transmitter sends LSB-first and the receiver assumes MSB-first. What do you see?",
       options: [
-        "Nothing significant — truncation is neutral",
-        "Applied a rectangular window, so the stopband can never get better than about −21 dB no matter how many taps you add — Module 30's −13 dB sidelobes seen from the other side",
-        "Made the filter non-causal",
-        "Introduced a DC offset",
+        "The link never achieves alignment",
+        "A perfectly stable link delivering a steady stream of bit-reversed bytes — which reads as corruption but is a convention mismatch",
+        "Intermittent errors that increase with cable length",
+        "A CRC failure on every frame",
       ],
       correct: 1,
     },
     {
-      q: "Your stopband attenuation is poor. Does adding taps help?",
+      q: "Why must the comma comparison use a variable holding this cycle's shift register?",
       options: [
-        "Yes — more taps always improve every aspect of the response",
-        "No. Taps sharpen the TRANSITION; the stopband floor is set by the window's sidelobe level. Confusing the two is the standard way to waste a week",
-        "Only if the tap count is a power of two",
-        "Yes, but only for symmetric filters",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Your windowed-sinc filter measures −6 dB at its stated cutoff. Is it wrong?",
-      options: [
-        "Yes — the cutoff should be at −3 dB",
-        "No. A windowed sinc's cutoff is the half-AMPLITUDE point, which is −6 dB. The −3 dB convention comes from analogue half-POWER, and expecting it here is a convention mismatch rather than a bug",
-        "Yes — it should be at 0 dB",
-        "Only if the window is Hamming",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What does Parks-McClellan do that a windowed sinc doesn't?",
-      options: [
-        "It produces IIR rather than FIR coefficients",
-        "It spreads the error evenly across each band instead of leaving it tiny far into the stopband, so the worst case is as small as possible — typically 20–30% fewer taps for the same spec",
-        "It guarantees linear phase, which windowed sinc cannot",
-        "It works without specifying a transition width",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What does the bilinear transform guarantee?",
-      options: [
-        "That frequencies are preserved exactly",
-        "That a stable analogue filter maps to a stable digital one — the entire left half of the s-plane folds inside the unit circle, which is M08's stability criterion from the other direction",
-        "That the filter will have linear phase",
-        "That the coefficients will be representable in fixed point",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Your bilinear-designed filter's cutoff came out lower than you asked for. Why?",
-      options: [
-        "A coefficient quantisation error",
-        "The transform squeezes an infinite frequency axis into a finite one, so frequencies warp — negligibly near DC and severely near fs/2. Designing the analogue prototype at a deliberately wrong frequency to compensate is called prewarping",
-        "The sample rate was set incorrectly",
-        "Because the analogue prototype was Butterworth",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why is coefficient quantisation mild for a FIR and dangerous for an IIR?",
-      options: [
-        "IIR filters use more coefficients",
-        "FIR coefficients only reshape the response; IIR coefficients set POLE POSITIONS, and a pole nudged outside the unit circle makes the filter unstable — so a design that works in floating point can oscillate in fixed point",
-        "FIR filters use wider accumulators",
-        "It isn't; both are equally affected",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why do IIR design tools output cascaded second-order sections instead of one coefficient list?",
-      options: [
-        "It uses fewer multipliers",
-        "In direct form every pole depends on every coefficient, so quantisation sensitivity compounds with order. In biquads each section's poles depend only on its own two coefficients, keeping the error local",
-        "Because second-order sections have linear phase",
-        "To make the filter easier to pipeline",
+        "For simulation speed",
+        "Reading the register signal tests the previous seven bits plus one stale one, so the match fires a bit late and the receiver locks to the wrong boundary — steadily and consistently wrong",
+        "Because signals cannot be compared to constants",
+        "It doesn't matter; either works",
       ],
       correct: 1,
       explain:
-        "Same total arithmetic, arranged so that being slightly wrong is survivable. It's why scipy calls the format `sos`.",
+        "Same shape as M07's FIFO count and M08's running total: a decision made this cycle that depends on a value computed this cycle.",
     },
     {
-      q: "You need 80 dB of stopband attenuation and have 12-bit coefficients. What happens?",
+      q: "Why does this module avoid OSERDES, ISERDES and ODDR?",
       options: [
-        "It works if you use enough taps",
-        "You can't get there. Coefficient word length sets a stopband floor near 6·B dB, so 12 bits caps you around 72 dB however many taps you add",
-        "The filter becomes unstable",
-        "The passband ripple increases instead",
+        "They are obsolete on modern parts",
+        "They are device primitives needing vendor libraries and a specific family, which would end the course's portability — the same honest limit as synthesis and timing analysis",
+        "They cannot be used in VHDL, only Verilog",
+        "They are covered in Module 30",
       ],
       correct: 1,
     },
     {
-      q: "Why must the coefficients sum to EXACTLY 32768 rather than approximately?",
+      q: "Why does the serialiser refuse a load while it is still shifting?",
       options: [
-        "To avoid overflow in the accumulator",
-        "That sum is the DC gain. 1.005 instead of 1.000 is a 0.5% error that anything integrating the output — an accumulator, a control loop, a feedback filter — accumulates without bound",
-        "Because Q1.15 requires it",
-        "To keep the filter symmetric",
+        "To save power",
+        "A mid-word load would corrupt the word in flight without the receiver noticing anything unusual — it still counts eight bits and still produces a byte",
+        "Because the shift register is read-only during shifting",
+        "To keep the start-of-word strobe aligned to the clock",
       ],
       correct: 1,
     },

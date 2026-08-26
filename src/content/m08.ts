@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 08 — IIR Filters & Stability
+   Module 8 — Datapath Control & Handshaking
 
-   Generated from the legacy app.js by tools/migrate_module.py,
-   then verified against the original by tools/verify_migration.py.
-   Safe to hand-edit from here on; re-running the converter would
-   overwrite it.
+   The step up from one FSM (M05) to a controller sequencing a datapath
+   with back-pressure. M23 teaches the AXI-Stream handshake from the
+   interface side; this teaches it from the control side, which is where
+   it actually goes wrong.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,328 +12,163 @@ import type { ModuleInput } from "../schema.ts";
 const M08: ModuleInput = {
   id: "m08",
   index: 8,
-  group: "DSP CORE",
-  title: "IIR Filters & Stability",
-  tagline: "The first filter with real feedback — and the first module where getting the math wrong doesn't just give a bad answer, it can genuinely blow up.",
+  group: "BUILDING BLOCKS",
+  title: "Datapath Control & Handshaking",
+  tagline:
+    "Two wires, one contract, and every way it breaks: dropped data, withdrawn valids, combinational loops and deadlock.",
 
   theory: [
-    { kind: "heading", level: 2, text: "8.1 — What makes a filter \"IIR\"" },
-    { kind: "prose", html: `<p>An Infinite Impulse Response filter's output depends on past <em>outputs</em> as well as past inputs:</p>` },
+    { kind: "heading", level: 2, text: "8.1 — The whole contract, in one sentence" },
+    {
+      kind: "prose",
+      html: `<p>A transfer happens on any clock edge where <code>valid</code> and <code>ready</code> are both high.
+      That's it. Everything else in this module is a consequence of that sentence, and every bug in it comes from
+      one side believing a transfer happened when the other side didn't.</p>
+      <p>Two rules follow immediately, and both are routinely broken:</p>
+      <ul>
+        <li><strong>Only assert ready when you can genuinely take the data this cycle.</strong> Asserting it while
+        busy loses a sample — the producer saw a handshake and has moved on. There is no retry.</li>
+        <li><strong>Once valid goes high it must stay high, with the data unchanged, until ready is seen.</strong>
+        Withdrawing a valid because you changed your mind corrupts the stream downstream of you, not in you, which
+        is why it takes so long to find.</li>
+      </ul>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "ready must not depend combinationally on valid",
+      html: `<p>This is the deadlock. If you wait to see <code>valid</code> before asserting <code>ready</code>, and
+      the block upstream waits to see <code>ready</code> before asserting <code>valid</code>, neither ever moves —
+      and both are individually reasonable-looking designs that pass their own testbenches. The rule is one-way:
+      <em>valid may not depend on ready</em>. Ready is allowed to depend on valid, but if you can avoid it,
+      avoid it.</p>`,
+    },
+    { kind: "heading", level: 2, text: "8.2 — Why the obvious back-pressure costs you the clock" },
+    {
+      kind: "prose",
+      html: `<p>The first thing everyone writes to pass back-pressure upstream is this:</p>`,
+    },
     {
       kind: "code",
-      name: "iir_equation.txt",
+      name: "the obvious version",
       lang: "vhdl",
-      source: `y[n] = b0*x[n] + b1*x[n-1] + ... - a1*y[n-1] - a2*y[n-2] - ...`,
+      source: `in_ready <= out_ready;   -- correct, and quietly expensive`,
+      caption:
+        "Functionally right. It also creates a combinational path from the far end of the pipeline back to the start.",
     },
-    { kind: "prose", html: `<p>That <code>y[n-1]</code> term — feedback — is the entire difference from Module 7's FIR filters, and it
-    changes everything. A single impulse into an IIR filter can, in principle, ring on forever (hence "infinite"),
-    because each output partly depends on the previous one, which depended on the one before that, indefinitely.</p>` },
+    {
+      kind: "prose",
+      html: `<p>It works. It also means the last stage's <code>ready</code> has to travel combinationally all the
+      way back to the first stage within one clock period. Chain five stages and that path is your critical path —
+      the design fails timing not because any stage is slow but because the <em>stall signal</em> is.</p>
+      <p>The fix is a <strong>skid buffer</strong>: register both directions, and keep one spare slot for the item
+      that was already in flight when the downstream stopped taking. That spare slot is the "skid" — the room
+      needed to come to a stop without losing what you were carrying.</p>`,
+    },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: READING x[n] / y[n-1] NOTATION",
-      html: `If the bracket notation feels unfamiliar after a while away from it: <code>x[n]</code> just means "the input
-      sample at the current clock cycle," and <code>x[n-1]</code> means "the input sample from one clock cycle ago"
-      — <code>n</code> is simply a sample counter, not a physical time value. This is exactly the same idea as
-      Module 2's shift register (each stage holds an progressively older sample) and Module 7's tapped delay line —
-      the only new piece here is that the equation now also reaches backward into its own <em>output</em> history
-      (<code>y[n-1]</code>, <code>y[n-2]</code>, ...), which requires a register on the output path feeding back
-      into the same computation that produced it, rather than a separate delay line for inputs only.`,
+      label: "Why one extra slot is exactly enough",
+      html: `<p>When the consumer deasserts <code>ready</code>, at most one item can already have been accepted and
+      be in flight. One slot catches it, and <code>ready</code> then drops on the following cycle before anything
+      else arrives. Two slots would work too; they'd just be idle. Zero slots means either losing that item or
+      keeping the combinational path.</p>`,
     },
-    { kind: "heading", level: 2, text: "8.2 — Why bother with IIR at all" },
-    { kind: "prose", html: `<p>The payoff: IIR filters can achieve a given frequency response using dramatically fewer coefficients (and
-    therefore fewer multipliers) than an equivalent FIR filter would need. The cost: stability is no longer
-    automatic. Module 7 never had to think about this — FIR filters are unconditionally stable by construction, no
-    feedback path to go wrong. IIR filters can genuinely diverge if you're not careful, which is exactly this
-    module's central concern.</p>` },
-    { kind: "heading", level: 2, text: "8.3 — A multiplier-free stable IIR: the leaky integrator" },
-    { kind: "prose", html: `<p>This module's Example 1 uses a genuinely common, hardware-cheap structure — no multiplier needed at all:</p>` },
+    { kind: "heading", level: 2, text: "8.3 — Controller and datapath" },
     {
-      kind: "code",
-      name: "leaky_integrator_eq.txt",
-      lang: "vhdl",
-      source: `y[n] = y[n-1] + (x[n] - y[n-1]) >> SHIFT`,
+      kind: "prose",
+      html: `<p>Module 5 built FSMs that produced outputs. Module 32 used one to sequence a shared multiplier. The
+      general pattern is worth naming: a <strong>datapath</strong> that can do things, and a
+      <strong>controller</strong> that decides when.</p>
+      <p>The controller's job is almost entirely about the two handshakes at the edges. It must know when it can
+      accept, when it has a result, and — the part people skip — that those two questions are independent. A
+      controller that can only accept while it is not emitting will stall a stream that a slightly better one
+      would keep flowing, and a controller that accepts while emitting without somewhere to put the data will
+      corrupt it.</p>`,
     },
-    { kind: "prose", html: `<p>Each cycle, <code>y</code> moves a <code>SHIFT</code>-determined fraction of the remaining distance toward
-    <code>x</code> — classic exponential smoothing. Because the feedback "gain" here is strictly less than 1 (a
-    right-shift by any positive amount always shrinks the difference), this filter is guaranteed to converge,
-    never diverge, for any input.</p>` },
+    { kind: "heading", level: 2, text: "8.4 — Throughput, and the word 'stall'" },
+    {
+      kind: "prose",
+      html: `<p>A design that produces one result every four inputs is not slow — it is decimating. A design that
+      produces one result every four inputs and then <em>waits three more cycles</em> before accepting again has a
+      throughput bug, and nothing about the values it produces will tell you. They are all correct. Only the
+      timing is wrong.</p>
+      <p>This is the reason the coursework's consumer stalls in bursts rather than always being ready. Against a
+      permanently-ready consumer almost any controller looks fine.</p>`,
+    },
     {
       kind: "viz",
-      viz: "iirStability",
+      viz: "axiHandshake",
       config: {},
-      title: "INTERACTIVE — THE POLE, AND WHAT IT DOES TO THE RESPONSE",
-      caption: "Move SHIFT and watch both plots at once: the step response settles at a different speed, and the pole slides along the real axis. Larger SHIFT pushes the pole toward z=1 — smoother and slower. Reach z=1 exactly and you have Example 2's unstable accumulator, which never settles at all.",
+      title: "Transfers happen where both lines are high",
+      caption:
+        "Toggle valid and ready and count the transfers. The rule is one-way: ready may look at valid, but valid must never wait on ready — that is the loop that deadlocks.",
     },
-    { kind: "heading", level: 2, text: "8.4 — What instability actually looks like" },
-    { kind: "prose", html: `<p>Example 2 shows the other side, deliberately: <code>y[n] = y[n-1] + x[n]</code>, with an implicit feedback
-    gain of exactly 1 — nothing pulling it back toward a stable value. For any nonzero constant input, this grows
-    without bound. In a fixed-width register, "without bound" doesn't mean an error or a warning — it means the
-    exact same silent wraparound danger from Module 2's counter, now happening because of a poorly-designed filter
-    rather than an intentionally free-running count.</p>` },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "A REAL, PRACTICAL DANGER",
-      html: `This isn't just a toy concern. Quantizing an IIR filter's coefficients for fixed-point hardware can push a
-      filter that was comfortably stable in ideal (infinite-precision) math into instability, or introduce small
-      persistent oscillations called <strong>limit cycles</strong> even with zero input — a genuine, well-documented
-      fixed-point IIR gotcha, in the same family as this course's earlier flagged corner cases (Module 5's -1x-1
-      multiply, Module 2's counter wraparound).`,
-    },
-    { kind: "heading", level: 2, text: "8.5 — Direct Form I vs Direct Form II" },
-    { kind: "prose", html: `<p>Two standard ways to structure a general IIR filter. <strong>Direct Form I</strong> keeps entirely separate
-    delay lines for the feedforward (x) and feedback (y) paths:</p>` },
-    {
-      kind: "code",
-      name: "direct_form_1_concept.vhd",
-      lang: "vhdl",
-      source: `-- Direct Form I (conceptual) — separate delay lines for x and y
--- feedforward: x[n], x[n-1], x[n-2], ... each needs its own register
--- feedback:    y[n-1], y[n-2], ...      each ALSO needs its own register`,
-    },
-    { kind: "prose", html: `<p><strong>Direct Form II</strong> observes that, mathematically, you can rearrange the computation so both
-    paths share a <em>single</em> delay line — for a 2nd-order filter, that's the difference between needing 4
-    delay registers (DF-I) and needing just 2 (DF-II). This is a genuine resource-saving restructuring, not just an
-    academic alternative — worth knowing the name and the idea exists, even though this module's worked examples
-    stick to simpler 1st-order structures where the distinction doesn't yet bite.</p>` },
-    { kind: "heading", level: 2, text: "8.6 — Rounding inside the feedback loop" },
-    { kind: "prose", html: `<p>Recall Module 7's FIR filters only ever needed to round <em>once</em>, at the very final output. IIR is
-    different: <code>y[n-1]</code> is a genuinely <strong>stored</strong> register value that feeds back into the
-    next calculation — it must already be at its final, fixed width before that happens. You can't defer rounding
-    to "the end" the way FIR could, because for IIR, there effectively isn't a single end; every cycle's output
-    becomes part of the next cycle's input.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — STABILITY IN TERMS OF POLES",
-      html: `<p style="margin-bottom:10px;">The rigorous version of "is this filter stable" comes from the z-transform:
-      write the filter's transfer function <code>H(z)</code> as a ratio of polynomials in <code>z</code>, and its
-      <strong>poles</strong> (the roots of the denominator) determine stability. A causal IIR filter is stable if
-      and only if every pole lies strictly <strong>inside the unit circle</strong> in the complex z-plane (magnitude
-      &lt; 1). This module's leaky integrator has exactly one pole, at <code>z = 1 - 2^(-SHIFT)</code> — always
-      inside the unit circle for any positive SHIFT, which is the formal reason Example 1 is guaranteed stable.</p>
-      <p style="margin-bottom:0;">Example 2's unstable accumulator, by contrast, has its pole sitting exactly
-      <em>on</em> the unit circle (<code>z = 1</code>) — the marginal, "any nonzero constant input grows forever"
-      case this module demonstrates directly. Fixed-point coefficient quantization (8.4's warning callout) is
-      dangerous precisely because rounding a coefficient can nudge a pole from just inside the unit circle to just
-      outside it, without the design ever "looking" unstable in the original, infinite-precision math.</p>`,
-    },
-    { kind: "heading", level: 2, text: "8.8 \u2014 What feedback does to noise" },
-    {
-      kind: "prose",
-      html: `<p>An IIR filter recirculates everything, including its own rounding error. A FIR filter's
-      quantisation noise passes through once; an IIR's goes round and round.</p>
-      <p>For the leaky integrator, with a pole at <code>a = 1 &minus; 2<sup>&minus;K</sup></code>, the noise power
-      is multiplied by <code>1/(1 &minus; a&sup2;)</code>:</p>
-      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
-        <tr style="color:var(--text-dim);text-align:left">
-          <th style="padding:4px 8px">K</th><th style="padding:4px 8px">pole</th>
-          <th style="padding:4px 8px">noise gain</th><th style="padding:4px 8px">in dB</th>
-          <th style="padding:4px 8px">time constant</th></tr>
-        <tr><td style="padding:4px 8px">1</td><td>0.500</td><td>1.33&times;</td><td>1.25 dB</td><td>~2 samples</td></tr>
-        <tr><td style="padding:4px 8px">2</td><td>0.750</td><td>2.29&times;</td><td>3.59 dB</td><td>~4</td></tr>
-        <tr><td style="padding:4px 8px">3</td><td>0.875</td><td>4.27&times;</td><td>6.30 dB</td><td>~8</td></tr>
-        <tr><td style="padding:4px 8px">4</td><td>0.938</td><td>8.26&times;</td><td>9.17 dB</td><td>~16</td></tr>
-        <tr><td style="padding:4px 8px">6</td><td>0.984</td><td>32.3&times;</td><td>15.09 dB</td><td>~64</td></tr>
-      </table>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "The smoother you make it, the noisier it gets",
-      html: `<p>Read that as a trade rather than a table. Every step of <code>K</code> doubles the time constant
-      \u2014 more smoothing, which is what you wanted \u2014 and costs roughly 3 dB of dynamic range, because the
-      pole moves closer to the unit circle and the loop holds onto its own rounding error for longer.</p>
-      <p>At <code>K = 6</code> you have given away 15 dB, two and a half bits, to a design that looks from the
-      outside like it merely got gentler.</p>
-      <p style="margin-bottom:0">The fix is the same as everywhere else: carry the state at higher precision than
-      the data. Roughly <code>K/2</code> extra fractional bits on the accumulator recovers almost all of it \u2014
-      and Module 5 says why they must be <em>rounded</em> rather than truncated, because a truncation bias inside
-      a feedback loop does not average away. It accumulates towards a DC offset.</p>`,
+      label: "Try this yourself",
+      html: `<p>After the coursework passes, change the skeleton so it can accept the first sample of the NEXT
+      group while still waiting for the current result to be taken. The sums must not change. That one improvement
+      is the difference between a block that stalls its producer every fourth sample and one that doesn't.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Stable: the leaky integrator" },
-    { kind: "prose", html: `<p>A genuinely common, multiplier-free 1st-order IIR lowpass filter. The first entity in this course with real
-    feedback — <code>y[n-1]</code> directly used to compute <code>y[n]</code>.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — A skid buffer" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd", note: "On disk at" },
-      ],
+      kind: "prose",
+      html: `<p>Registers both directions and holds one spare item, so <code>in_ready</code> never depends on
+      <code>out_ready</code> combinationally. Notice that <code>in_ready</code> is derived from the skid slot
+      alone.</p>`,
     },
-    {
-      kind: "code",
-      name: "ex1_iir_leaky_integrator.vhd (core)",
-      lang: "vhdl",
-      source: `diff    <= resize(x_s, DATA_WIDTH+1) - y_reg;
-shifted <= shift_right(diff, SHIFT);
-
-process (clk)
-begin
-    if rising_edge(clk) then
-        if reset = '1' then
-            y_reg <= (others => '0');
-        else
-            y_reg <= y_reg + shifted;
-        end if;
-    end if;
-end process;`,
-    },
-    { kind: "run", exercise: "ex1_iir_leaky", label: "Simulate this example" },
-    {
-      kind: "analysis",
-      exercise: "ex1_iir_leaky",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      model: { fn: "iirLeaky", alpha: 0.25 },
-      title: "Your integrator vs the exponential it approximates",
-      caption:
-        "SHIFT=2 means alpha = 1/4, so the ideal response to a step of 100 is " +
-        "25, 43.75, 57.81, 68.36, 76.27. Your hardware produces 25, 43, 57, 67, 75. " +
-        "The testbench calls that a PASS \u2014 correctly, because those ARE the right " +
-        "values for this design. But the gap is real and it is not random: every " +
-        "sample is LOW, because a right shift discards the bits it shifts out rather " +
-        "than rounding. Watch the bias figure: it is negative, and a negative bias " +
-        "is the signature of truncation. Rounding instead of truncating would halve " +
-        "the error and centre it on zero, at the cost of an adder.",
-    },
-    { kind: "heading", level: 2, text: "Example 2 — Unstable: the pure accumulator" },
-    { kind: "prose", html: `<p>The deliberate cautionary counterpart: feedback gain of exactly 1, nothing pulling it back. Deliberately
-    small (5-bit) width so you can watch it wrap around within a handful of cycles.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_iir_unstable_accumulator.vhd (core)",
-      lang: "vhdl",
-      source: `process (clk)
-begin
-    if rising_edge(clk) then
-        if reset = '1' then
-            y_reg <= (others => '0');
-        else
-            y_reg <= y_reg + x_s;  -- no resize, no headroom — WILL wrap
-        end if;
-    end if;
-end process;`,
-    },
-    { kind: "run", exercise: "ex2_iir_unstable", label: "Simulate this example" },
-    {
-      kind: "analysis",
-      exercise: "ex2_iir_unstable",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      model: { fn: "runningSum" },
-      title: "What an accumulator cannot do",
-      caption:
-        "The ideal here is a plain running sum, which for a constant input of 5 " +
-        "climbs forever: 5, 10, 15, 20, 25. Your 5-bit register cannot hold 20. It " +
-        "wraps to -12 and the two traces separate permanently \u2014 not by a " +
-        "rounding error but by a full 32, the width of the number space. This is the " +
-        "one case in the course where the hardware is SUPPOSED to diverge from the " +
-        "model, and seeing the moment it happens is the point. An integrator with no " +
-        "leak has a pole exactly on the unit circle: mathematically marginal, and in " +
-        "fixed point simply unusable without saturation or a bounded input.",
-    },
+    { kind: "code", file: "modules/08-datapath-control/examples/ex1_skid_buffer.vhd" },
+    { kind: "code", file: "modules/08-datapath-control/examples/ex1_skid_buffer_tb.vhd" },
+    { kind: "run", exercise: "ex1_skid_buffer", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "RUN BOTH, BACK TO BACK",
-      html: `Worth doing deliberately: run Example 1 and Example 2 one after another and watch how differently they behave
-      for a similar constant input — one settles, one grows until it wraps. That contrast is section 8.2's whole
-      point, made visible rather than just asserted.`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "STRETCH — TRY THIS YOURSELF",
-      html: `Try several different values of <code>SHIFT</code> on Example 1 (say 2, 4, and 8) against the same step input,
-      and compare how quickly <code>y</code> approaches the input value in each case. A larger SHIFT means a smaller
-      feedback fraction each cycle — a pole closer to <code>z = 1</code> (see the theory tab) — which should settle
-      noticeably slower. This is the leaky integrator's version of a "time constant," directly tunable by a single
-      generic.`,
-    },
-    { kind: "heading", text: "Beyond five steps: 512 samples of noise", level: 2 },
-    { kind: "prose", html: "<p>The step response above shows the filter converging, and the truncation error reaches about 1.4 LSB over five samples. That is a small sample of a small signal. The interesting question is what the error does over a long run of a signal that uses the whole input range.</p><p>This drives 512 samples of full-scale pseudo-random noise, seeded so the run reproduces exactly.</p>" },
-    {
-      kind: "stimulus",
-      exercise: "stim_m08",
-      file: "modules/08-iir-filters/generated/iir_stim_tb.vhd",
-      entity: "iir_stim_tb",
-      dut: "iir_leaky_integrator",
-      generics: [["DATA_WIDTH", 8], ["SHIFT", 2]],
-      inputWidth: 8,
-      outputWidth: 9,
-      resetPort: "reset",
-      shape: "prbs",
-      samples: 512,
-      amplitude: 0.9,
-      cycles: 1,
-      endCycles: 200,
-      seed: 20260808,
-      title: "Drive it with whatever you like",
-      caption:
-        "Change the signal and press GENERATE + RUN. Noise at full scale is the worst case for a truncating IIR, because the rounding error enters the state and influences every sample after it \u2014 watch the bias. Then try a step and compare against the five-sample run above, or a slow sine to see the filter tracking rather than converging.",
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "About the verdict line",
-      html:
-        "<p>This run reports <em>\u201cFinished, but no PASS/FAIL markers found\u201d</em>, and that is correct rather than a fault. A generated sweep contains no assertions \u2014 it has nothing to compare against, because the whole point is that the ideal answer lives in the analysis below rather than in the testbench. Correctness is still being checked; it is just checked by the panel underneath instead of by <code>report</code> statements.</p>",
-    },
-    {
-      kind: "analysis",
-      exercise: "stim_m08",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      model: { fn: "iirLeaky", alpha: 0.25 },
-      title: "512 samples instead of ten",
-      caption:
-        "An IIR feeds its own output back, so a truncation error is not a one-off \u2014 it enters the state and influences every sample after it. Compare the bias here with the five-step run above: a systematic downward error, sustained over hundreds of samples, is what a design review means by \u201cthis filter has a DC offset\u201d. Rounding instead of truncating would centre it near zero for the cost of one adder, and that trade is the whole lesson of this module.",
+      label: "Read the producer in that testbench",
+      html: `<p>It holds each value and spins until it sees <code>in_ready</code> at a clock edge, rather than
+      assuming the item was taken. Assuming is the classic testbench bug for handshakes: the testbench and the DUT
+      end up disagreeing about what happened, and only the testbench is counting — so a design that silently drops
+      data reports a clean pass.</p>`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Saturating Accumulator" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Takes Example 2's unstable accumulator and adds saturation,
-    reusing Module 5's saturating-adder technique — now applied inside a feedback loop rather than to two
-    independent inputs.</p>` },
+    { kind: "heading", level: 2, text: "Coursework — sum every four samples" },
+    {
+      kind: "prose",
+      html: `<p>Accept samples on one handshake, emit the sum of each group of four on another. Both ends can stall
+      you, and neither will be polite about it.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Spec" },
+    {
+      kind: "prose",
+      html: `<p>The state machine and the flag logic are given. Fill in the two states:</p>
+      <ol>
+        <li><strong>COLLECT</strong> — <code>in_ready</code> is already high here, so <code>in_valid</code> alone
+        means a sample transferred. Add it to the accumulator and count it. On the <em>fourth</em>, latch the total
+        into <code>res</code>, raise <code>out_valid</code>, reset the accumulator and counter, and go to EMIT.</li>
+        <li><strong>EMIT</strong> — hold everything steady until <code>out_ready</code> is seen at a clock edge.
+        Then drop the valid and go back to COLLECT.</li>
+      </ol>
+      <p>Expected output for inputs 1..12: <strong>10, 26, 42</strong>.</p>`,
+    },
     {
       kind: "callout",
       tone: "warn",
-      label: "IMPORTANT NUANCE — READ BEFORE STARTING",
-      html: `Saturating this accumulator does <strong>not</strong> make it stable in the true DSP sense. It only prevents
-      the dangerous silent-wraparound glitch from Example 2 — the value gets safely stuck at the rail instead of
-      flipping to a huge value of the opposite sign. A filter that needs genuine stability should still be designed
-      with feedback gain below 1 (like Example 1). Saturation is a safety net, not a design strategy — this
-      exercise is about the technique, not a recommendation to build unstable filters on purpose.`,
-    },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Same saturation logic as Module 5's coursework — max/min clamping around a wide sum used only to detect
-    overflow — but now writing back into the feedback register <code>y_reg</code> instead of a plain combinational
-    output. The wide sum (<code>sum_wide</code>, combining the current <code>y_reg</code> and <code>x_in</code>) is
-    given; implement the clamping.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/08-iir-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/08-iir-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-      ],
+      label: "The signal-versus-variable trap, doing real damage",
+      html: `<p><code>acc</code> is a <em>signal</em>, so <code>acc + in_data</code> reads the value from the start
+      of this clock edge. On the fourth sample you need the total <em>including</em> that sample — and if you latch
+      <code>acc</code> instead of the running total, every sum comes out short by its last element. The skeleton
+      declares a <code>total</code> variable for exactly this. It is Module 4's lesson, and here it silently
+      changes your answer rather than your style.</p>`,
     },
     {
       kind: "code",
-      file: "modules/08-iir-filters/coursework/coursework_skeleton.vhd",
+      file: "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -342,103 +177,92 @@ end process;`,
     {
       kind: "checklist",
       items: [
-        { id: "normal", label: "in-range accumulation passes through correctly" },
-        { id: "possat", label: "positive overflow correctly saturates to the max value" },
-        { id: "staysat", label: "stays saturated on repeated overflowing input" },
-        { id: "recover", label: "correctly leaves saturation once back in range, and negative saturation also works" },
+        { id: "contract", label: "I can state the transfer rule in one sentence, and both rules that follow from it" },
+        { id: "deadlock", label: "I can explain why valid must never depend combinationally on ready" },
+        { id: "skid", label: "I understand what a skid buffer buys and why one spare slot is exactly enough" },
+        { id: "hold", label: "My design holds out_valid and out_data steady until out_ready is seen" },
+        { id: "sums", label: "My sum4 passes all three checks against the stalling consumer" },
       ],
     },
     {
       kind: "solution",
-      files: [
-        "modules/08-iir-filters/solutions/coursework_solution.vhd",
-      ],
-      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+      html: `<p>The EMIT state has no <code>else</code> branch, and that absence is the design: nothing moves until
+      the consumer takes it. The COLLECT state uses the <code>total</code> variable so the fourth sample is included
+      in the very edge that latches the result.</p>`,
+      files: ["modules/08-datapath-control/solutions/coursework_solution.vhd"],
     },
     {
       kind: "callout",
-      tone: "stretch",
-      label: "STRETCH GOAL — OPTIONAL",
-      html: `Combine this coursework with Example 1: add a genuine feedback-gain-below-1 term (a right-shifted difference,
-      exactly like the leaky integrator) alongside your saturation logic, so the design is BOTH genuinely stable
-      (by construction, per the theory tab's pole discussion) AND protected against any transient fixed-point
-      overflow on the way there. Confirm both properties hold — settles to a steady value for a constant input, and
-      never wraps even with an aggressively large input step.`,
+      tone: "note",
+      label: "Where this goes next",
+      html: `<p>Put Module 7's FIFO between two of these and you have elastic buffering — the producer and consumer
+      no longer have to agree cycle by cycle, only on average. That combination is what makes streaming image
+      processing tractable, which is the next module.</p>`,
     },
   ],
 
   quiz: [
     {
-      q: "What is the defining structural difference between an IIR filter and a FIR filter?",
+      q: "When exactly does a transfer occur on a valid/ready handshake?",
       options: [
-        "IIR filters use multipliers; FIR filters never do",
-        "An IIR filter's output depends on past OUTPUTS (feedback), not just past inputs — a FIR filter only ever looks at past inputs",
-        "IIR filters can only be 1st-order; FIR filters can be any order",
-        "There's no real structural difference, just different names for the same thing",
+        "When valid rises",
+        "On any clock edge where valid AND ready are both high",
+        "When ready rises, regardless of valid",
+        "One cycle after valid and ready are both high",
       ],
       correct: 1,
     },
     {
-      q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
+      q: "Why must valid never depend combinationally on ready?",
       options: [
-        "Because it uses a multiplier instead of a shift",
-        "Because its feedback 'gain' (the effect of y[n-1] on y[n]) is strictly less than 1 — a right-shift always shrinks the difference between x and y",
-        "Because DATA_WIDTH is set to 8 bits specifically",
-        "Convergence isn't actually guaranteed — it depends on the specific input values",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
-      options: [
-        "They compute genuinely different mathematical results",
-        "DF-II restructures the computation so the feedforward and feedback paths can share a single delay line, needing fewer registers than DF-I's separate delay lines for the same filter order",
-        "DF-I is only for FIR filters; DF-II is only for IIR filters",
-        "There's no difference — the names are interchangeable",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 7's FIR filters could?",
-      options: [
-        "IIR filters don't actually need any rounding at all",
-        "y[n-1] is a genuinely stored register value that feeds back into the NEXT calculation, so it must already be at its final width before that happens — there isn't a single 'end' the way there is for a one-shot FIR sum",
-        "Rounding is illegal inside any process with feedback, as a VHDL language rule",
-        "This only matters for Direct Form II, never Direct Form I",
-      ],
-      correct: 1,
-    },
-    {
-      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
-      options: [
-        "It does make it fully stable — saturation and stability are the same thing",
-        "Saturation only prevents the dangerous wraparound glitch by clamping at the rails; it doesn't address the underlying issue that feedback gain of 1 has nothing pulling the value back toward a settled value",
-        "Saturating logic is not synthesizable, so it wouldn't work on real hardware anyway",
-        "Saturation actually makes instability worse, not better",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
-      options: [
-        "Every pole of its transfer function lies strictly inside the unit circle (magnitude < 1)",
-        "It has no zeros at all",
-        "All its coefficients are positive",
-        "It uses Direct Form II rather than Direct Form I",
-      ],
-      correct: 0,
-    },
-    {
-      q: "You increase K in the leaky integrator from 2 to 6 to get more smoothing. What else changes?",
-      options: [
-        "Nothing but the time constant",
-        "The noise gain rises from 2.3x to 32x — about 11.5 dB of dynamic range given away, because the pole moves nearer the unit circle and the loop holds its own rounding error longer",
-        "The filter becomes unstable",
-        "The DC gain increases proportionally",
+        "It creates a long combinational path, which is slow but works",
+        "If one side waits for ready before asserting valid while the other waits for valid before asserting ready, neither ever moves — and both designs look reasonable on their own",
+        "The synthesiser rejects it",
+        "It causes metastability",
       ],
       correct: 1,
       explain:
-        "The fix is extra fractional bits on the state, ROUNDED not truncated — a truncation bias inside a feedback loop accumulates towards a DC offset rather than averaging away.",
+        "The dependency rule is one-way. Ready may look at valid; valid may never look at ready.",
+    },
+    {
+      q: "What does `in_ready <= out_ready;` actually cost you?",
+      options: [
+        "Nothing — it's the standard way to pass back-pressure",
+        "A combinational path from the far end of the pipeline back to the start, which becomes the critical path once a few stages are chained",
+        "One cycle of latency per stage",
+        "It drops data whenever the consumer stalls",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does a skid buffer need exactly one spare slot?",
+      options: [
+        "To double the throughput",
+        "Because at most one item can already be in flight when the consumer deasserts ready; one slot catches it, and ready then drops before anything else arrives",
+        "To allow out-of-order delivery",
+        "It doesn't — two are always required",
+      ],
+      correct: 1,
+    },
+    {
+      q: "A design asserts out_valid, then withdraws it two cycles later because no one took the data. What happens?",
+      options: [
+        "Nothing; the consumer simply waits for the next valid",
+        "It breaks the contract — the data may already have been counted downstream, and the corruption appears in another block entirely, which is why it is hard to find",
+        "The simulator flags it as an error",
+        "It only matters if the consumer is in another clock domain",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why does the coursework's consumer stall for 3 cycles in every 5 instead of always being ready?",
+      options: [
+        "To make the simulation run faster",
+        "Because against a permanently-ready consumer almost any controller passes — stalling is what exposes a withdrawn valid, a mistimed ready, and lost data",
+        "To model a slow clock domain",
+        "To test the reset logic",
+      ],
+      correct: 1,
     },
   ],
 };

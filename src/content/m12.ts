@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 12 — AXI4-Stream Interfacing
+   Module 12 — IIR Filters & Stability
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,178 +12,328 @@ import type { ModuleInput } from "../schema.ts";
 const M12: ModuleInput = {
   id: "m12",
   index: 12,
-  group: "INTEGRATION",
-  title: "AXI4-Stream Interfacing",
-  tagline: "The standard convention behind almost every Xilinx IP core and custom RTL block talking to each other — largely the valid signal you already know, plus one genuinely new piece.",
+  group: "DSP CORE",
+  title: "IIR Filters & Stability",
+  tagline: "The first filter with real feedback — and the first module where getting the math wrong doesn't just give a bad answer, it can genuinely blow up.",
 
   theory: [
-    { kind: "heading", level: 2, text: "12.1 — What AXI4-Stream is" },
-    { kind: "prose", html: `<p><strong>AXI4-Stream</strong> is the simplest member of the AXI4 interface family — no addresses, just a
-    continuous flow of data from one point to another. It's the standard way custom RTL blocks talk to each other
-    and to Xilinx's own IP inside a Vivado design (DMA engines, the FFT and CORDIC IP mentioned in Module 10, and
-    anything you connect together in IP Integrator).</p>` },
-    { kind: "heading", level: 2, text: "12.2 — The signals, and what's actually new" },
-    { kind: "prose", html: `<p>Three signals matter for this module: <strong>TDATA</strong> (the payload), <strong>TVALID</strong>
-    (source asserts: "TDATA is valid this cycle" — this is exactly Module 6 and Module 9's <code>valid_out</code>,
-    now with a standardized name), and <strong>TREADY</strong> (destination asserts: "I can accept data this
-    cycle"). TVALID you already understand. TREADY is the genuinely new piece: <strong>backpressure</strong> — a
-    way for the consumer to say "not yet," something Module 6 and Module 9's designs never needed because nothing
-    downstream of them could ever refuse data.</p>` },
-    { kind: "heading", level: 2, text: "12.3 — The core rule" },
-    { kind: "prose", html: `<p>A transfer happens on any clock cycle where <strong>both TVALID and TREADY are high, simultaneously</strong>.
-    That's the entire protocol, stated precisely. Everything else is consequences of that one rule.</p>` },
+    { kind: "heading", level: 2, text: "12.1 — What makes a filter \"IIR\"" },
+    { kind: "prose", html: `<p>An Infinite Impulse Response filter's output depends on past <em>outputs</em> as well as past inputs:</p>` },
+    {
+      kind: "code",
+      name: "iir_equation.txt",
+      lang: "vhdl",
+      source: `y[n] = b0*x[n] + b1*x[n-1] + ... - a1*y[n-1] - a2*y[n-2] - ...`,
+    },
+    { kind: "prose", html: `<p>That <code>y[n-1]</code> term — feedback — is the entire difference from Module 11's FIR filters, and it
+    changes everything. A single impulse into an IIR filter can, in principle, ring on forever (hence "infinite"),
+    because each output partly depends on the previous one, which depended on the one before that, indefinitely.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: BACKPRESSURE, AS A PHYSICAL ANALOGY",
-      html: `Picture a conveyor belt handing boxes to a worker who packs them into a truck. The belt raising TVALID is it
-      saying "here's a box, ready for you." The worker's own equivalent of TREADY is only saying "yes, hand it over"
-      once they've actually got a free hand — if the truck is momentarily full, they simply don't reach out, and the
-      belt has to hold that box in place rather than shove it off the end regardless. Nothing is lost, nothing is
-      duplicated — the handoff just waits for both sides to be ready at the same instant. That is the entire AXI4-
-      Stream protocol, translated out of signal names.`,
+      label: "FOUNDATIONS: READING x[n] / y[n-1] NOTATION",
+      html: `If the bracket notation feels unfamiliar after a while away from it: <code>x[n]</code> just means "the input
+      sample at the current clock cycle," and <code>x[n-1]</code> means "the input sample from one clock cycle ago"
+      — <code>n</code> is simply a sample counter, not a physical time value. This is exactly the same idea as
+      Module 4's shift register (each stage holds an progressively older sample) and Module 11's tapped delay line —
+      the only new piece here is that the equation now also reaches backward into its own <em>output</em> history
+      (<code>y[n-1]</code>, <code>y[n-2]</code>, ...), which requires a register on the output path feeding back
+      into the same computation that produced it, rather than a separate delay line for inputs only.`,
     },
+    { kind: "heading", level: 2, text: "12.2 — Why bother with IIR at all" },
+    { kind: "prose", html: `<p>The payoff: IIR filters can achieve a given frequency response using dramatically fewer coefficients (and
+    therefore fewer multipliers) than an equivalent FIR filter would need. The cost: stability is no longer
+    automatic. Module 11 never had to think about this — FIR filters are unconditionally stable by construction, no
+    feedback path to go wrong. IIR filters can genuinely diverge if you're not careful, which is exactly this
+    module's central concern.</p>` },
+    { kind: "heading", level: 2, text: "12.3 — A multiplier-free stable IIR: the leaky integrator" },
+    { kind: "prose", html: `<p>This module's Example 1 uses a genuinely common, hardware-cheap structure — no multiplier needed at all:</p>` },
+    {
+      kind: "code",
+      name: "leaky_integrator_eq.txt",
+      lang: "vhdl",
+      source: `y[n] = y[n-1] + (x[n] - y[n-1]) >> SHIFT`,
+    },
+    { kind: "prose", html: `<p>Each cycle, <code>y</code> moves a <code>SHIFT</code>-determined fraction of the remaining distance toward
+    <code>x</code> — classic exponential smoothing. Because the feedback "gain" here is strictly less than 1 (a
+    right-shift by any positive amount always shrinks the difference), this filter is guaranteed to converge,
+    never diverge, for any input.</p>` },
     {
       kind: "viz",
-      viz: "axiHandshake",
+      viz: "iirStability",
       config: {},
-      title: "INTERACTIVE — CLICK CYCLES, SEE WHICH ONES TRANSFER",
-      caption: "Toggle TVALID and TREADY on any cycle. A transfer only occurs where both are high at once — try making one high while the other is low and confirm nothing moves. Notice TDATA holds steady through the stalls: backpressure delays data, it never drops or duplicates it.",
+      title: "INTERACTIVE — THE POLE, AND WHAT IT DOES TO THE RESPONSE",
+      caption: "Move SHIFT and watch both plots at once: the step response settles at a different speed, and the pole slides along the real axis. Larger SHIFT pushes the pole toward z=1 — smoother and slower. Reach z=1 exactly and you have Example 2's unstable accumulator, which never settles at all.",
     },
-    { kind: "heading", level: 2, text: "12.4 — Backpressure: what must happen when TREADY is low" },
-    { kind: "prose", html: `<p>If TREADY is low, the source must <strong>hold TDATA and TVALID stable</strong> — never drop the data,
-    never advance to the next value, never lower TVALID — until TREADY eventually goes high and the transfer
-    completes. This module's Example 1 (a counter source) implements exactly this: it only advances to the next
-    count value the cycle after a transfer was actually accepted (<code>valid AND ready</code>), otherwise it holds.</p>` },
+    { kind: "heading", level: 2, text: "12.4 — What instability actually looks like" },
+    { kind: "prose", html: `<p>Example 2 shows the other side, deliberately: <code>y[n] = y[n-1] + x[n]</code>, with an implicit feedback
+    gain of exactly 1 — nothing pulling it back toward a stable value. For any nonzero constant input, this grows
+    without bound. In a fixed-width register, "without bound" doesn't mean an error or a warning — it means the
+    exact same silent wraparound danger from Module 4's counter, now happening because of a poorly-designed filter
+    rather than an intentionally free-running count.</p>` },
     {
       kind: "callout",
       tone: "warn",
-      label: "A REAL PROTOCOL RULE WORTH KNOWING",
-      html: `TVALID must never depend combinationally on TREADY — a source shouldn't wait to see whether the destination
-      is ready before deciding whether it even has valid data; those are logically independent facts. TREADY MAY
-      depend combinationally on TVALID (a destination can reasonably decide its own readiness partly based on
-      whether there's anything to receive) — the asymmetry is deliberate, and violating it is a genuine, well-known
-      source of protocol bugs in real designs.`,
+      label: "A REAL, PRACTICAL DANGER",
+      html: `This isn't just a toy concern. Quantizing an IIR filter's coefficients for fixed-point hardware can push a
+      filter that was comfortably stable in ideal (infinite-precision) math into instability, or introduce small
+      persistent oscillations called <strong>limit cycles</strong> even with zero input — a genuine, well-documented
+      fixed-point IIR gotcha, in the same family as this course's earlier flagged corner cases (Module 9's -1x-1
+      multiply, Module 4's counter wraparound).`,
     },
-    { kind: "heading", level: 2, text: "12.5 — Naming convention: \"s_\" and \"m_\"" },
-    { kind: "prose", html: `<p>Standard AXI-Stream naming prefixes ports by which side of the interface they belong to:
-    <strong>"m_"</strong> for a <strong>master</strong> interface (this entity is driving data outward,
-    downstream — Example 1's source), and <strong>"s_"</strong> for a <strong>slave</strong> interface (this
-    entity is receiving data from upstream — Example 2's sink). This convention is universal across Xilinx IP —
-    recognizing it on sight is genuinely useful the first time you open an unfamiliar IP core's datasheet.</p>` },
-    { kind: "heading", level: 2, text: "12.6 — Wiring two interfaces together" },
-    { kind: "prose", html: `<p>Connecting a master to a slave always follows the same pattern: TVALID and TDATA flow from master to slave
-    (the data direction), and TREADY flows the <em>opposite</em> way, from slave back to master — the only signal
-    in the connection that flows "upstream." This module's coursework is exactly this wiring exercise, connecting
-    Example 1 directly into Example 2.</p>` },
+    { kind: "heading", level: 2, text: "12.5 — Direct Form I vs Direct Form II" },
+    { kind: "prose", html: `<p>Two standard ways to structure a general IIR filter. <strong>Direct Form I</strong> keeps entirely separate
+    delay lines for the feedforward (x) and feedback (y) paths:</p>` },
+    {
+      kind: "code",
+      name: "direct_form_1_concept.vhd",
+      lang: "vhdl",
+      source: `-- Direct Form I (conceptual) — separate delay lines for x and y
+-- feedforward: x[n], x[n-1], x[n-2], ... each needs its own register
+-- feedback:    y[n-1], y[n-2], ...      each ALSO needs its own register`,
+    },
+    { kind: "prose", html: `<p><strong>Direct Form II</strong> observes that, mathematically, you can rearrange the computation so both
+    paths share a <em>single</em> delay line — for a 2nd-order filter, that's the difference between needing 4
+    delay registers (DF-I) and needing just 2 (DF-II). This is a genuine resource-saving restructuring, not just an
+    academic alternative — worth knowing the name and the idea exists, even though this module's worked examples
+    stick to simpler 1st-order structures where the distinction doesn't yet bite.</p>` },
+    { kind: "heading", level: 2, text: "12.6 — Rounding inside the feedback loop" },
+    { kind: "prose", html: `<p>Recall Module 11's FIR filters only ever needed to round <em>once</em>, at the very final output. IIR is
+    different: <code>y[n-1]</code> is a genuinely <strong>stored</strong> register value that feeds back into the
+    next calculation — it must already be at its final, fixed width before that happens. You can't defer rounding
+    to "the end" the way FIR could, because for IIR, there effectively isn't a single end; every cycle's output
+    becomes part of the next cycle's input.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — THE REST OF THE AXI4-STREAM SIGNAL SET",
-      html: `This module deliberately covers only TDATA/TVALID/TREADY — enough for a genuinely continuous, unframed stream.
-      Real designs commonly add: <strong>TLAST</strong> (marks the final beat of a packet — turns an endless stream
-      into discrete, framed transfers, e.g. one video line or one Ethernet frame at a time), <strong>TKEEP/TSTRB</strong>
-      (byte-lane qualifiers — which bytes within a wide TDATA word are actually valid/meaningful on a given beat,
-      needed once your data width no longer divides evenly into your packet sizes), and <strong>TID/TDEST</strong>
-      (routing information, used when a single physical stream carries interleaved data from/to multiple logical
-      sources or destinations, as inside an AXI-Stream interconnect or switch). Vivado's IP Integrator will show you
-      exactly which of these a given IP core's stream interface actually implements — worth checking before
-      assuming a core only needs the three signals this module covers.`,
+      label: "GOING FURTHER — STABILITY IN TERMS OF POLES",
+      html: `<p style="margin-bottom:10px;">The rigorous version of "is this filter stable" comes from the z-transform:
+      write the filter's transfer function <code>H(z)</code> as a ratio of polynomials in <code>z</code>, and its
+      <strong>poles</strong> (the roots of the denominator) determine stability. A causal IIR filter is stable if
+      and only if every pole lies strictly <strong>inside the unit circle</strong> in the complex z-plane (magnitude
+      &lt; 1). This module's leaky integrator has exactly one pole, at <code>z = 1 - 2^(-SHIFT)</code> — always
+      inside the unit circle for any positive SHIFT, which is the formal reason Example 1 is guaranteed stable.</p>
+      <p style="margin-bottom:0;">Example 2's unstable accumulator, by contrast, has its pole sitting exactly
+      <em>on</em> the unit circle (<code>z = 1</code>) — the marginal, "any nonzero constant input grows forever"
+      case this module demonstrates directly. Fixed-point coefficient quantization (8.4's warning callout) is
+      dangerous precisely because rounding a coefficient can nudge a pole from just inside the unit circle to just
+      outside it, without the design ever "looking" unstable in the original, infinite-precision math.</p>`,
+    },
+    { kind: "heading", level: 2, text: "12.8 \u2014 What feedback does to noise" },
+    {
+      kind: "prose",
+      html: `<p>An IIR filter recirculates everything, including its own rounding error. A FIR filter's
+      quantisation noise passes through once; an IIR's goes round and round.</p>
+      <p>For the leaky integrator, with a pole at <code>a = 1 &minus; 2<sup>&minus;K</sup></code>, the noise power
+      is multiplied by <code>1/(1 &minus; a&sup2;)</code>:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">K</th><th style="padding:4px 8px">pole</th>
+          <th style="padding:4px 8px">noise gain</th><th style="padding:4px 8px">in dB</th>
+          <th style="padding:4px 8px">time constant</th></tr>
+        <tr><td style="padding:4px 8px">1</td><td>0.500</td><td>1.33&times;</td><td>1.25 dB</td><td>~2 samples</td></tr>
+        <tr><td style="padding:4px 8px">2</td><td>0.750</td><td>2.29&times;</td><td>3.59 dB</td><td>~4</td></tr>
+        <tr><td style="padding:4px 8px">3</td><td>0.875</td><td>4.27&times;</td><td>6.30 dB</td><td>~8</td></tr>
+        <tr><td style="padding:4px 8px">4</td><td>0.938</td><td>8.26&times;</td><td>9.17 dB</td><td>~16</td></tr>
+        <tr><td style="padding:4px 8px">6</td><td>0.984</td><td>32.3&times;</td><td>15.09 dB</td><td>~64</td></tr>
+      </table>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The smoother you make it, the noisier it gets",
+      html: `<p>Read that as a trade rather than a table. Every step of <code>K</code> doubles the time constant
+      \u2014 more smoothing, which is what you wanted \u2014 and costs roughly 3 dB of dynamic range, because the
+      pole moves closer to the unit circle and the loop holds onto its own rounding error for longer.</p>
+      <p>At <code>K = 6</code> you have given away 15 dB, two and a half bits, to a design that looks from the
+      outside like it merely got gentler.</p>
+      <p style="margin-bottom:0">The fix is the same as everywhere else: carry the state at higher precision than
+      the data. Roughly <code>K/2</code> extra fractional bits on the accumulator recovers almost all of it \u2014
+      and Module 9 says why they must be <em>rounded</em> rather than truncated, because a truncation bias inside
+      a feedback loop does not average away. It accumulates towards a DC offset.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — AXI-Stream source (master)" },
-    { kind: "prose", html: `<p>A free-running counter offered as a stream — advances only when a transfer is actually accepted.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — Stable: the leaky integrator" },
+    { kind: "prose", html: `<p>A genuinely common, multiplier-free 1st-order IIR lowpass filter. The first entity in this course with real
+    feedback — <code>y[n-1]</code> directly used to compute <code>y[n]</code>.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/12-axi4-stream/examples/ex1_axis_counter_source.vhd", note: "On disk at" },
+        { path: "modules/12-iir-filters/examples/ex1_iir_leaky_integrator.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex1_axis_counter_source.vhd (core)",
+      name: "ex1_iir_leaky_integrator.vhd (core)",
       lang: "vhdl",
-      source: `valid_reg <= '1';  -- always has a next value ready to offer
+      source: `diff    <= resize(x_s, DATA_WIDTH+1) - y_reg;
+shifted <= shift_right(diff, SHIFT);
 
-if valid_reg = '1' and m_tready = '1' then
-    count <= count + 1;  -- ONLY advance once actually accepted
-end if;
--- if m_tready='0': count and valid_reg both hold — correct backpressure`,
+process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            y_reg <= (others => '0');
+        else
+            y_reg <= y_reg + shifted;
+        end if;
+    end if;
+end process;`,
     },
-    { kind: "run", exercise: "ex1_axis_source", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — AXI-Stream sink (slave)" },
-    { kind: "prose", html: `<p>Accumulates every value it accepts, deliberately not ready 1 cycle out of every 4 — reusing Module 2's
-    counter wraparound as a genuine feature (periodic backpressure) rather than a bug.</p>` },
+    { kind: "run", exercise: "ex1_iir_leaky", label: "Simulate this example" },
+    {
+      kind: "analysis",
+      exercise: "ex1_iir_leaky",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "iirLeaky", alpha: 0.25 },
+      title: "Your integrator vs the exponential it approximates",
+      caption:
+        "SHIFT=2 means alpha = 1/4, so the ideal response to a step of 100 is " +
+        "25, 43.75, 57.81, 68.36, 76.27. Your hardware produces 25, 43, 57, 67, 75. " +
+        "The testbench calls that a PASS \u2014 correctly, because those ARE the right " +
+        "values for this design. But the gap is real and it is not random: every " +
+        "sample is LOW, because a right shift discards the bits it shifts out rather " +
+        "than rounding. Watch the bias figure: it is negative, and a negative bias " +
+        "is the signature of truncation. Rounding instead of truncating would halve " +
+        "the error and centre it on zero, at the cost of an adder.",
+    },
+    { kind: "heading", level: 2, text: "Example 2 — Unstable: the pure accumulator" },
+    { kind: "prose", html: `<p>The deliberate cautionary counterpart: feedback gain of exactly 1, nothing pulling it back. Deliberately
+    small (5-bit) width so you can watch it wrap around within a handful of cycles.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/12-axi4-stream/examples/ex2_axis_sink_accumulate.vhd", note: "On disk at" },
+        { path: "modules/12-iir-filters/examples/ex2_iir_unstable_accumulator.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex2_axis_sink_accumulate.vhd (core)",
+      name: "ex2_iir_unstable_accumulator.vhd (core)",
       lang: "vhdl",
-      source: `ready_reg <= '0' when pause_count = 3 else '1';
-s_tready  <= ready_reg;
-
-if s_tvalid = '1' and ready_reg = '1' then
-    acc <= acc + resize(unsigned(s_tdata), ACC_WIDTH);
-end if;`,
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            y_reg <= (others => '0');
+        else
+            y_reg <= y_reg + x_s;  -- no resize, no headroom — WILL wrap
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "run", exercise: "ex2_iir_unstable", label: "Simulate this example" },
+    {
+      kind: "analysis",
+      exercise: "ex2_iir_unstable",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "runningSum" },
+      title: "What an accumulator cannot do",
+      caption:
+        "The ideal here is a plain running sum, which for a constant input of 5 " +
+        "climbs forever: 5, 10, 15, 20, 25. Your 5-bit register cannot hold 20. It " +
+        "wraps to -12 and the two traces separate permanently \u2014 not by a " +
+        "rounding error but by a full 32, the width of the number space. This is the " +
+        "one case in the course where the hardware is SUPPOSED to diverge from the " +
+        "model, and seeing the moment it happens is the point. An integrator with no " +
+        "leak has a pole exactly on the unit circle: mathematically marginal, and in " +
+        "fixed point simply unusable without saturation or a bounded input.",
     },
     {
       kind: "callout",
       tone: "note",
-      label: "NOT TESTED IN ISOLATION",
-      html: `Example 2 doesn't have its own standalone testbench — the meaningful test is Example 1 and Example 2 actually
-      connected, which is exactly this module's coursework.`,
+      label: "RUN BOTH, BACK TO BACK",
+      html: `Worth doing deliberately: run Example 1 and Example 2 one after another and watch how differently they behave
+      for a similar constant input — one settles, one grows until it wraps. That contrast is section 12.2's whole
+      point, made visible rather than just asserted.`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Change Example 2's pause pattern from a fixed "1 cycle in 4" to something irregular — e.g. not-ready whenever
-      an internal free-running counter's bit 1 XOR bit 3 is set — and re-run the coursework's connected testbench
-      unmodified. The handshake rule doesn't care how irregular the sink's readiness pattern is; every value the
-      source produces should still be accepted exactly once, regardless of the exact stall pattern used to prove it.`,
+      html: `Try several different values of <code>SHIFT</code> on Example 1 (say 2, 4, and 8) against the same step input,
+      and compare how quickly <code>y</code> approaches the input value in each case. A larger SHIFT means a smaller
+      feedback fraction each cycle — a pole closer to <code>z = 1</code> (see the theory tab) — which should settle
+      noticeably slower. This is the leaky integrator's version of a "time constant," directly tunable by a single
+      generic.`,
+    },
+    { kind: "heading", text: "Beyond five steps: 512 samples of noise", level: 2 },
+    { kind: "prose", html: "<p>The step response above shows the filter converging, and the truncation error reaches about 1.4 LSB over five samples. That is a small sample of a small signal. The interesting question is what the error does over a long run of a signal that uses the whole input range.</p><p>This drives 512 samples of full-scale pseudo-random noise, seeded so the run reproduces exactly.</p>" },
+    {
+      kind: "stimulus",
+      exercise: "stim_m12",
+      file: "modules/12-iir-filters/generated/iir_stim_tb.vhd",
+      entity: "iir_stim_tb",
+      dut: "iir_leaky_integrator",
+      generics: [["DATA_WIDTH", 8], ["SHIFT", 2]],
+      inputWidth: 8,
+      outputWidth: 9,
+      resetPort: "reset",
+      shape: "prbs",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 1,
+      endCycles: 200,
+      seed: 20260808,
+      title: "Drive it with whatever you like",
+      caption:
+        "Change the signal and press GENERATE + RUN. Noise at full scale is the worst case for a truncating IIR, because the rounding error enters the state and influences every sample after it \u2014 watch the bias. Then try a step and compare against the five-sample run above, or a slow sine to see the filter tracking rather than converging.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "About the verdict line",
+      html:
+        "<p>This run reports <em>\u201cFinished, but no PASS/FAIL markers found\u201d</em>, and that is correct rather than a fault. A generated sweep contains no assertions \u2014 it has nothing to compare against, because the whole point is that the ideal answer lives in the analysis below rather than in the testbench. Correctness is still being checked; it is just checked by the panel underneath instead of by <code>report</code> statements.</p>",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m12",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      model: { fn: "iirLeaky", alpha: 0.25 },
+      title: "512 samples instead of ten",
+      caption:
+        "An IIR feeds its own output back, so a truncation error is not a one-off \u2014 it enters the state and influences every sample after it. Compare the bias here with the five-step run above: a systematic downward error, sustained over hundreds of samples, is what a design review means by \u201cthis filter has a DC offset\u201d. Rounding instead of truncating would centre it near zero for the cost of one adder, and that trade is the whole lesson of this module.",
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Connect the Source to the Sink" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Wire Example 1 directly into Example 2 — a genuine point-to-point
-    AXI-Stream connection.</p>` },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Declare three internal signals (tvalid, tready, tdata), then:</p>
-
-<ol>
-      <li>Instantiate <code>axis_counter_source</code>, with its <code>m_tvalid</code>/<code>m_tdata</code> driving
-      your internal signals, and its <code>m_tready</code> driven BY your internal tready signal.</li>
-      <li>Instantiate <code>axis_sink_accumulate</code>, with its <code>s_tvalid</code>/<code>s_tdata</code>
-      driven FROM the same internal signals, and its <code>s_tready</code> output driving your internal tready
-      signal (this is the "flows backward" connection from section 12.6).</li>
-    </ol>` },
+    { kind: "heading", level: 2, text: "Coursework — Saturating Accumulator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Takes Example 2's unstable accumulator and adds saturation,
+    reusing Module 9's saturating-adder technique — now applied inside a feedback loop rather than to two
+    independent inputs.</p>` },
     {
       kind: "callout",
-      tone: "note",
-      label: "WHAT SHOULD HAPPEN",
-      html: `Despite the sink stalling 1 cycle in 4, every value the source produces should still be accepted exactly
-      once — none skipped, none doubled. That's the entire point of the handshake rule: backpressure causes delay,
-      never data loss or duplication.`,
+      tone: "warn",
+      label: "IMPORTANT NUANCE — READ BEFORE STARTING",
+      html: `Saturating this accumulator does <strong>not</strong> make it stable in the true DSP sense. It only prevents
+      the dangerous silent-wraparound glitch from Example 2 — the value gets safely stuck at the rail instead of
+      flipping to a huge value of the opposite sign. A filter that needs genuine stability should still be designed
+      with feedback gain below 1 (like Example 1). Saturation is a safety net, not a design strategy — this
+      exercise is about the technique, not a recommendation to build unstable filters on purpose.`,
     },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Same saturation logic as Module 9's coursework — max/min clamping around a wide sum used only to detect
+    overflow — but now writing back into the feedback register <code>y_reg</code> instead of a plain combinational
+    output. The wide sum (<code>sum_wide</code>, combining the current <code>y_reg</code> and <code>x_in</code>) is
+    given; implement the clamping.</p>` },
     {
       kind: "fileRef",
-      label: "Also needed: both example files (compile all four together)",
       files: [
-        { path: "modules/12-axi4-stream/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/12-axi4-stream/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/12-iir-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/12-iir-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/12-axi4-stream/coursework/coursework_skeleton.vhd",
+      file: "modules/12-iir-filters/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -192,16 +342,16 @@ end if;`,
     {
       kind: "checklist",
       items: [
-        { id: "source", label: "source instantiated and wired correctly" },
-        { id: "sink", label: "sink instantiated and wired correctly" },
-        { id: "tready", label: "tready correctly flows backward (sink to source)" },
-        { id: "testbench", label: "coursework_tb.vhd reports acc_out=15 after the check window" },
+        { id: "normal", label: "in-range accumulation passes through correctly" },
+        { id: "possat", label: "positive overflow correctly saturates to the max value" },
+        { id: "staysat", label: "stays saturated on repeated overflowing input" },
+        { id: "recover", label: "correctly leaves saturation once back in range, and negative saturation also works" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/12-axi4-stream/solutions/coursework_solution.vhd",
+        "modules/12-iir-filters/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
@@ -209,73 +359,86 @@ end if;`,
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Add a <code>TLAST</code> signal to both source and sink: have the source assert it on every 4th accepted
-      transfer (marking a 4-beat "packet"), and have the sink use it to reset its accumulator back to zero the cycle
-      after a TLAST-marked transfer is accepted — turning the running total into a per-packet sum instead of one
-      ever-growing accumulation. This is the theory tab's TLAST concept, made into an actual working piece of RTL.`,
+      html: `Combine this coursework with Example 1: add a genuine feedback-gain-below-1 term (a right-shifted difference,
+      exactly like the leaky integrator) alongside your saturation logic, so the design is BOTH genuinely stable
+      (by construction, per the theory tab's pole discussion) AND protected against any transient fixed-point
+      overflow on the way there. Confirm both properties hold — settles to a steady value for a constant input, and
+      never wraps even with an aggressively large input step.`,
     },
   ],
 
   quiz: [
     {
-      q: "What is the core AXI4-Stream transfer rule?",
+      q: "What is the defining structural difference between an IIR filter and a FIR filter?",
       options: [
-        "A transfer happens whenever TVALID is high, regardless of TREADY",
-        "A transfer happens on any clock cycle where BOTH TVALID and TREADY are high simultaneously",
-        "A transfer happens whenever TDATA changes value",
-        "A transfer happens once per clock cycle unconditionally",
+        "IIR filters use multipliers; FIR filters never do",
+        "An IIR filter's output depends on past OUTPUTS (feedback), not just past inputs — a FIR filter only ever looks at past inputs",
+        "IIR filters can only be 1st-order; FIR filters can be any order",
+        "There's no real structural difference, just different names for the same thing",
       ],
       correct: 1,
     },
     {
-      q: "What must a source do when TREADY is low?",
+      q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
       options: [
-        "Drop the current data and wait for new data to arrive",
-        "Hold TDATA and TVALID stable — never advance or lower TVALID — until TREADY goes high and the transfer completes",
-        "Immediately lower TVALID until it's ready to try again",
-        "Nothing specific — TREADY has no effect on the source's behavior",
+        "Because it uses a multiplier instead of a shift",
+        "Because its feedback 'gain' (the effect of y[n-1] on y[n]) is strictly less than 1 — a right-shift always shrinks the difference between x and y",
+        "Because DATA_WIDTH is set to 8 bits specifically",
+        "Convergence isn't actually guaranteed — it depends on the specific input values",
       ],
       correct: 1,
     },
     {
-      q: "Why must TVALID never depend combinationally on TREADY?",
+      q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
       options: [
-        "It's purely a style convention with no real consequence",
-        "Whether a source HAS valid data and whether the destination happens to be ready are logically independent facts — conflating them is a well-known source of real protocol bugs",
-        "VHDL syntax doesn't allow TVALID to be combinational at all",
-        "TREADY is always allowed to depend on TVALID, so the reverse must also always be true",
+        "They compute genuinely different mathematical results",
+        "DF-II restructures the computation so the feedforward and feedback paths can share a single delay line, needing fewer registers than DF-I's separate delay lines for the same filter order",
+        "DF-I is only for FIR filters; DF-II is only for IIR filters",
+        "There's no difference — the names are interchangeable",
       ],
       correct: 1,
     },
     {
-      q: "In AXI-Stream naming convention, what does the 's_' prefix mean?",
+      q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 11's FIR filters could?",
       options: [
-        "'Slave' — an interface receiving data from upstream",
-        "'Source' — an interface sending data downstream",
-        "'Synchronous' — as opposed to an asynchronous interface",
-        "'Signed' — indicating the data is signed rather than unsigned",
+        "IIR filters don't actually need any rounding at all",
+        "y[n-1] is a genuinely stored register value that feeds back into the NEXT calculation, so it must already be at its final width before that happens — there isn't a single 'end' the way there is for a one-shot FIR sum",
+        "Rounding is illegal inside any process with feedback, as a VHDL language rule",
+        "This only matters for Direct Form II, never Direct Form I",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
+      options: [
+        "It does make it fully stable — saturation and stability are the same thing",
+        "Saturation only prevents the dangerous wraparound glitch by clamping at the rails; it doesn't address the underlying issue that feedback gain of 1 has nothing pulling the value back toward a settled value",
+        "Saturating logic is not synthesizable, so it wouldn't work on real hardware anyway",
+        "Saturation actually makes instability worse, not better",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
+      options: [
+        "Every pole of its transfer function lies strictly inside the unit circle (magnitude < 1)",
+        "It has no zeros at all",
+        "All its coefficients are positive",
+        "It uses Direct Form II rather than Direct Form I",
       ],
       correct: 0,
     },
     {
-      q: "When wiring a master interface to a slave interface, which signal flows in the OPPOSITE direction from the data itself?",
+      q: "You increase K in the leaky integrator from 2 to 6 to get more smoothing. What else changes?",
       options: [
-        "TDATA",
-        "TVALID",
-        "TREADY",
-        "TLAST",
+        "Nothing but the time constant",
+        "The noise gain rises from 2.3x to 32x — about 11.5 dB of dynamic range given away, because the pole moves nearer the unit circle and the loop holds its own rounding error longer",
+        "The filter becomes unstable",
+        "The DC gain increases proportionally",
       ],
-      correct: 2,
-    },
-    {
-      q: "(Stretch) What does the TLAST signal add to a plain AXI4-Stream connection?",
-      options: [
-        "It marks the final beat of a packet, turning an otherwise endless stream into discrete, framed transfers",
-        "It replaces the need for TREADY entirely",
-        "It indicates which byte lanes of TDATA are valid on a given beat",
-        "It specifies the clock frequency of the interface",
-      ],
-      correct: 0,
+      correct: 1,
+      explain:
+        "The fix is extra fractional bits on the state, ROUNDED not truncated — a truncation bias inside a feedback loop accumulates towards a DC offset rather than averaging away.",
     },
   ],
 };

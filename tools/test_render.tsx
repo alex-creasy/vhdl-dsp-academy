@@ -180,7 +180,7 @@ mounts("AnalysisPanel (no waveform yet)",
 
 mounts("StimulusPanel (helper offline)",
   <StimulusPanel
-    exercise="stim_m07" file="modules/07-fir-filters/generated/fir_stim_tb.vhd"
+    exercise="stim_m11" file="modules/11-fir-filters/generated/fir_stim_tb.vhd"
     entity="fir_stim_tb" dut="fir_generic" generics={[["NUM_TAPS", 3]]}
     clockPort="clk" inputPort="x_in" inputWidth={8}
     outputPort="y_out" outputWidth={14}
@@ -192,7 +192,7 @@ mounts("StimulusPanel (helper offline)",
 // the degenerate case where all but one sample is zero.
 mounts("StimulusPanel (noise)",
   <StimulusPanel
-    exercise="stim_m08" file="modules/08-iir-filters/generated/iir_stim_tb.vhd"
+    exercise="stim_m12" file="modules/12-iir-filters/generated/iir_stim_tb.vhd"
     entity="iir_stim_tb" dut="iir_leaky_integrator" generics={[]}
     clockPort="clk" inputPort="x_in" inputWidth={8}
     outputPort="y_out" outputWidth={9} resetPort="reset"
@@ -202,7 +202,7 @@ mounts("StimulusPanel (noise)",
   />, /seed/);
 mounts("StimulusPanel (impulse — one non-zero sample)",
   <StimulusPanel
-    exercise="stim_m07" file="modules/07-fir-filters/generated/fir_stim_tb.vhd"
+    exercise="stim_m11" file="modules/11-fir-filters/generated/fir_stim_tb.vhd"
     entity="fir_stim_tb" dut="fir_generic" generics={[]}
     clockPort="clk" inputPort="x_in" inputWidth={8}
     outputPort="y_out" outputWidth={14}

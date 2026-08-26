@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 27 — The Build Flow: Synthesis, Timing & Constraints
+   Module 27 — GPIO Interfacing
 
-   Taught as concepts rather than run, deliberately. The app cannot
-   synthesise anything and does not pretend to; what it can do is make
-   the stages, the constraints and the arithmetic of slack legible, so
-   that a real Vivado run stops being opaque.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,232 +12,243 @@ import type { ModuleInput } from "../schema.ts";
 const M27: ModuleInput = {
   id: "m27",
   index: 27,
-  group: "FPGA FUNDAMENTALS",
-  title: "The Build Flow: Synthesis, Timing & Constraints",
-  tagline:
-    "What happens between your VHDL and a configured chip — and why the tool cannot check your timing until you tell it what a clock is.",
+  group: "EMBEDDED INTERFACES",
+  title: "GPIO Interfacing",
+  tagline: "The interface every embedded project touches first — and the one that quietly needs Module 22's synchronizer every single time.",
 
   theory: [
-    { kind: "heading", level: 2, text: "27.1 — Four stages, four different questions" },
-    {
-      kind: "prose",
-      html: `<p>Everything this course has run so far is <em>simulation</em>: does this compute the right value?
-      The build flow asks a different question — will this fit, and will it be fast enough on a real device? — and
-      it answers it in four stages, each deciding something the previous one deliberately left open.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "buildFlow",
-      config: {},
-      title: "Click each stage",
-      caption:
-        "Synthesis decides WHAT logic you need. Implementation decides WHERE it goes and how it is wired — which is where delay is actually determined. Only then are the timing numbers real.",
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "Why post-synthesis timing estimates are not to be trusted",
-      html: `<p>Synthesis knows what logic exists but not where it will sit, so it guesses routing delay. On a
-      lightly-filled device those guesses are optimistic and on a congested one they are wildly optimistic. A design
-      that "meets timing after synthesis" and fails after implementation has not regressed — it has simply been
-      measured properly for the first time.</p>`,
-    },
-    { kind: "heading", level: 2, text: "27.2 — The tool knows nothing about your clock" },
-    {
-      kind: "prose",
-      html: `<p>This is the single most surprising thing about the flow. Your VHDL says <code>rising_edge(clk)</code>
-      hundreds of times, and the tool still does not know how fast <code>clk</code> runs. Nothing in the language
-      expresses a frequency.</p>
-      <p>You tell it in a <strong>constraints file</strong> — <code>.xdc</code> for Vivado:</p>`,
-    },
+    { kind: "heading", level: 2, text: "27.1 — What a GPIO pin actually is" },
+    { kind: "prose", html: `<p>A <strong>GPIO</strong> (General-Purpose I/O) pin is a physical FPGA/microcontroller pin that software or RTL
+    can configure, per-pin, as either an <strong>output</strong> (the chip drives it) or an <strong>input</strong>
+    (something external drives it, and the chip reads it back). Three pieces make this work: a <strong>direction
+    register</strong> choosing output-or-input per pin, a <strong>data-out register</strong> holding what to drive
+    when configured as output, and — for inputs — a way to read the physical pin's actual level back into the
+    design.</p>` },
+    { kind: "heading", level: 2, text: "27.2 — The tri-state trick, and why it needs a resolved type" },
+    { kind: "prose", html: `<p>A single physical wire can't be driven by two different sources at once without contention — so an output
+    that's currently configured as an input must actively stop driving, not just "drive whatever." VHDL's answer is
+    the <code>'Z'</code> (high-impedance) value:</p>` },
     {
       kind: "code",
-      name: "constraints.xdc",
-      lang: "tcl",
-      source: `# A 100 MHz clock on a pin. Without this line, timing analysis
-# has nothing to analyse.
-create_clock -period 10.000 -name sys_clk [get_ports clk]
-
-# Which physical pin, and what I/O standard that bank uses.
-set_property PACKAGE_PIN K17      [get_ports clk]
-set_property IOSTANDARD  LVCMOS33 [get_ports clk]`,
-      caption:
-        "An unconstrained design does not fail timing. It reports nothing, which reads like success.",
+      name: "tristate.vhd",
+      lang: "vhdl",
+      source: `pin(i) <= data_out(i) when dir(i) = '1' else 'Z';`,
     },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "An unconstrained design always passes",
-      html: `<p>With no <code>create_clock</code>, static timing analysis has no paths to check, so it reports no
-      violations. That is not the same as meeting timing — it is the same as not having looked. Plenty of designs
-      have shipped on the strength of a clean report that was clean because it was empty.</p>`,
-    },
-    { kind: "heading", level: 2, text: "27.3 — Clocks on an FPGA" },
-    {
-      kind: "prose",
-      html: `<p>A clock arrives on a pin from an external oscillator. From there it usually goes through an
-      <strong>MMCM</strong> or <strong>PLL</strong> — a hard block that multiplies and divides it — and then onto a
-      <strong>global clock buffer</strong> (BUFG), which drives the dedicated low-skew network described in
-      Module 26.</p>
-      <p>Clocks made by the MMCM are <em>derived</em>, and the tool knows their relationship to the source
-      automatically. Clocks made any other way are not, and that distinction matters enormously.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Never divide a clock in fabric",
-      html: `<p>Writing <code>if rising_edge(clk) then slow_clk &lt;= not slow_clk;</code> produces a signal that
-      toggles. It is not a clock: it does not travel on the clock network, it arrives at different flip-flops at
-      noticeably different times, and every register it drives becomes a separate clock domain with all of Module
-      11's hazards.</p>
-      <p>Use a <strong>clock enable</strong> instead — one clock everywhere, and a strobe that is high one cycle in
-      N. Every flip-flop has an enable input already, so it costs nothing. This module's example and coursework are
-      exactly that pattern, and it is worth noticing that the wrong version <em>simulates perfectly</em>.</p>`,
-    },
-    { kind: "heading", level: 2, text: "27.4 — Timing analysis is one subtraction" },
-    {
-      kind: "prose",
-      html: `<p>Static timing analysis sounds forbidding and is arithmetic. For each path from one flip-flop to the
-      next:</p>
-      <ul>
-        <li><strong>Arrival time</strong> — when the data actually shows up: clock-to-Q of the launching
-        flip-flop, plus logic delay, plus routing delay.</li>
-        <li><strong>Required time</strong> — when it must be there by: the clock period, minus the capturing
-        flip-flop's setup time.</li>
-        <li><strong>Slack</strong> = required − arrival.</li>
-      </ul>
-      <p>Positive slack is margin. Negative slack is what "failing timing" means. The tool does this for every path
-      and reports the worst, which is the <strong>WNS</strong> (worst negative slack) you will see quoted.</p>`,
-    },
+    { kind: "prose", html: `<p>This only works because <code>std_logic</code> is a <strong>resolved</strong> type — VHDL knows how to
+    combine a <code>'Z'</code> from one driver with a real driven value from somewhere else into one sensible
+    result. That resolution function is exactly what makes a shared, bidirectional <code>inout</code> port possible
+    at all; an unresolved type could never support more than one driver.</p>` },
     {
       kind: "viz",
-      viz: "timingSlack",
+      viz: "debounceFilter",
       config: {},
-      title: "Drag the sliders until it fails",
-      caption:
-        "Raise the logic delay or shorten the clock period and watch slack go negative. Notice there is no simulation here and no stimulus — timing analysis never runs your design, it only adds up delays.",
+      title: "INTERACTIVE — CLICK TO BOUNCE, WATCH THE FILTER RESYNC",
+      caption: "Click the noisy button rapidly (simulating mechanical bounce). The stability counter resets on every change; only once it's held steady long enough does clean_out actually move.",
     },
+    { kind: "heading", level: 2, text: "27.3 — Every GPIO input needs Module 22's synchronizer" },
+    { kind: "prose", html: `<p>Whatever is physically connected to an input pin — a button, a sensor, another chip — has no relationship to
+    this design's clock whatsoever. That is <em>exactly</em> the clock-domain-crossing problem Module 22 covered,
+    and the fix is identical: every raw input pin goes through a <strong>double-flop synchronizer</strong> before
+    anything downstream is allowed to look at it. This isn't a special GPIO-specific technique — it's Module 22's
+    lesson, applied to the single most common place it actually shows up in a real design.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "This is why pipelining works",
-      html: `<p>Module 6 said that splitting a long combinational path with a register buys clock frequency. Here is
-      the mechanism: fewer levels of logic between two flip-flops means a smaller arrival time, which means more
-      slack, which means the period can be shortened until slack returns to zero. Pipelining does not make the work
-      faster — it makes each <em>step</em> shorter, and the clock is limited by the longest step.</p>`,
+      label: "FOUNDATIONS: WHY A DIGITAL PIN NEEDS \"DEBOUNCING\" AT ALL",
+      html: `A mechanical switch or button doesn't transition cleanly the instant you press it — physically, the metal
+      contacts bounce apart and together several times over a few milliseconds before settling. Electrically, that
+      bounce looks exactly like several extremely fast button presses in a row. An edge-triggered design (Section
+      17.4) reacting to every one of those bounces would count one physical press as several — a real, common bug
+      the first time anyone wires a button to an FPGA. Debouncing (Example 2) is simply "wait until it's stopped
+      moving before believing it," implemented as a stability counter that resets on every change.`,
     },
-    { kind: "heading", level: 2, text: "27.5 — Hold time, and why it is a different kind of problem" },
-    {
-      kind: "prose",
-      html: `<p>Setup asks whether data arrives <em>early enough</em>. <strong>Hold</strong> asks whether it stays
-      stable <em>long enough after</em> the edge — whether the new value raced through and corrupted the capture.</p>
-      <p>The asymmetry is worth knowing: setup violations are fixed by slowing the clock, and hold violations are
-      not. Hold is independent of clock period, so a hold violation at 100 MHz is still there at 10 MHz. On modern
-      FPGAs the tools fix hold automatically by inserting routing delay, and if you ever see one that they could
-      not fix, the cause is almost always a clock domain crossing you have not told them about.</p>`,
-    },
-    { kind: "heading", level: 2, text: "27.6 — Constraining a clock domain crossing" },
-    {
-      kind: "prose",
-      html: `<p>Module 11 built a two-flip-flop synchroniser and argued it is the correct way to move a signal
-      between clock domains. It is. But the timing tool does not know that.</p>
-      <p>What the tool sees is a path from a register on clock A to a register on clock B, with no defined
-      relationship between the two clocks. It will either compute a meaningless requirement from their arbitrary
-      alignment and report enormous negative slack, or — worse — try to <em>fix</em> it, and in doing so undermine
-      the very structure that makes the synchroniser work.</p>`,
-    },
+    { kind: "heading", level: 2, text: "27.4 — Debouncing: waiting for stability, not for time to pass" },
+    { kind: "prose", html: `<p>The debounce filter tracks how many consecutive cycles the input has held the <em>same</em> value. Any
+    change resets that count to zero; only once the count reaches a threshold does the filtered output actually
+    move. Bounces simply keep restarting the count — they never get the chance to accumulate enough stable cycles
+    to matter.</p>` },
     {
       kind: "code",
-      name: "the constraints that go with Module 11's synchroniser",
-      lang: "tcl",
-      source: `# "These two clocks are unrelated. Do not analyse paths between
-#  them, and do not try to fix what you find."
-set_clock_groups -asynchronous \\
-    -group [get_clocks sys_clk] -group [get_clocks rx_clk]
-
-# For a data bus crossed with a handshake, bound the skew instead of
-# ignoring it entirely: the bits must arrive within one destination
-# period of each other, even though the paths are not synchronous.
-set_max_delay -datapath_only 8.000 \\
-    -from [get_cells cdc_src_reg*] -to [get_cells cdc_dst_reg*]`,
-      caption:
-        "ASYNC_REG on the synchroniser flip-flops is the third piece: it tells placement to put them adjacent, which maximises the time available for metastability to settle.",
+      name: "debounce_filter.vhd (core)",
+      lang: "vhdl",
+      source: `if noisy_in /= last_sample then
+    counter <= 0;                  -- changed — restart the stability count
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;        -- still stable, keep counting
+else
+    clean_reg <= noisy_in;          -- stable for long enough — accept it
+end if;
+last_sample <= noisy_in;`,
+    },
+    { kind: "heading", level: 2, text: "27.5 — Reacting to an edge, not a level" },
+    { kind: "prose", html: `<p>A "press to toggle" button (the pattern this module's coursework builds) shouldn't react to the debounced
+    <em>level</em> — it should react to the debounced <em>rising edge</em>, exactly once per physical press. That
+    needs one more register remembering last cycle's clean value, so the current cycle can compare against it:</p>` },
+    {
+      kind: "code",
+      name: "edge_detect.vhd",
+      lang: "vhdl",
+      source: `if clean_button = '1' and prev_clean = '0' then   -- a genuine 0->1 transition
+    led_reg <= not led_reg;
+end if;
+prev_clean <= clean_button;                          -- always update, for next cycle's comparison`,
+    },
+    { kind: "prose", html: `<p>Miss the <code>prev_clean</code> update, or get the comparison backwards, and a held-down button either
+    never toggles or toggles every single cycle it's held — a good design to trace through by hand once, since the
+    same edge-detection shape reappears constantly in real RTL.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — REAL DEBOUNCE TIMESCALES, AND WHY THIS MATTERS FOR BUTTONS SPECIFICALLY",
+      html: `Real mechanical bounce typically settles within 1–20 ms, depending on the switch. At a 100 MHz clock, that's
+      roughly 100,000–2,000,000 cycles — <code>DEBOUNCE_CYCLES</code> would be set accordingly, nowhere near this
+      module's teaching value of 4. Sensors and other chip-to-chip GPIO connections generally don't need debouncing
+      at all (an electrical signal from another IC doesn't "bounce" the way a mechanical switch does) — debouncing
+      is specifically a human-interface concern, for buttons and switches a person physically operates.`,
+    },
+    { kind: "heading", level: 2, text: "27.6 — What this module doesn't cover" },
+    { kind: "prose", html: `<p>Real GPIO controllers add per-pin <strong>interrupt</strong> generation (flagging a CPU the instant a pin
+    changes, rather than requiring it to poll), <strong>pull-up/pull-down</strong> configuration (weak internal
+    resistors defining an input's default level when nothing external is driving it), and often a memory-mapped
+    register interface so software can configure direction and read/write data without custom RTL at all. This
+    module's examples cover the RTL fundamentals underneath all of that.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — GPIO ON A ZYNQ ULTRASCALE+ DEVICE SPECIFICALLY",
+      html: `On the Zynq UltraScale+ this course targets, "GPIO" usually means the PS (Processing System) GPIO
+      peripheral, configured and driven largely by software running on the ARM cores, or the PL (Programmable
+      Logic) side's <code>axi_gpio</code> IP core, which wraps essentially this exact direction/data-out/
+      synchronized-data-in structure behind an AXI4-Lite register interface (a simpler, address-based cousin of
+      Module 23's AXI4-Stream). Recognizing that <code>axi_gpio</code>'s internals are just this module's structure,
+      dressed up with a register map, is genuinely useful the first time you open its datasheet.`,
     },
     {
       kind: "callout",
       tone: "warn",
-      label: "A correct synchroniser plus no constraint is still a bug",
-      html: `<p>This is the part that is genuinely hard to discover on your own. The RTL is right, the simulation is
-      right, and the design can still fail on hardware because the tools were never told the two clocks are
-      unrelated — so they optimised, retimed or reported across a boundary that exists only in your head.</p>
-      <p>Module 11 taught the circuit. This is the other half, and neither is sufficient alone.</p>`,
-    },
-    { kind: "heading", level: 2, text: "27.7 — Reading a utilisation report" },
-    {
-      kind: "prose",
-      html: `<p>The other output of a build is what it cost. LUTs, flip-flops, block RAMs, DSP blocks — each with a
-      count and a percentage of what the part has.</p>
-      <p>The number that surprises people is that these run out <em>independently</em>. A filter that uses every
-      DSP block on the device while leaving 90% of the LUTs idle does not fit, and the fix is not a bigger part but
-      a different architecture — Module 15's resource sharing, trading cycles for multipliers. Utilisation is not a
-      score. It is a map of which resource you have run out of first.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Take Module 7's generic FIR into Vivado, add a <code>create_clock</code> with a 10 ns period, and
-      run synthesis and implementation. Look at the DSP count and the WNS. Then set the period to 4 ns and run it
-      again. Somewhere between those two the design stops closing, and finding where — and seeing which path the
-      report blames — is worth more than any amount of reading about it.</p>`,
+      label: "The tri-state testbench trap, and it caught this course",
+      html: `<p>In VHDL, a process that assigns a signal <em>anywhere</em> drives it <em>everywhere</em> \u2014 for
+      the whole simulation, from time zero, not just at the moment the assignment runs.</p>
+      <p>That is fatal on a resolved bus. A testbench that drives <code>pin</code> during an input test also holds
+      a driver on it during an output test, and until its first assignment executes that driver sits at its
+      default value of <code>'U'</code>. <code>'U'</code> dominates <code>std_logic</code> resolution, so the pin
+      reads <code>'U'</code> while the DUT is confidently driving <code>'1'</code> and <code>'0'</code> onto
+      it.</p>
+      <p>This module's own worked example had exactly that bug, undetected, from the day it was written. It
+      reported a broken DUT. The DUT was fine; the testbench was holding the bus at <code>'U'</code>.</p>
+      <p style="margin-bottom:0">Two ways to avoid it, and the second is better. Initialise the signal to
+      <code>'Z'</code> so the driver starts released \u2014 or, as Module 29's I2C testbenches do, keep the
+      testbench's contribution in a <em>separate</em> signal defaulting to <code>'Z'</code> and tie it to the bus
+      with a concurrent assignment. The second makes "who is driving what" visible in the declarations rather
+      than buried in process order.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A counter with a clock enable" },
+    { kind: "heading", level: 2, text: "Example 1 — GPIO Port (direction, tri-state, synchronizer)" },
+    { kind: "prose", html: `<p>A generic-width GPIO port: per-bit direction control, tri-state output driving, and a double-flop
+    synchronizer on every input read-back.</p>` },
     {
-      kind: "prose",
-      html: `<p>The right way to make something happen slowly. One clock, an enable that is high one cycle in four,
-      and a counter that advances only on those cycles.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/27-gpio-interfacing/examples/ex1_gpio_port.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/27-build-flow/examples/ex1_enabled_counter.vhd" },
-    { kind: "run", exercise: "ex1_enabled_counter", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_gpio_port.vhd (core)",
+      lang: "vhdl",
+      source: `gen_tristate: for i in 0 to WIDTH-1 generate
+    pin(i) <= data_out(i) when dir(i) = '1' else 'Z';
+end generate gen_tristate;
+
+-- Module 22's double-flop synchronizer, applied to every GPIO input:
+sync1 <= pin;    -- stage 1: may be metastable if pin just changed
+sync2 <= sync1;  -- stage 2: settled, safe to use`,
+    },
+    { kind: "run", exercise: "ex1_gpio_port", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "The version you must not write",
-      html: `<p><code>if rising_edge(slow_clk)</code>, where <code>slow_clk</code> was made by a toggling flip-flop,
-      simulates <em>identically to this</em>. Every testbench passes. The difference appears only in the placed
-      design, as clock skew, as a domain the tools were never told about, and as timing reports that describe a
-      clock nobody declared. It is the same shape as Module 22's block-RAM inference and Module 26's LUT depth: a
-      correctness question that simulation cannot see.</p>`,
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `Two independent checks: with every pin an output, the physical pin follows <code>data_out</code> immediately
+      (a plain concurrent assignment, no clock involved); with every pin an input, the testbench drives the pin
+      directly and confirms <code>data_in_sync</code> reflects it exactly 2 clock edges later — the synchronizer's
+      known latency.`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — Debounce Filter" },
+    { kind: "prose", html: `<p>Filters a "bouncy" input down to a clean, stable signal by requiring a value to hold steady for
+    <code>DEBOUNCE_CYCLES</code> consecutive cycles before accepting it.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/27-gpio-interfacing/examples/ex2_debounce.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_debounce.vhd (core)",
+      lang: "vhdl",
+      source: `if noisy_in /= last_sample then
+    counter <= 0;
+elsif counter < DEBOUNCE_CYCLES - 1 then
+    counter <= counter + 1;
+else
+    clean_reg <= noisy_in;
+end if;`,
+    },
+    { kind: "run", exercise: "ex2_debounce", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It feeds a hand/Python-verified bouncy sequence (several 0/1 toggles before settling high) and checks
+      <code>clean_out</code> against the exact expected trace, cycle by cycle — it must stay low until the input
+      has been stable for 4 full cycles, then hold high with no further chatter.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Lower <code>DEBOUNCE_CYCLES</code> to 2 and re-run Example 2's testbench unmodified. Trace by hand which
+      specific bounce in the sequence would now falsely register as "stable" that didn't before — a concrete way to
+      see that this generic is a genuine correctness/responsiveness trade-off, not an arbitrary tuning knob.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — generate the enable" },
+    { kind: "heading", level: 2, text: "Coursework — Debounced Button Toggles an LED" },
+    { kind: "prose", html: `<p><strong>Target time: ~25 minutes.</strong> Example 2's debounce filter is already instantiated for you —
+    your job is the genuinely new piece: detecting the debounced signal's rising <em>edge</em> and toggling an
+    output register exactly once per clean press.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Declare <code>prev_clean</code> and <code>led_reg</code> signals (both std_logic, default '0').</li>
+      <li>In a clocked process: on reset, clear both to '0'.</li>
+      <li>Otherwise: if <code>clean_button='1' and prev_clean='0'</code> (a genuine rising edge), toggle
+      <code>led_reg</code>.</li>
+      <li>Always update <code>prev_clean <= clean_button</code>, every cycle, so the next comparison has something
+      to check against.</li>
+      <li><code>led_out <= led_reg</code>.</li>
+    </ol>` },
     {
-      kind: "prose",
-      html: `<p>Produce a strobe that is high for exactly one clock in every <code>DIV</code>. Every real FPGA design
-      contains one of these, usually several.</p>`,
+      kind: "callout",
+      tone: "note",
+      label: "WHAT SHOULD HAPPEN",
+      html: `Every clean button press flips the LED exactly once — no matter how many times the raw, bouncy input
+      actually toggled getting there, and regardless of how long the button is then held.`,
     },
-    { kind: "heading", level: 3, text: "Spec" },
     {
-      kind: "prose",
-      html: `<ol>
-        <li><code>tick</code> defaults to <code>'0'</code> every cycle — it is a one-clock strobe, and leaving it
-        high makes everything downstream advance every clock.</li>
-        <li>Count <code>0 … DIV-1</code> and wrap.</li>
-        <li>Raise <code>tick</code> on the single cycle that completes each group. There are <code>DIV</code>
-        candidates and one right answer; the obvious two differ in whether the first tick lands after
-        <code>DIV</code> clocks or after <code>DIV-1</code>.</li>
-      </ol>
-      <p>The testbench checks the strobe width, the spacing between ticks, and the total over 200 clocks — because
-      an off-by-one still ticks, still looks periodic, and is simply the wrong rate.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/27-gpio-interfacing/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/27-gpio-interfacing/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/27-gpio-interfacing/examples/ex2_debounce.vhd", note: "Also needed: (the debounce_filter component)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/27-build-flow/coursework/coursework_skeleton.vhd",
+      file: "modules/27-gpio-interfacing/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -246,94 +257,102 @@ set_max_delay -datapath_only 8.000 \\
     {
       kind: "checklist",
       items: [
-        { id: "stages", label: "I can say what synthesis decides and what implementation decides, and why timing is only real after the second" },
-        { id: "constraints", label: "I understand that an unconstrained design reports no timing violations because there is nothing to check" },
-        { id: "slack", label: "I can compute slack as required minus arrival, and say what makes each term bigger or smaller" },
-        { id: "hold", label: "I can explain why slowing the clock fixes setup violations but not hold violations" },
-        { id: "cdc_con", label: "I can explain why a correct synchroniser still needs a constraint, and roughly what that constraint says" },
-        { id: "enable", label: "I use clock enables rather than divided clocks, and can say what goes wrong otherwise" },
-        { id: "tick", label: "My tick generator passes all three checks" },
+        { id: "signals", label: "prev_clean and led_reg declared" },
+        { id: "reset", label: "reset clears both to '0'" },
+        { id: "edge", label: "toggles led_reg only on a genuine 0->1 edge of clean_button" },
+        { id: "update", label: "prev_clean updates every cycle, unconditionally" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>Six lines. The only decision is which cycle of the group raises <code>tick</code> — and the
-      testbench's spacing check is what tells you whether you chose the same one it did.</p>`,
-      files: ["modules/27-build-flow/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/27-gpio-interfacing/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "What this module deliberately does not do",
-      html: `<p>It does not synthesise anything. The app runs a simulator, and a synthesis flow would need a target
-      device, constraint files, runs measured in minutes rather than seconds, and results that mean nothing on a
-      different part. Rather than fake that, this module makes the concepts legible so a real Vivado run stops being
-      opaque — and the stretch task above is where you go and get the actual numbers.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Extend your toggle logic into a 2-bit counter instead of a single toggle bit (cycling 00 → 01 → 10 → 11 → 00
+      on each clean press instead of just flipping one bit) — a "press to cycle through 4 modes" pattern, common on
+      real hardware (think a device with a single mode button cycling through display modes). The edge-detection
+      half of your logic doesn't need to change at all; only what happens on a detected edge does.`,
     },
   ],
 
   quiz: [
     {
-      q: "What does implementation decide that synthesis does not?",
+      q: "What makes the tri-state trick `pin(i) <= data_out(i) when dir(i)='1' else 'Z';` actually work?",
       options: [
-        "Which logic functions the design needs",
-        "Which PHYSICAL LUT, block RAM and DSP each piece lands on, and which wires connect them — which is where delay is actually determined",
-        "Whether the VHDL is syntactically valid",
-        "The clock frequency",
+        "std_logic_vector always defaults unused pins to 'Z' automatically",
+        "std_logic is a RESOLVED type — VHDL knows how to combine a 'Z' from one driver with a real driven value from another into one sensible result, enabling a shared bidirectional pin",
+        "It only works in testbenches, never in synthesizable RTL",
+        "'Z' is treated identically to '0' by all downstream logic",
       ],
       correct: 1,
     },
     {
-      q: "A design with no create_clock constraint reports zero timing violations. What does that mean?",
+      q: "Why does every GPIO input need a double-flop synchronizer, per this module's theory?",
       options: [
-        "It comfortably meets timing",
-        "Timing analysis had no clock to analyse, so it checked nothing — a clean report because it is empty, not because the design is fast",
-        "The clock is being inferred automatically from the VHDL",
-        "The design is purely combinational",
+        "It's an FPGA vendor requirement with no functional purpose",
+        "Whatever drives an input pin has no relationship to this design's clock — exactly Module 22's clock-domain-crossing problem, applied to the single most common place it shows up in practice",
+        "It's only needed if the input changes faster than once per second",
+        "Only output pins need synchronization, never inputs",
       ],
       correct: 1,
     },
     {
-      q: "Slack is:",
+      q: "In the debounce filter, what causes the stability counter to reset to 0?",
       options: [
-        "The difference between the fastest and slowest path",
-        "Required time minus arrival time — how much margin a path has, computed by adding up delays with no simulation involved",
-        "The percentage of the device that is unused",
-        "The clock period divided by the number of logic levels",
+        "A fixed timer, regardless of the input's behaviour",
+        "The input changing value from what was seen last cycle (`noisy_in /= last_sample`) — any change restarts the stability count from scratch",
+        "The counter never resets once started",
+        "Pressing the reset button on the FPGA board",
       ],
       correct: 1,
     },
     {
-      q: "Why does slowing the clock fix setup violations but not hold violations?",
+      q: "Why does a 'press to toggle' button need to detect an EDGE rather than just react to the debounced LEVEL?",
       options: [
-        "Hold violations are always caused by bad RTL",
-        "Setup is about arriving before the next edge, so a longer period helps; hold is about staying stable after the current edge, which is independent of the period entirely",
-        "Hold time only applies to block RAM",
-        "It does fix both, just more slowly",
+        "Levels can't be read in VHDL, only edges",
+        "Reacting to the level directly would toggle continuously every cycle the button is held down, rather than exactly once per physical press",
+        "There's no difference — level and edge detection produce identical behaviour",
+        "Edge detection is required by the VHDL-2008 standard for all sequential logic",
       ],
       correct: 1,
     },
     {
-      q: "Why does a correct two-flip-flop synchroniser still need a timing constraint?",
+      q: "What does `prev_clean <= clean_button;` (updated every cycle, unconditionally) actually provide?",
       options: [
-        "It doesn't — correct RTL is sufficient",
-        "The tool sees a path between two clocks with no declared relationship, and will either report meaningless negative slack or try to 'fix' it, undermining the structure that makes it work",
-        "To reserve the ASYNC_REG primitives",
-        "Because synchronisers cannot be simulated",
+        "It has no functional purpose, just a style convention",
+        "A one-cycle-old copy of the clean signal, so the NEXT cycle's edge check (`clean='1' and prev_clean='0'`) has something valid to compare against",
+        "It resets the debounce counter",
+        "It directly drives the physical output pin",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) This module's DEBOUNCE_CYCLES teaching value is 4. Why would a real design targeting a mechanical switch use a much larger value (e.g. 1-2 million, at 100MHz)?",
+      options: [
+        "Larger values are always better with no downside",
+        "Real mechanical bounce settles over 1-20ms, which is on the order of 100,000-2,000,000 cycles at 100MHz — the teaching value of 4 is chosen purely to keep a testbench's sequence short and hand-traceable",
+        "VHDL requires DEBOUNCE_CYCLES to be at least 1 million",
+        "A larger value makes the design use fewer FPGA resources",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Your testbench drives a tri-state `pin` during an input test. The output test then fails with the pin reading 'U'. Why?",
+      options: [
+        "The DUT's tri-state assignment is wrong",
+        "A process that assigns a signal anywhere drives it everywhere, from time zero — so the testbench holds a driver on the pin during the output test too, and an uninitialised driver sits at 'U', which dominates std_logic resolution",
+        "'U' means the signal was never declared",
+        "The synchronizer hasn't settled yet",
       ],
       correct: 1,
       explain:
-        "Module 11 taught the circuit; this is the other half. Neither is sufficient alone, and the missing half fails only on hardware.",
-    },
-    {
-      q: "Why use a clock enable rather than a divided clock?",
-      options: [
-        "It uses fewer flip-flops",
-        "A fabric-divided clock is a signal that toggles: no dedicated clock network, real skew, and every register on it becomes a separate clock domain — and the wrong version simulates identically to the right one",
-        "Divided clocks are not supported in VHDL",
-        "It makes the design run faster",
-      ],
-      correct: 1,
+        "This module's own example had exactly this bug from the day it was written. Initialise the signal to 'Z', or keep the testbench's contribution in a separate 'Z'-defaulted signal as M29's I2C testbenches do.",
     },
   ],
 };

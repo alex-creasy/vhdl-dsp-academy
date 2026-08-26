@@ -65,7 +65,7 @@ interface Stub {
   title: string;
 }
 
-// Nothing pending: M21, the last roadmap entry, is built.
+// Nothing pending: M33, the last roadmap entry, is built.
 const PENDING: Stub[] = [];
 
 const STUBS: Module[] = PENDING.map((s) => ({
@@ -98,7 +98,7 @@ export const GROUP_ORDER: ModuleGroup[] = [
   "FPGA FUNDAMENTALS",
   "FOUNDATIONS",
   // Memory sits between the language foundations and the DSP work
-  // because M09 and M15 both assume it. Added as a new group rather than
+  // because M13 and M32 both assume it. Added as a new group rather than
   // renumbering: module ids appear in exercises.json, in 56 exercise
   // keys, in generated file paths and in saved progress, and reordering
   // for tidiness is not worth migrating all of that.

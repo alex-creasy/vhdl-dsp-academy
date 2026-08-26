@@ -9,13 +9,13 @@
    DOM. That had two costs:
 
      1. Bugs that types would have caught. wireChecklist() hardcoded
-        Module 1's four checklist item names and applied them to every
+        Module 3's four checklist item names and applied them to every
         module, so 19 of 20 modules could never be marked complete. The
         item names existed only inside HTML strings, so nothing could
         check them against anything.
 
      2. No fault isolation. All 20 modules lived in one 408 KB file, so
-        a single unbalanced backtick in Module 14's prose was a syntax
+        a single unbalanced backtick in Module 25's prose was a syntax
         error that blanked the entire app.
 
    Here, anything with semantics is data. Prose stays as HTML because
@@ -36,7 +36,7 @@ const Slug = z
   .min(1)
   .regex(/^[a-z0-9_-]+$/, "must be lowercase alphanumeric, _ or - only");
 
-/** A repo-relative path to a real file, e.g. modules/01-.../ex1.vhd */
+/** A repo-relative path to a real file, e.g. modules/03-.../ex1.vhd */
 const RepoPath = z
   .string()
   .min(1)

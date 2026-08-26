@@ -58,7 +58,7 @@ interface Exercise {
  * mismatch as a PROBLEM it would cry wolf on three of the eight blocks
  * permanently, and the one time it found a genuine caption error it
  * would look like more of the same. Three of these read a skeleton:
- * coursework_m09, stim_m09 and stim_m15.
+ * coursework_m13, stim_m13 and stim_m32.
  */
 function isSkeleton(ex: Exercise): boolean {
   return (ex.files ?? []).some((f) => f.includes("skeleton"));
@@ -72,9 +72,9 @@ const EXERCISES: Record<string, Exercise> = JSON.parse(
  *
  * "not simulated yet" names the exercise KEY, which is the one thing that
  * does not appear anywhere in the UI. Knowing you need `ex1_iir_leaky`
- * does not tell you it lives under M08 -> Examples, and guessing wrong
- * costs a minute of simulation each time -- I sent someone to M08 ->
- * Coursework, which contains none of the three exercises M08's analysis
+ * does not tell you it lives under M12 -> Examples, and guessing wrong
+ * costs a minute of simulation each time -- I sent someone to M12 ->
+ * Coursework, which contains none of the three exercises M12's analysis
  * blocks read. So derive the location from the content and print it.
  */
 interface Where { module: string; index: number; title: string; tab: string; kind: string; }
@@ -274,7 +274,7 @@ if (checked === 0 && skipped === 0) {
   console.log("Nothing left to check that does not need your coursework.");
 } else if (checked === 0) {
   console.log(`No simulations to check (${skipped} block(s) waiting).`);
-  // One line per PLACE, not per block: three of M08's blocks live on the
+  // One line per PLACE, not per block: three of M12's blocks live on the
   // same page, and listing them separately makes four clicks look like
   // eight.
   const seen = new Set<string>();

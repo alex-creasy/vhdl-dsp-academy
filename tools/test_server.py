@@ -361,7 +361,7 @@ def test_save_endpoint():
     """
     print("\n[11] /api/save allowlist")
 
-    target = "modules/01-combinational-logic/examples/ex2_mux4to1.vhd"
+    target = "modules/03-combinational-logic/examples/ex2_mux4to1.vhd"
     full = os.path.join(ROOT, target)
     backup = full + ".orig"
     original = open(full, encoding="utf-8").read()
@@ -389,7 +389,7 @@ def test_save_endpoint():
              {"key": "ex2_mux4to1", "file": "/etc/passwd", "content": "x"}),
             ("file from a different exercise",
              {"key": "ex2_mux4to1",
-              "file": "modules/02-sequential-logic/coursework/coursework_tb.vhd",
+              "file": "modules/04-sequential-logic/coursework/coursework_tb.vhd",
               "content": "-- x"}),
             ("a real file the exercise doesn't list",
              {"key": "ex2_mux4to1", "file": "visuals.js", "content": "x"}),
@@ -467,7 +467,7 @@ def test_backend_selection_and_scripts():
     ws = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ws)
 
-    entry = {"files": ["modules/01-combinational-logic/examples/ex2_mux4to1.vhd"],
+    entry = {"files": ["modules/03-combinational-logic/examples/ex2_mux4to1.vhd"],
              "top": "mux4to1_tb", "snapshot": "mux4to1_sim"}
 
     print("\n[6] backend selection")
@@ -560,7 +560,7 @@ def test_backend_selection_and_scripts():
         ws.IS_WINDOWS = orig_win
 
     print("\n[9] VCD capture is opt-in")
-    # Regression: VCD used to be written on EVERY run. Module 7's FIR
+    # Regression: VCD used to be written on EVERY run. Module 11's FIR
     # testbench then produced a 202 MB file on a plain pass/fail run,
     # which filled .sim_work and -- because that folder sits in a synced
     # OneDrive directory -- left the next elaboration unable to open its
@@ -731,7 +731,7 @@ def test_progress_endpoint():
         check("...with an empty module map", body.get("modules") == {})
         check("...and no savedAt", body.get("savedAt") is None)
 
-        st, body = post_to("/api/progress", {"modules": {"m07": {"theory": True}}})
+        st, body = post_to("/api/progress", {"modules": {"m11": {"theory": True}}})
         check("POST accepts a module map", st == 200 and body.get("ok") is True)
         check("...reports what it wrote", body.get("modules") == 1)
         check("...and stamps a time", bool(body.get("savedAt")))
@@ -740,7 +740,7 @@ def test_progress_endpoint():
         with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
             body = json.load(r)
         check("GET returns what was POSTed",
-              body.get("modules", {}).get("m07", {}).get("theory") is True)
+              body.get("modules", {}).get("m11", {}).get("theory") is True)
 
         # Shape validation: anything that isn't a module map is refused
         # rather than written, because the file it would replace is the
@@ -755,15 +755,15 @@ def test_progress_endpoint():
         with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
             body = json.load(r)
         check("a rejected write left the good file intact",
-              body.get("modules", {}).get("m07", {}).get("theory") is True)
+              body.get("modules", {}).get("m11", {}).get("theory") is True)
 
         # Overwriting is the normal path -- every save replaces the file.
-        st, body = post_to("/api/progress", {"modules": {"m01": {}, "m02": {}}})
+        st, body = post_to("/api/progress", {"modules": {"m03": {}, "m04": {}}})
         check("overwrite succeeds", st == 200)
         with urllib.request.urlopen(BASE + "/api/progress", timeout=10) as r:
             body = json.load(r)
         check("...and fully replaces, not merges",
-              "m07" not in body.get("modules", {}))
+              "m11" not in body.get("modules", {}))
 
         # No temp file should survive a successful write.
         check("no .tmp left behind", not os.path.exists(path + ".tmp"))
@@ -804,7 +804,7 @@ def test_manifest_reload():
         data = json.loads(original.decode("utf-8"))
         data["zz_reload_probe"] = {
             "module": "01", "label": "probe",
-            "files": ["modules/01-combinational-logic/examples/ex1_and_gate.vhd"],
+            "files": ["modules/03-combinational-logic/examples/ex1_and_gate.vhd"],
             "top": "nope_tb", "snapshot": "zz_probe",
         }
         with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -831,7 +831,7 @@ def test_manifest_reload():
         with urllib.request.urlopen(BASE + "/api/exercises", timeout=10) as r:
             during = json.load(r)
         check("a broken manifest keeps the last good copy",
-              "coursework_m01" in during)
+              "coursework_m03" in during)
     finally:
         with open(path, "wb") as f:
             f.write(original)
@@ -1016,7 +1016,7 @@ def test_stimulus_verdict():
     long input through a design so the analysis panel has something to
     measure, and correctness is checked by the module's own testbench.
     So they emit no PASS lines, and the first full sweep that got as far
-    as them reported stim_m07 and stim_m08 as failures on a run where
+    as them reported stim_m11 and stim_m12 as failures on a run where
     nothing was wrong. The manifest tag is what distinguishes "produced
     no verdict because there is nothing to check" from "produced no
     verdict and something is broken", and both halves matter: the first
@@ -1054,7 +1054,7 @@ def test_stimulus_verdict():
     data = json.load(open(os.path.join(ROOT, "exercises.json"), encoding="utf-8"))
     tagged = {k for k, e in data.items() if e.get("kind") == "stimulus"}
     check("the four generated sweeps are tagged",
-          tagged == {"stim_m07", "stim_m08", "stim_m09", "stim_m15"},
+          tagged == {"stim_m11", "stim_m12", "stim_m13", "stim_m32"},
           "got %r" % sorted(tagged))
 
 
@@ -1113,7 +1113,7 @@ def main():
             check("rejects %s" % name, "error" in r)
 
         print("\n[4] request body cannot override what gets run")
-        r = post({"key": "coursework_m01",
+        r = post({"key": "coursework_m03",
                   "files": ["/etc/passwd"], "top": "$(whoami)", "cmd": "id"})
         check("top comes from registry", r.get("top") == "ripple_adder4_tb",
               "got %r" % r.get("top"))
@@ -1129,7 +1129,7 @@ def main():
         test_manifest_reload()
 
         print("\n[5] verdict parsing")
-        r = post({"key": "coursework_m01"})
+        r = post({"key": "coursework_m03"})
         # Before anything else: did OUR toolchain run? On Windows the
         # extensionless mocks were invisible to cmd.exe and the real
         # Vivado answered instead, against a skeleton with its logic
@@ -1150,7 +1150,7 @@ def main():
             time.sleep(0.25)
             if get_status("/api/ping") == 200:
                 break
-        r = post({"key": "coursework_m01"})
+        r = post({"key": "coursework_m03"})
         check("fail verdict", r.get("verdict") == "fail", "got %r" % r.get("verdict"))
         check("counts fails", r.get("fails", 0) >= 1, "got %r" % r.get("fails"))
 
@@ -1164,7 +1164,7 @@ def main():
             time.sleep(0.25)
             if get_status("/api/ping") == 200:
                 break
-        r = post({"key": "coursework_m01"})
+        r = post({"key": "coursework_m03"})
         check("error verdict on tool failure",
               r.get("verdict") in ("fail", "error"), "got %r" % r.get("verdict"))
 

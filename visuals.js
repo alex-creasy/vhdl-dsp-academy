@@ -1114,7 +1114,7 @@ VIZ_RENDERERS.cicDecimate = function (root, cfg) {
       marks: [3, 7, 11].filter(c => c <= t).map(c => ({ cycle: c, label: "decimate", color: VIZ_COLORS.high })),
     }) + `<div class="viz-note">
       ${t < 0 ? `Press PLAY. Input arrives every cycle; output is only <b>valid</b> once every R=${R} cycles.` :
-        `The integrator accumulates every single cycle without bound — on its own that's Module 8's "unstable"
+        `The integrator accumulates every single cycle without bound — on its own that's Module 12's "unstable"
          accumulator. The comb stage subtracts the previous decimated total, which brings it back down.
          ${groups.length ? `Completed outputs so far are just plain sums of ${R} inputs: ${groups.join(" &nbsp;·&nbsp; ")}
          — the <b>boxcar equivalence</b>, exactly as the theory predicts.` : ""}`}
@@ -1598,7 +1598,7 @@ VIZ_RENDERERS.pulseShape = function (root, cfg) {
     ],
   }) + `<div class="viz-note">
     <span style="color:${VIZ_COLORS.faint}">Dashed</span>: raw symbols, jumping instantly between +100 and −100.
-    <span style="color:${VIZ_COLORS.high}">Solid</span>: the same stream through Module 7's <code>[1,2,1]</code> FIR.
+    <span style="color:${VIZ_COLORS.high}">Solid</span>: the same stream through Module 11's <code>[1,2,1]</code> FIR.
     Those instantaneous edges are what spread energy across many frequencies and spill outside the allocated
     channel — smoothing them is the entire job of pulse shaping. Real systems use a raised-cosine shape chosen to
     also satisfy the Nyquist ISI criterion, but the mechanism is exactly this.
@@ -1645,13 +1645,13 @@ VIZ_RENDERERS.resourceShare = function (root, cfg) {
     wrap.innerHTML = `
       <div class="viz-compare">
         <div class="viz-compare-col">
-          <div class="viz-compare-title" style="color:${VIZ_COLORS.warn}">PARALLEL (Module 7)</div>
+          <div class="viz-compare-title" style="color:${VIZ_COLORS.warn}">PARALLEL (Module 11)</div>
           <div class="viz-mulrow">${par}</div>
           <div class="viz-compare-out">y = <b>${t >= 0 ? total : "—"}</b></div>
           <div class="viz-compare-cost">${N} multipliers &middot; <b>1 cycle</b> per result</div>
         </div>
         <div class="viz-compare-col">
-          <div class="viz-compare-title" style="color:${VIZ_COLORS.high}">RESOURCE-SHARED (Module 15)</div>
+          <div class="viz-compare-title" style="color:${VIZ_COLORS.high}">RESOURCE-SHARED (Module 32)</div>
           <div class="viz-mulrow">${shared}</div>
           <div class="viz-fsmstate">FSM state: <b>${stateName}</b> &nbsp;·&nbsp; accumulator: <b>${t >= 0 ? acc : 0}</b></div>
           <div class="viz-compare-out">y = <b>${t >= N ? total : "—"}</b></div>
@@ -2240,9 +2240,9 @@ VIZ_RENDERERS.fpgaFabric = function (root, cfg) {
     clb:  ["CLB — configurable logic block",
            "Slices of LUTs and flip-flops. Everything you write that isn't memory or a multiplier ends up here. The bulk of the die."],
     bram: ["Block RAM column",
-           "Dedicated memory, typically 36 kbit each, arranged in columns. Module 22's synchronous RAM lands here — if the tool recognises the shape you wrote."],
+           "Dedicated memory, typically 36 kbit each, arranged in columns. Module 7's synchronous RAM lands here — if the tool recognises the shape you wrote."],
     dsp:  ["DSP column",
-           "Hard multiply-accumulate blocks. Module 6's MAC and Module 7's filter taps use these. Far faster and smaller than a multiplier built from LUTs."],
+           "Hard multiply-accumulate blocks. Module 10's MAC and Module 11's filter taps use these. Far faster and smaller than a multiplier built from LUTs."],
     io:   ["I/O bank",
            "Pins are grouped into banks, and every pin in a bank shares one supply voltage. That is why a bank can't mix 1.8 V and 3.3 V signalling — a constraint that shapes real board design."],
     clk:  ["Clock region",
@@ -2731,7 +2731,7 @@ VIZ_RENDERERS.twiddleWheel = function (root, cfg) {
         ${(re === 1 || re === -1 || Math.abs(re) < 1e-9)
           ? `<b style="color:${VIZ_COLORS.high}">This one is free.</b> It lands exactly on an axis, so it is
              1, -1, j or -j — no multiplier, just wiring and a sign. At N=4 <em>every</em> twiddle is like
-             this, which is why Module 28's 4-point FFT needs no multiplier at all.`
+             this, which is why Module 16's 4-point FFT needs no multiplier at all.`
           : `This one is a real multiplication: ${re.toFixed(4)} and ${im.toFixed(4)} are irrational, have to be
              quantised to fixed-point constants, and cost DSP blocks. Slide to k=0 or k=${N / 4} to find the
              free ones.`}
@@ -3365,7 +3365,7 @@ VIZ_RENDERERS.butterflyStep = function (root, cfg) {
        serves two outputs.` },
     { hi: ["grow"], text: `<b>And there is the bit growth.</b> |A| and |W&middot;B| can each be full scale and
        point the same way, so an output can be twice either input. One extra bit, every stage, log2(N) in
-       total — the number Module 30 has to deal with.` },
+       total — the number Module 18 has to deal with.` },
   ];
 
   const wrap = document.createElement("div");
@@ -3454,7 +3454,7 @@ VIZ_RENDERERS.fftArchitectures = function (root, cfg) {
         colour: VIZ_COLORS.clk,
         note: `One butterfly and a ${N.toLocaleString()}-word memory, reused
                ${totalBflies.toLocaleString()} times. Smallest by a wide margin and slowest by the same margin.
-               This is Module 15's resource sharing at industrial scale, and it brings Module 15's problem with
+               This is Module 32's resource sharing at industrial scale, and it brings Module 32's problem with
                it: nearly all the design effort goes into the address generator, not the arithmetic.`,
       },
     ];
@@ -3500,7 +3500,7 @@ VIZ_RENDERERS.fftArchitectures = function (root, cfg) {
           algorithm requires. You are choosing where to spend, not how much.
           ${a.mem > 0
             ? ` This one also needs ${a.mem.toLocaleString()} words of storage — at 16-bit complex that is
-               ${((a.mem * 32) / 8 / 1024).toFixed(1)} kB, which is block RAM, which is Module 22.`
+               ${((a.mem * 32) / 8 / 1024).toFixed(1)} kB, which is block RAM, which is Module 7.`
             : ""}
         </div>
       </div>`;
@@ -3578,7 +3578,7 @@ VIZ_RENDERERS.twiddleRom = function (root, cfg) {
         ${s.why}
         <div style="margin-top:8px;color:${VIZ_COLORS.dim}">
           Everything recovered rather than stored costs a sign flip or a swap — an inverter and some wiring, the
-          same currency as Module 28's twiddle by −j and its bit reversal. The price is address arithmetic and a
+          same currency as Module 16's twiddle by −j and its bit reversal. The price is address arithmetic and a
           harder time convincing yourself it is right, which is why plenty of real cores stop at the quarter.
         </div>
       </div>`;
@@ -3807,7 +3807,7 @@ VIZ_RENDERERS.filterDesign = function (root, cfg) {
         <div style="margin-top:8px">
           ${win === 0
             ? `<b style="color:${VIZ_COLORS.bad}">No window</b> means truncating the sinc abruptly, which IS a
-               rectangular window — and Module 30 says exactly what that does. The ripple in the passband and the
+               rectangular window — and Module 18 says exactly what that does. The ripple in the passband and the
                poor stopband are the same -13 dB sidelobes, seen from the other side.`
             : `The window has bought stopband attenuation and paid for it in transition width. Switch to
                rectangular and back to watch the trade.`}
@@ -3942,7 +3942,7 @@ VIZ_RENDERERS.noiseBudget = function (root, cfg) {
 };
 
 /* ------------------------------------------------------------------
-   decimationAlias — M32.
+   decimationAlias — M20.
    Why a decimator needs its filter, shown as the same signal coming
    back as a different one.
 
@@ -3957,7 +3957,7 @@ VIZ_RENDERERS.decimationAlias = function (root, cfg) {
   let filtered = false;
 
   // A half-band lowpass, cutoff fs/4. Odd taps, every other one zero
-  // apart from the centre -- the coincidence M32.3 is about.
+  // apart from the centre -- the coincidence M20.3 is about.
   const H = [-0.0207, 0, 0.0703, 0, -0.1719, 0, 0.6221, 1.0, 0.6221,
              0, -0.1719, 0, 0.0703, 0, -0.0207];
   const HSUM = H.reduce((a, b) => a + b, 0);
@@ -4037,7 +4037,7 @@ VIZ_RENDERERS.decimationAlias = function (root, cfg) {
 };
 
 /* ------------------------------------------------------------------
-   barkerCorrelator — M33.
+   barkerCorrelator — M21.
    Why a Barker code, and not just any code.
 
    Sliding a length-7 Barker sequence against a stream containing it

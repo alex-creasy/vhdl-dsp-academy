@@ -1,9 +1,10 @@
 /* ============================================================
-   Module 22 — Memory, ROM & FIFOs
+   Module 22 — Clock Domain Crossing
 
-   Written after the Stage 4 syllabus review, which found that M09 and
-   M15 both quietly assume the reader can infer block RAM and build a
-   FIFO, and nothing in the course had taught either.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -11,202 +12,216 @@ import type { ModuleInput } from "../schema.ts";
 const M22: ModuleInput = {
   id: "m22",
   index: 22,
-  group: "BUILDING BLOCKS",
-  title: "Memory, ROM & FIFOs",
-  tagline:
-    "Where the data waits. Inferring block RAM, computing a table instead of typing it, and the one question every FIFO has to answer.",
+  group: "INTEGRATION",
+  title: "Clock Domain Crossing",
+  tagline: "Every module so far assumed one clock. Real designs rarely have just one — this is how you safely move a signal between clocks that don't share a common edge.",
 
   theory: [
-    { kind: "heading", level: 2, text: "22.1 — Memory is a shape, not a keyword" },
+    { kind: "heading", level: 2, text: "22.1 — Why this suddenly matters" },
+    { kind: "prose", html: `<p>Every entity built in this course so far — every register, every FSM, every filter — assumed a single clock
+    domain throughout. Real designs usually don't get that luxury: an ADC running at its own clock, a processing
+    pipeline at another, an AXI or PCIe interface at a third. Any signal crossing between clocks that don't share a
+    known, fixed phase relationship needs explicit handling, or you risk <strong>metastability</strong>.</p>` },
+    { kind: "heading", level: 2, text: "22.2 — What metastability actually is" },
+    { kind: "prose", html: `<p>A flip-flop has a <strong>setup time</strong> and <strong>hold time</strong> — a narrow window around the
+    clock edge during which its input must stay stable, or its behaviour isn't guaranteed. If a signal changes
+    inside that window (which is exactly what happens when a signal crosses from an unrelated clock domain, since
+    there's no guarantee it won't), the flip-flop's output can briefly settle into an unstable voltage between '0'
+    and '1' — <strong>metastability</strong> — before eventually resolving to a valid logic level, usually quickly,
+    but not on any guaranteed schedule.</p>` },
     {
-      kind: "prose",
-      html: `<p>There is no <code>ram</code> keyword in VHDL. You write an array signal and a clocked process, and the
-      synthesiser decides whether that becomes a block RAM, a distributed RAM built from LUTs, or a pile of ordinary
-      flip-flops. It decides by <strong>pattern matching</strong> — recognising a shape it knows how to map — and it
-      does not tell you when it fails to recognise one.</p>
-      <p>That makes memory unlike everything else in this course so far. An adder that synthesises badly is a little
-      slower. An array that misses block-RAM inference can cost a hundred times the area, and the simulation is
-      <em>bit-for-bit identical either way</em>. There is no testbench you can write that catches it.</p>`,
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: A PHYSICAL PICTURE OF METASTABILITY",
+      html: `A useful (if imperfect) mental image: balancing a ball exactly on top of a knife-edge ridge. Nudge it slightly
+      to either side and it rolls decisively down to one stable resting point or the other — but land it precisely
+      on the peak, and it can teeter there for an unpredictable amount of time before finally committing to a side.
+      A flip-flop sampling a signal that changes right during its setup/hold window is in an analogous situation
+      electrically: it's being asked to "decide" 0 or 1 at the exact moment there isn't yet a clear answer. It
+      virtually always resolves to a valid level well before the next stage needs it — the entire point of the
+      double-flop synchronizer (11.3) is giving it that extra clock period of "settling time" before anything
+      downstream depends on the result.`,
     },
     {
       kind: "callout",
       tone: "warn",
-      label: "The rule that matters",
-      html: `<p>The read must happen <strong>inside</strong> the clocked process. Block RAM has no asynchronous read
-      port — none, on any FPGA family. Move the read outside the process and you have asked for something the
-      hardware cannot do, so the tool builds it out of logic instead and says nothing louder than a line in a
-      report you probably didn't open.</p>`,
+      label: "AN HONEST LIMITATION OF EVERYTHING IN THIS MODULE",
+      html: `Metastability is a genuinely <strong>analog</strong> phenomenon — a real voltage settling behaviour on real
+      silicon. Digital RTL simulation models every register as an ideal, instantaneous device with no such state.
+      This means <strong>no testbench in this module can demonstrate metastability protection</strong> — only the
+      logical/structural correctness of the circuits that provide it. The actual protection synchronizers give you
+      is a hardware-level statistical guarantee (an extremely low, well-characterized failure probability per
+      transfer), verified through silicon characteristics and timing analysis, not through simulation. Worth
+      knowing this clearly rather than assuming a passing testbench means more than it does.`,
     },
-    { kind: "heading", level: 2, text: "22.2 — The latency is the feature" },
+    { kind: "heading", level: 2, text: "22.3 — The double-flop synchronizer" },
+    { kind: "prose", html: `<p>The standard technique for a single-bit <strong>level</strong> signal: two flip-flops in series, both
+    clocked by the destination domain, with <strong>no combinational logic between them</strong>. The first flop may
+    go metastable; by the time the second flop samples it — one full clock period later — it has almost certainly
+    resolved to a clean '0' or '1'. That "no logic between them" rule is crucial: any combinational logic sampling a
+    still-metastable value could produce different, inconsistent results on different downstream paths, defeating
+    the entire point.</p>` },
     {
-      kind: "prose",
-      html: `<p>Because the read is registered, data arrives <strong>one clock after</strong> the address. Every
-      beginner tries to optimise this away and it cannot be done: that register <em>is</em> the block RAM's output
-      stage. It is not overhead around the memory, it is part of the memory.</p>
-      <p>What this really costs you is a change in how you write everything downstream. An address computed this
-      cycle produces data next cycle, so any logic that consumes it must be pipelined to match — which is Module
-      6's lesson arriving from a completely different direction, and the reason M06 sits before this one.</p>`,
+      kind: "viz",
+      viz: "cdcSync",
+      config: {},
+      title: "ANIMATED — A SIGNAL CROSSING CLOCK DOMAINS",
+      caption: "async_in changes whenever its own domain feels like it — including right at clk_dst's edge. Stage 1 absorbs that risk; stage 2 samples a full clock period later, by which point it has resolved. Note the honest caveat: simulation can show you the structure, never the metastability itself.",
     },
+    { kind: "heading", level: 2, text: "22.4 — Why a plain double-flop isn't enough for a pulse" },
+    { kind: "prose", html: `<p>A single-cycle <strong>pulse</strong> is a genuinely different problem: if that one source-domain cycle
+    simply doesn't line up with when the destination clock happens to sample it, the pulse can be missed entirely —
+    silently, with no error, no warning. The standard fix: don't send the pulse itself — <strong>toggle</strong> a
+    bit every time the source event occurs (a level, which can't be "missed" the way a narrow pulse can), double-flop
+    <em>that</em> toggle bit across domains, then detect a <strong>change</strong> in the synchronized copy to
+    regenerate a clean pulse on the destination side. This module's Example 2 is exactly this pattern.</p>` },
+    { kind: "heading", level: 2, text: "22.5 — Multi-bit data: why double-flopping each bit independently fails" },
+    { kind: "prose", html: `<p>If you naively double-flop every bit of a multi-bit bus independently, different bits can resolve on
+    different cycles relative to when the source actually updated the whole bus — producing a genuinely garbled
+    mix of old and new bits that never existed as a real value on either side. This is the <strong>bus coherency
+    problem</strong>, and it's why multi-bit CDC needs a different technique: either a <strong>handshake</strong>
+    (this module's coursework) that only samples data once both sides have agreed it's stable, or (for continuously
+    updating values like FIFO pointers) <strong>Gray coding</strong> — a numbering scheme where only one bit ever
+    changes between consecutive values, so even if bits resolve on slightly different cycles, the result is
+    guaranteed to be either the old or the new value, never a spurious third one. Gray coding is the standard
+    technique behind async FIFOs specifically — worth knowing the name and the idea, even though building a full
+    async FIFO is beyond this module's coursework.</p>` },
+    { kind: "heading", level: 2, text: "22.6 — A handshake, built from pieces you already trust" },
+    { kind: "prose", html: `<p>This module's coursework builds a minimal round-trip request/acknowledge handshake by reusing the
+    already-verified double-flop synchronizer <strong>twice</strong> — once per direction — exactly Module 3's
+    half_adder/full_adder structural composition style, applied to a genuinely new problem.</p>` },
     {
-      kind: "code",
-      name: "the shape that infers block RAM",
-      lang: "vhdl",
-      source: `process (clk)
-begin
-    if rising_edge(clk) then
-        if we = '1' then
-            ram(to_integer(unsigned(addr))) <= din;
-        end if;
-        dout <= ram(to_integer(unsigned(addr)));   -- INSIDE the process
-    end if;
-end process;`,
-      caption:
-        "Move that last line outside the process and it still simulates perfectly, still passes every testbench, and no longer fits in a block RAM.",
-    },
-    { kind: "heading", level: 2, text: "22.3 — Read-first, write-first, and collisions" },
-    {
-      kind: "prose",
-      html: `<p>When a write and a read hit the same address on the same edge, what does the read return? The code
-      above returns the <strong>old</strong> contents, because the read statement sees <code>ram</code> as it was
-      when the process started. That is <em>read-first</em>. Swapping the order of the two statements gives you
-      <em>write-first</em> instead, returning the value just written.</p>
-      <p>Both are real block RAM modes and both are correct designs. What is not correct is not knowing which one
-      you built. A FIFO that goes empty-then-immediately-written is exactly the collision case, and the two modes
-      differ by one sample of stale data at precisely the moment it matters most.</p>`,
-    },
-    { kind: "heading", level: 2, text: "22.4 — Compute the table, don't type it" },
-    {
-      kind: "prose",
-      html: `<p>Module 13's DDS needs a sine table. You could paste 64 numbers into an array. Instead, write a
-      function that fills the array and let it run during <strong>elaboration</strong> — before simulation starts,
-      before synthesis maps anything.</p>
-      <p>This is a genuinely surprising capability the first time you meet it: <code>ieee.math_real</code>, with
-      real <code>sin()</code> and <code>MATH_PI</code>, is available to compute constants even though none of it is
-      synthesisable as running logic. VHDL draws a hard line between "evaluated once while building" and "evaluated
-      every clock", and never announces which side of it you are on.</p>`,
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — MTBF, ASYNC_REG, AND WHEN 2 FLOPS ISN'T ENOUGH",
+      html: `<p style="margin-bottom:10px;">The "virtually certain to have resolved" language in 11.3 has a precise,
+      quantifiable form: a synchronizer's reliability is characterized by its <strong>Mean Time Between Failures
+      (MTBF)</strong> — the average time before a metastable event fails to resolve within the available settling
+      window. MTBF depends on clock frequency, the crossing signal's toggle rate, and the specific flip-flop's
+      silicon characteristics; real designs sometimes use a 3-flop (or deeper) synchronizer chain specifically to
+      push MTBF from "very good" to "effectively never fails across the product's lifetime," at the cost of one
+      extra cycle of latency per stage added.</p>
+      <p style="margin-bottom:0;"><strong>A Vivado-specific practical note:</strong> synchronizer registers need an
+      <code>ASYNC_REG</code> attribute set in the constraints, telling the synthesis and place-and-route tools to
+      keep the synchronizer flops physically close together and exempt from ordinary timing analysis between them
+      (since by design, that path is expected to sometimes violate setup/hold — that's the entire premise of CDC).
+      Without it, the tools might "optimize" your carefully-built synchronizer in ways that break the very property
+      it exists to provide.</p>`,
     },
     {
       kind: "callout",
       tone: "note",
-      label: "Scale by 2^(N-1) - 1",
-      html: `<p>Two's complement reaches -128 but only +127 in eight bits. Scaling a sine by 128 clips every
-      positive peak and leaves the negative ones alone, which builds a small DC offset into the table — and a DC
-      offset in an oscillator is a spur you will spend an afternoon hunting.</p>`,
-    },
-    { kind: "heading", level: 2, text: "22.5 — The question every FIFO has to answer" },
-    {
-      kind: "prose",
-      html: `<p>A FIFO is a memory with two pointers: one where the next item goes, one where the next item comes
-      from. Writing advances one, reading advances the other, and both wrap around.</p>
-      <p>Now the problem. When the FIFO is <strong>empty</strong>, the two pointers are equal. When it is
-      <strong>full</strong>, the write pointer has wrapped all the way round and the two pointers are…
-      equal. The pointers alone cannot tell the two apart, and they are the two conditions you least want to
-      confuse: mistaking full for empty overwrites unread data, and mistaking empty for full deadlocks.</p>
-      <p>There are two standard answers. Carry an explicit <strong>count</strong> of occupancy, which is what the
-      coursework does because it is the easiest to reason about. Or make the pointers <strong>one bit wider</strong>
-      than the address space and compare the extra bit: equal pointers with matching top bits means empty, equal
-      pointers with differing top bits means full. The second is what you will see in production code, and it is
-      cheaper — but only once you believe the first.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "fifoPointers",
-      config: { depth: 8 },
-      title: "Fill it, drain it, and watch the pointers meet twice",
-      caption:
-        "Press WRITE eight times: the write pointer travels all the way round and lands back on the read pointer. Now press READ eight times: they meet again, in the same place, meaning the opposite thing. The count in the middle is the only thing that distinguishes them. WRITE + READ on the same edge is the case the coursework's last check exists for \u2014 both pointers advance and the count does not move.",
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Once your count-based FIFO passes, rewrite it with the extra-pointer-bit trick and no count at all.
-      The same testbench should pass unmodified. If it doesn't, the failing check will almost certainly be the
-      simultaneous read-and-write one.</p>`,
+      label: "The other half of this lives in Module 2",
+      html: `<p><code>ASYNC_REG</code> is one of three things a crossing needs from the constraints file, and the
+      other two matter just as much. The tool still sees a path between two clocks whose relationship you have never
+      declared, so it either computes a meaningless requirement from their arbitrary alignment and reports enormous
+      negative slack, or tries to <em>fix</em> what it finds. <code>set_clock_groups -asynchronous</code> tells it
+      the clocks are unrelated; <code>set_max_delay -datapath_only</code> bounds the skew on a multi-bit crossing
+      without demanding synchronous behaviour.</p>
+      <p style="margin-bottom:0;">This is the awkward part of CDC: the circuits on this page are correct, they
+      simulate correctly, and they can still fail on hardware because of a file that contains no VHDL at all.
+      Module 2 covers that file.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A synchronous RAM" },
+    { kind: "heading", level: 2, text: "Example 1 — Double-flop synchronizer" },
+    { kind: "prose", html: `<p>The fundamental building block: two registers in series, destination-clocked, nothing between them.</p>` },
     {
-      kind: "prose",
-      html: `<p>Sixteen words of eight bits, written in the shape a synthesiser recognises. The testbench checks the
-      two things that catch people out: the one-cycle read latency, and read-first behaviour on a collision.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/22-memory-fifos/examples/ex1_sync_ram.vhd" },
-    { kind: "code", file: "modules/22-memory-fifos/examples/ex1_sync_ram_tb.vhd" },
-    { kind: "run", exercise: "ex1_sync_ram", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_sync_2ff.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk_dst)
+begin
+    if rising_edge(clk_dst) then
+        stage1 <= async_in;  -- may briefly go metastable in real hardware
+        stage2 <= stage1;    -- by now, virtually certain to have resolved
+    end if;
+end process;
+
+sync_out <= stage2;`,
+    },
+    { kind: "run", exercise: "ex1_sync_2ff", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Pulse synchronizer (toggle + edge detect)" },
+    { kind: "prose", html: `<p>Solves the "pulse might be missed" problem from section 22.4, built directly on top of Example 1's
+    structure.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/22-clock-domain-crossing/examples/ex2_pulse_sync.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_pulse_sync.vhd (core)",
+      lang: "vhdl",
+      source: `-- source domain: toggle on every pulse
+if pulse_in = '1' then
+    toggle_reg <= not toggle_reg;
+end if;
+
+-- destination domain: double-flop the toggle bit, then detect a change
+sync1 <= toggle_reg;
+sync2 <= sync1;
+sync2_delayed <= sync2;
+
+pulse_out <= sync2 xor sync2_delayed;`,
+    },
+    { kind: "run", exercise: "ex2_pulse_sync", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "Read the testbench's timing carefully",
-      html: `<p>Notice that the stimulus presents an address, waits an edge, and only <em>then</em> checks the data —
-      and that the first address produces no check at all. That gap is the read latency, made visible. A testbench
-      written without it would fail against a perfectly correct memory.</p>
-      <p>Checks 3 and 4 are the pair worth studying. Check 3 is the collision edge and expects the
-      <strong>old</strong> value, 30; check 4 reads the same address one cycle later and gets the new one, 99. The
-      write landed immediately — it just wasn't what the simultaneous read returned. Against a write-first RAM,
-      check 3 would expect 99 instead, from an otherwise identical testbench. That difference is what "know which
-      mode you built" costs you if you get it wrong.</p>`,
+      label: "A DIFFERENT KIND OF TESTBENCH",
+      html: `This example's testbench uses two genuinely independent clocks with unrelated periods, and checks something
+      deliberately robust — "exactly one destination pulse occurred, somewhere in a generous window" — rather than
+      an exact cycle number. That's a more honest way to verify cross-domain behaviour than pinning down fragile
+      exact timing that isn't really the point.`,
     },
-
-    { kind: "heading", level: 2, text: "Example 2 — A sine table, computed at elaboration" },
-    {
-      kind: "prose",
-      html: `<p>Sixty-four entries of one full period, generated by a function rather than typed. Change
-      <code>ADDR_WIDTH</code> and every value regenerates; there is no list to keep in step.</p>`,
-    },
-    { kind: "code", file: "modules/22-memory-fifos/examples/ex2_sine_rom.vhd" },
-    { kind: "run", exercise: "ex2_sine_rom", label: "Simulate this example" },
     {
       kind: "callout",
-      tone: "foundation",
-      label: "Why only four values are checked",
-      html: `<p>The testbench probes indices 0, 16, 32 and 48 — the quarter points, where sine is exactly 0, +1, 0
-      and -1. Those four are the ones you can verify without a calculator, and between them they catch a wrong
-      scale, a wrong phase, and a reversed address decode. Checking all 64 against a table would only be checking
-      the table against itself.</p>`,
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Drive Example 2 with two source pulses spaced only 1 source-domain cycle apart (rather than the testbench's
+      well-separated ones) and observe what happens at the output. Because the toggle bit only has two states, two
+      pulses that occur faster than the synchronizer can propagate a change can merge into what looks like a single
+      destination event — a real limitation of the toggle technique worth seeing directly, not just being told
+      about.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — build the FIFO" },
+    { kind: "heading", level: 2, text: "Coursework — Round-Trip Request/Acknowledge Handshake" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Two instances of Example 1's already-proven <code>sync_2ff</code>,
+    wired in opposite directions, form a minimal complete handshake.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>sync_2ff</code> once to synchronize <code>req_in</code> (a level, held by the source
+      side — deliberately avoiding pulse-timing complexity) into the destination domain, producing
+      <code>req_seen_dst_i</code>.</li>
+      <li>Instantiate a <strong>second</strong> <code>sync_2ff</code> to synchronize
+      <code>req_seen_dst_i</code> back into the source domain, producing <code>ack_out</code>. This is the
+      acknowledge path — the destination automatically "echoes" its awareness of the request back to the source.</li>
+    </ol>
+
+<p>The component's port named <code>clk_dst</code> just means "whichever domain you're synchronizing INTO" —
+    for the second instance, that's genuinely the source domain, even though the generic port name doesn't change.</p>` },
     {
-      kind: "prose",
-      html: `<p>Eight entries, eight bits. The storage and the flags are given; the clocked process is yours.</p>`,
-    },
-    {
-      kind: "heading",
-      level: 3,
-      text: "Spec",
-    },
-    {
-      kind: "prose",
-      html: `<p>Inside the <code>else</code> branch, on every clock:</p>
-      <ol>
-        <li>Decide <code>do_wr</code> and <code>do_rd</code>: a write only counts if the FIFO isn't full, a read
-        only counts if it isn't empty. <strong>A write to a full FIFO must be dropped</strong>, not wrapped on top
-        of unread data.</li>
-        <li>On a write, store <code>din</code> at <code>wr_ptr</code> and advance the pointer. It wraps by itself —
-        that is what an unsigned of exactly <code>DEPTH_LOG2</code> bits is for.</li>
-        <li>On a read, load <code>dout_r</code> from <code>rd_ptr</code> and advance that pointer.</li>
-        <li>Update the count: <strong>+1</strong> for a write without a read, <strong>-1</strong> for a read
-        without a write, unchanged if both or neither.</li>
-      </ol>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "The bug this coursework exists to teach",
-      html: `<p>Writing step 4 as two separate <code>if</code> statements — one that adds, one that subtracts —
-      looks obviously equivalent and is not. On a cycle with a simultaneous read and write, both fire, the second
-      signal assignment wins, and the count drifts by one. The FIFO then works perfectly for a long time and
-      eventually reports full while half empty. The testbench has a check for exactly this, and it is the last
-      one.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/22-clock-domain-crossing/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/22-clock-domain-crossing/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "Also needed: (compile this too)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/22-memory-fifos/coursework/coursework_skeleton.vhd",
+      file: "modules/22-clock-domain-crossing/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -215,94 +230,91 @@ end process;`,
     {
       kind: "checklist",
       items: [
-        { id: "ram_shape", label: "I can write the array-plus-clocked-process shape that infers block RAM, from memory" },
-        { id: "ram_latency", label: "I understand why the read is one cycle late and why that can't be optimised away" },
-        { id: "rom_elab", label: "I understand the difference between elaboration-time and run-time evaluation" },
-        { id: "fifo_flags", label: "I can explain why equal pointers mean both full and empty, and two ways to break the tie" },
-        { id: "fifo_works", label: "My FIFO passes all five checks, including the simultaneous read/write one" },
+        { id: "reqsync", label: "request correctly synchronized into the destination domain" },
+        { id: "acksync", label: "acknowledge correctly synchronized back into the source domain" },
+        { id: "deassert", label: "both correctly return low once the request is deasserted" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean — all checks report PASS" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>The count update as a single <code>if/elsif</code> is the whole trick — expressed that way, the
-      version where both branches fire is not writable.</p>`,
-      files: ["modules/22-memory-fifos/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/22-clock-domain-crossing/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "Where this goes next",
-      html: `<p>A FIFO whose two ends run on <em>different clocks</em> is the standard answer to Module 11's
-      clock-domain problem, and it needs Gray-coded pointers so that a pointer sampled mid-change is only ever
-      wrong by one. And a line buffer — a FIFO exactly one image row long — is what makes 2D convolution possible
-      without storing the whole frame.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>busy</code> output (source domain) that goes high the moment <code>req_in</code> is asserted and
+      only returns low once <code>ack_out</code> confirms the destination has seen it AND <code>req_in</code> has
+      been deasserted again — a proper return-to-zero handshake that prevents the source from starting a second
+      request before the first one has genuinely completed round-trip. This is the kind of guard real handshake-based
+      CDC logic needs once more than one request might ever be in flight.`,
     },
   ],
 
   quiz: [
     {
-      q: "Why must a block RAM's read happen inside the clocked process?",
+      q: "What can RTL simulation actually verify about a clock domain crossing synchronizer?",
       options: [
-        "It's a VHDL language rule; an array read outside a process won't compile",
-        "Block RAM has no asynchronous read port on any FPGA family, so an outside-the-process read asks for something the hardware can't do — and the tool silently builds it from logic instead",
-        "It makes simulation faster",
-        "It's only needed when the RAM has more than 1024 entries",
-      ],
-      correct: 1,
-      explain:
-        "The simulation is bit-identical either way, which is what makes this dangerous: no testbench can catch it.",
-    },
-    {
-      q: "A write and a read hit the same address on the same clock edge, in the read-first design shown. What does the read return?",
-      options: [
-        "The value just written",
-        "The old contents, because the read statement sees the array as it was when the process started",
-        "'X' — it's a race condition",
-        "It depends on which signal changed most recently",
+        "It can fully verify metastability protection, exactly like real hardware testing",
+        "Only the circuit's logical/structural correctness — metastability itself is an analog phenomenon that digital simulation cannot model at all",
+        "Nothing useful — simulating CDC circuits is pointless",
+        "It can verify metastability only if the clock periods are chosen to be very different",
       ],
       correct: 1,
     },
     {
-      q: "Why can ieee.math_real's sin() appear in synthesisable code here?",
+      q: "Why does a double-flop synchronizer need NO combinational logic between the two flip-flops?",
       options: [
-        "Modern synthesisers implement sin() as a hardware CORDIC automatically",
-        "It doesn't — it's only used to compute a CONSTANT during elaboration, before any hardware is mapped; the running design only ever indexes a table",
-        "math_real is synthesisable as long as the argument is a std_logic_vector",
-        "It only works in Vivado, not other tools",
+        "It's just a style preference with no functional effect",
+        "Combinational logic sampling a still-possibly-metastable value from the first flop could produce different, inconsistent results on different paths, defeating the synchronizer's purpose",
+        "VHDL doesn't allow logic between two registers in the same process",
+        "It would only matter if the two flip-flops used different clocks",
       ],
       correct: 1,
     },
     {
-      q: "Why can't a FIFO's read and write pointers alone distinguish full from empty?",
+      q: "Why can't a single-cycle pulse just be double-flopped directly, the way a level signal can?",
       options: [
-        "They can, as long as you reset them to different values",
-        "Both conditions have the pointers equal — empty because nothing has been written since the last read, full because the write pointer has wrapped all the way round",
-        "Pointers are unsigned, so they can't be compared",
-        "They can, but only for power-of-two depths",
+        "Pulses work fine with a plain double-flop — no special handling needed",
+        "If the source pulse's one cycle doesn't line up with when the destination clock samples it, the pulse can be silently missed entirely",
+        "Double-flopping is only defined for buses, never single bits",
+        "Pulses need three flip-flops instead of two, not a different technique",
       ],
       correct: 1,
     },
     {
-      q: "Why is a sine table scaled by 2^(N-1) - 1 rather than 2^(N-1)?",
+      q: "What goes wrong if you double-flop each bit of a multi-bit bus independently?",
       options: [
-        "To leave a guard bit for downstream arithmetic",
-        "Two's complement is asymmetric — it reaches -128 but only +127 in eight bits — so scaling by 128 clips the positive peaks only, putting a DC offset into the table",
-        "It makes the table values easier to read in hex",
-        "It halves the memory required",
+        "Nothing — this is the standard, correct technique for multi-bit CDC",
+        "Different bits can resolve on different cycles relative to the source's update, producing a garbled combination of old and new bits that never existed as a real value",
+        "It works, but uses twice as many flip-flops as necessary",
+        "It only fails if the bus is wider than 8 bits",
       ],
       correct: 1,
     },
     {
-      q: "What goes wrong if the occupancy count is updated with two separate if-statements, one adding and one subtracting?",
+      q: "What property does Gray coding give a value's binary representation that makes it useful for CDC?",
       options: [
-        "Nothing; it's equivalent to a single if/elsif",
-        "On a simultaneous read and write both fire, the later signal assignment wins, and the count drifts by one — so the FIFO works for a long time and then reports full while half empty",
-        "It fails to synthesise",
-        "The count becomes metastable",
+        "It makes the value's magnitude easier to compare",
+        "Only one bit changes between any two consecutive values, so even if bits resolve on slightly different cycles, a synchronizer reads either the old or new value — never a spurious third one",
+        "It automatically corrects any bit errors that occur",
+        "It reduces the number of bits needed to represent large values",
       ],
       correct: 1,
-      explain:
-        "This is the bug the last testbench check exists to find, and it is invisible until the FIFO has run long enough for the drift to matter.",
+    },
+    {
+      q: "(Stretch) What does the ASYNC_REG attribute tell Vivado's synthesis and implementation tools about a synchronizer's flip-flops?",
+      options: [
+        "To keep them physically close together and exempt the path between them from ordinary setup/hold timing analysis, since that path is expected to occasionally violate timing by design",
+        "To run them at a higher clock frequency than the rest of the design",
+        "To duplicate them automatically for redundancy",
+        "It has no effect and exists only for documentation purposes",
+      ],
+      correct: 0,
     },
   ],
 };

@@ -44,7 +44,7 @@ try {
   RAW = {};
 }
 
-/** Keys are repo-relative with no leading slash: modules/01-.../ex1.vhd */
+/** Keys are repo-relative with no leading slash: modules/03-.../ex1.vhd */
 const SOURCES: Record<string, string> = Object.fromEntries(
   Object.entries(RAW).map(([k, v]) => [k.replace(/^\//, ""), v]),
 );

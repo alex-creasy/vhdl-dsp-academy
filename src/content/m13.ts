@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 13 — Stimulus Generation & Signal Sources
+   Module 13 — CIC Filters (Decimation/Interpolation)
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,291 +12,415 @@ import type { ModuleInput } from "../schema.ts";
 const M13: ModuleInput = {
   id: "m13",
   index: 13,
-  group: "INTEGRATION",
-  title: "Stimulus Generation & Signal Sources",
-  tagline: "The last Systems & Integration module — building the realistic test signals your Module 7-9 filters actually deserve to be tested against.",
+  group: "DSP CORE",
+  title: "CIC Filters (Decimation/Interpolation)",
+  tagline: "Rate-change filtering with zero multipliers — and a direct callback to Module 12's 'unstable' accumulator, now used deliberately.",
 
   theory: [
-    { kind: "heading", level: 2, text: "13.1 — Why synthetic signal sources matter" },
-    { kind: "prose", html: `<p>Every filter testbench so far (Modules 7-9) used impulses, steps, or small hand-picked sequences — perfect
-    for verifying exact correctness, but not very representative of what a filter actually has to handle in the
-    real world. Feeding a filter a realistic signal — a sine wave, ideally with some noise mixed in — lets you
-    directly observe (on a waveform) whether it's doing its actual job: passing what it should, rejecting what it
-    shouldn't. Generating such signals in hardware is its own small, genuinely useful skill area.</p>` },
-    { kind: "heading", level: 2, text: "13.2 — Direct Digital Synthesis (DDS)" },
-    { kind: "prose", html: `<p>The standard technique for generating a sine wave in hardware: a free-running <strong>phase accumulator</strong>
-    (just another counter — Module 2 and Module 8's familiar pattern) increments every cycle and wraps around; its
-    upper bits index into a precomputed <strong>sine lookup table</strong> (a ROM). Frequency is controlled purely
-    by how much the accumulator increments each cycle — a bigger increment wraps around faster, producing a higher
-    frequency, with zero change to the hardware itself. This is precisely how most real digital sine-wave generators
-    work, from simple test benches to actual RF synthesis hardware.</p>` },
+    { kind: "heading", level: 2, text: "13.1 — What CIC filters are for" },
+    { kind: "prose", html: `<p><strong>Cascaded Integrator-Comb</strong> filters exist for one specific, very common job: changing a
+    signal's sample rate by a large factor — decimation (reducing the rate, e.g. after an oversampling ADC) or
+    interpolation (increasing it, e.g. before a DAC) — as cheaply as possible in hardware. The defining feature:
+    <strong>no multipliers at all</strong>. Just adders, subtractors, and delay registers. For large rate changes
+    (64x, 256x, or more), an equivalent multiplier-based FIR would need an impractically large number of taps — CIC
+    achieves the same job with dramatically less hardware.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: THE DDS FREQUENCY FORMULA",
-      html: `Put a number on section 13.2's description: for an <code>N</code>-bit phase accumulator running at clock
-      frequency <code>Fclk</code> with increment <code>M</code> added every cycle, the output frequency is
-      <code>Fout = (M · Fclk) / 2^N</code>. Intuitively: the accumulator takes <code>2^N / M</code> clock cycles to
-      wrap all the way around once (one full sine cycle), and dividing the clock rate by "cycles per wrap" gives the
-      output frequency directly. A wider accumulator (<code>N</code>) gives finer frequency resolution (smaller
-      steps between selectable output frequencies) without needing a faster clock — the main reason real DDS
-      designs often use accumulators considerably wider than the sine table's own address width.`,
+      label: "FOUNDATIONS: DECIMATION AND INTERPOLATION, PLAINLY",
+      html: `<strong>Decimation</strong> just means throwing away samples to lower the sample rate — e.g. keeping only
+      every 4th sample turns a 400kHz stream into 100kHz. <strong>Interpolation</strong> is the reverse: manufacturing
+      extra samples in between existing ones to raise the sample rate. Both show up constantly in real systems: an
+      ADC is often deliberately run much faster than needed (oversampling) because it's easier to filter well at a
+      high rate and then decimate down, and a DAC often needs samples supplied faster than your processing rate, so
+      you interpolate up to it first. This module focuses on decimation; interpolation uses the same
+      integrator/comb building blocks, just in the opposite order around the rate change.`,
     },
+    { kind: "heading", level: 2, text: "13.2 — The structure: integrators, a rate change, then combs" },
+    { kind: "prose", html: `<p>A CIC filter is <code>N</code> <strong>integrator</strong> stages (running at the high/input rate), followed
+    by the rate change itself, followed by <code>N</code> matching <strong>comb</strong> (differentiator) stages
+    (running at the low/output rate, for decimation). Each integrator is exactly
+    <code>y[n] = y[n-1] + x[n]</code> — literally Module 12's "unstable" accumulator, reused deliberately here. Each
+    comb stage is <code>y[n] = x[n] - x[n-M]</code>, a simple subtraction against a delayed copy.</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "THE MODULE 10 CONNECTION",
-      html: `CORDIC (Module 10) is genuinely an <em>alternative</em> way to produce sin/cos values — computed iteratively
-      via shift-add rather than looked up from a table. DDS+LUT trades table memory for simplicity and speed;
-      CORDIC trades a few cycles of latency for needing no memory at all. Which one a real design uses is a genuine
-      resource trade-off, not a right-or-wrong choice.`,
+      label: "THE MODULE 8 CALLBACK, MADE PRECISE",
+      html: `An individual integrator stage genuinely is unbounded on its own, exactly like Module 12's cautionary example —
+      but a CIC filter always pairs every integrator with a matching comb stage after the rate change, which brings
+      the growth back down. The overall cascade is a proper, bounded, stable filter, even though its individual
+      pieces look exactly like the "don't do this alone" example from last module. Context matters: the same
+      building block is dangerous in isolation and perfectly fine as part of a complete, balanced structure.`,
     },
+    { kind: "heading", level: 2, text: "13.3 — Decimation: keeping only every R'th sample" },
+    { kind: "prose", html: `<p>Decimating by a factor <code>R</code> means discarding all but every <code>R</code>'th sample — in hardware,
+    a simple counter (Module 4's familiar pattern) that produces a single-cycle pulse every <code>R</code> cycles,
+    used to gate whether the comb stage actually updates this cycle. This is also where this module reuses Module
+    6's <code>valid</code> convention again: the comb stage's output is only meaningful on the cycles that pulse
+    fires, so a <code>valid_out</code> signal — high exactly on those cycles — tells downstream logic when to
+    actually pay attention.</p>` },
     {
       kind: "viz",
-      viz: "dds",
+      viz: "cicDecimate",
       config: {},
-      title: "ANIMATED — THE PHASE WHEEL DRIVING A SINE",
-      caption: "The accumulator ticks around the wheel by a fixed increment each cycle; its upper bits index the sine lookup table, producing the trace on the right. Raise the increment and the wheel spins faster — higher output frequency, with the hardware completely unchanged.",
+      title: "ANIMATED — DECIMATE BY 4, WITH THE BOXCAR CHECK",
+      caption: "Input arrives every cycle; valid_out only pulses once every R=4. Watch the integrator climb without bound (Module 12's 'unstable' accumulator, deliberately) while the comb stage subtracts it back down — and notice each output is just the plain sum of the last 4 inputs.",
     },
-    { kind: "heading", level: 2, text: "13.3 — LFSRs: pseudo-random noise with no multiplier" },
-    { kind: "prose", html: `<p>A <strong>Linear Feedback Shift Register</strong> is exactly what it sounds like: a shift register (Module 2
-    again) whose serial input is XOR feedback taken from specific bit positions ("taps"), rather than an external
-    signal. With the right tap positions, an N-bit LFSR is <strong>maximal-length</strong> — it cycles through all
-    <code>2ᴺ - 1</code> nonzero states exactly once before repeating, giving a simple, deterministic,
-    good-enough-for-testing pseudo-random bit source, using nothing but a shift register and a couple of XOR gates.</p>` },
+    { kind: "heading", level: 2, text: "13.4 — A useful shortcut for verification: the boxcar equivalence" },
+    { kind: "prose", html: `<p>A single-stage (N=1) CIC decimator is mathematically identical to a simple <code>R</code>-point "boxcar"
+    sum — each output equals the plain sum of the <code>R</code> input samples since the last output. This isn't
+    just a curiosity: it gives you (and this module's testbenches) an independent way to check a CIC decimator's
+    correctness without tracing every integrator/comb register by hand — just sum groups of <code>R</code> inputs
+    and compare.</p>` },
+    { kind: "heading", level: 2, text: "13.5 — Bit growth in a CIC filter" },
+    { kind: "prose", html: `<p>Because integrators accumulate without individually bounding themselves, CIC register widths need real
+    headroom — the standard reference (Hogenauer's classic analysis) gives an exact formula,
+    <code>N * log2(R * M)</code> extra bits beyond the input width. This module's examples use generously wide
+    accumulators rather than computing that tight bound precisely — the same "safety over tightness where exact
+    verification is hard" choice made in Module 11's FIR width formula.</p>` },
     {
-      kind: "viz",
-      viz: "lfsr",
-      config: {},
-      title: "ANIMATED — AN LFSR WALKING ALL 15 NONZERO STATES",
-      caption: "Press PLAY and watch the state grid fill in. It visits every one of the 15 nonzero states exactly once before repeating — and never touches 0000, which is greyed out because it's genuinely unreachable (and would be a permanent trap if you ever seeded it there).",
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — PASSBAND DROOP AND COMPENSATION",
+      html: `A CIC filter's frequency response isn't flat across its passband — it has a characteristic <code>sinc^N</code>
+      shape that droops noticeably as you approach the edge of the band you actually care about, worse for higher
+      <code>N</code> (more stages) and higher decimation ratios. Real designs typically follow a CIC decimator with
+      a small compensation FIR filter — a short filter (reusing Module 11's structure directly) whose response is
+      shaped to be the inverse of the droop, flattening the combined passband back out. Worth knowing this exists as
+      a standard pairing (CIC for the heavy rate change, a short FIR for cleanup) even though this module's
+      coursework stops at the bare CIC stage itself.`,
+    },
+    { kind: "heading", level: 2, text: "13.6 \u2014 Sizing the integrators, exactly" },
+    {
+      kind: "prose",
+      html: `<p>Section 9.5 gives Hogenauer's formula and this module's examples then use "generously wide"
+      accumulators instead. Worth being precise, because the consequence of getting it wrong is unusual.</p>
+      <p>A CIC's integrators have no leak. They accumulate without bound, and the only reason the design works is
+      that the comb stages subtract off what the integrators added \u2014 <em>provided the arithmetic wraps rather
+      than saturates</em>.</p>
+      <p>Which is the most counter-intuitive thing about a CIC: overflow is not merely tolerated, it is
+      <strong>required</strong>. Two's complement wraparound is exactly the modular arithmetic that makes
+      integrator-then-comb cancel. Put a saturating adder in an integrator \u2014 Module 9's coursework, applied
+      with the best of intentions \u2014 and the filter stops working.</p>
+      <p>The width is not a guess either. An <code>N</code>-stage CIC decimating by <code>R</code> has a gain of
+      <code>R^N</code>, so it needs <code>N&middot;log2(R)</code> extra bits:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">stages</th><th style="padding:4px 8px">rate</th>
+          <th style="padding:4px 8px">gain</th><th style="padding:4px 8px">extra bits</th></tr>
+        <tr><td style="padding:4px 8px">1</td><td>4</td><td>4</td><td>2</td></tr>
+        <tr><td style="padding:4px 8px">1</td><td>8</td><td>8</td><td>3</td></tr>
+        <tr><td style="padding:4px 8px">2</td><td>8</td><td>64</td><td>6</td></tr>
+        <tr><td style="padding:4px 8px">3</td><td>32</td><td>32,768</td><td>15</td></tr>
+        <tr><td style="padding:4px 8px">4</td><td>64</td><td>16,777,216</td><td>24</td></tr>
+      </table>`,
     },
     {
       kind: "callout",
       tone: "warn",
-      label: "THE CLASSIC LFSR GOTCHA",
-      html: `A plain XOR-feedback LFSR can <strong>never escape the all-zero state</strong> — the XOR of all zeros is
-      always zero, so once there, it's stuck there forever. This is precisely why the seed (and the reset value)
-      must always be nonzero — a mistake here is a genuine, well-known, easy-to-make bug in real designs.`,
-    },
-    { kind: "heading", level: 2, text: "13.4 — What you already knew, now named" },
-    { kind: "prose", html: `<p>Worth pausing on: the counter (Module 2), the impulse and step (Modules 7-8), the ramp — every one of these
-    is itself a form of stimulus generation, already used constantly throughout this course without being named as
-    a category. This module formalizes two more, DDS and LFSR, into the same toolkit — genuinely useful whenever you
-    need to feed a design something more realistic than a single hand-picked test vector.</p>` },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "GOING FURTHER — PHASE TRUNCATION AND SPURS",
-      html: `Real DDS designs almost always use a phase accumulator far wider than the sine table's address width (13.2's
-      "wider accumulator, finer resolution" trade-off) — which means only the accumulator's <em>upper</em> bits ever
-      reach the lookup table, and the lower bits are silently discarded every cycle. This <strong>phase
-      truncation</strong> isn't free: it introduces small, deterministic phase errors that show up in the output
-      spectrum as unwanted low-level tones called <strong>spurs</strong>, quantified by a metric called
-      <strong>Spurious-Free Dynamic Range (SFDR)</strong> — how far below the wanted tone the strongest spur sits.
-      Techniques exist to reduce this (dithering the truncated bits, or the classic Sunderland/Nicholas error-
-      feedback architectures), but the underlying trade-off — table size vs. spectral purity — never fully goes
-      away. Worth knowing this exists if you ever see "SFDR" on a real DDS IP core's datasheet.`,
+      label: "One bit short is not slightly wrong",
+      html: `<p>Size the accumulator from the formula, not by experiment. One bit short and the wraparound stops
+      cancelling \u2014 and what comes out is not a slightly degraded signal but a sequence of large jumps
+      wherever an integrator crossed a boundary the comb could not undo.</p>
+      <p style="margin-bottom:0">A 4-stage decimate-by-64 needs <strong>24</strong> extra bits, which is why big
+      CICs are followed by a truncation and a compensating FIR (Module 20) rather than carrying 40-bit values
+      through the rest of the design.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — DDS sine wave generator" },
-    { kind: "prose", html: `<p>A 16-entry lookup table and a phase accumulator — the standard hardware sine-generation technique, kept
-    deliberately small here for a clean, fully hand-verifiable example.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — Cascaded integrator stages" },
+    { kind: "prose", html: `<p>Two integrators chained — each one exactly Module 12's unstable accumulator, deliberately reused. On their
+    own these grow without bound; that's expected and fine, since a real CIC always pairs them with comb stages.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd", note: "On disk at" },
+        { path: "modules/13-cic-filters/examples/ex1_cic_integrator_cascade.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex1_dds_sine_gen.vhd (core)",
+      name: "ex1_cic_integrator_cascade.vhd (core)",
       lang: "vhdl",
       source: `process (clk)
 begin
     if rising_edge(clk) then
         if reset = '1' then
-            phase_acc <= (others => '0');
+            integrator1 <= (others => '0');
+            integrator2 <= (others => '0');
         else
-            phase_acc <= phase_acc + unsigned(phase_inc);
-        end if;
-    end if;
-end process;
-
-sine_out <= std_logic_vector(SINE_LUT(to_integer(phase_acc(PHASE_WIDTH-1 downto PHASE_WIDTH-4))));`,
-    },
-    { kind: "run", exercise: "ex1_dds_sine", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — 4-bit maximal-length LFSR" },
-    { kind: "prose", html: `<p>Verified by direct simulation (not assumed from memory) to correctly cycle through all 15 nonzero states —
-    see the design file's comments for the full hand-traced sequence.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_lfsr4.vhd (core)",
-      lang: "vhdl",
-      source: `feedback <= state(3) xor state(0);  -- taps at positions 4 and 1
-
-process (clk)
-begin
-    if rising_edge(clk) then
-        if reset = '1' then
-            state <= "1000";  -- nonzero seed — NEVER "0000"
-        else
-            state <= feedback & state(3 downto 1);
+            integrator1 <= integrator1 + resize(x_s, ACC_WIDTH);
+            integrator2 <= integrator2 + integrator1;  -- stage 2 integrates stage 1's output
         end if;
     end if;
 end process;`,
     },
-    { kind: "run", exercise: "ex2_lfsr4", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — A single comb (differentiator) stage" },
+    { kind: "prose", html: `<p><code>y[n] = x[n] - x[n-1]</code> — structurally just a 1-deep delay line feeding a subtraction, the same
+    delay-line pattern from Modules 2 and 7.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/13-cic-filters/examples/ex2_cic_comb.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_cic_comb.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            x_prev <= (others => '0');
+        else
+            x_prev <= x_s;
+        end if;
+    end if;
+end process;
+
+y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
+    },
     {
       kind: "callout",
       tone: "note",
-      label: "WORTH WATCHING",
-      html: `Run this one with the GUI/waveform option and watch it cycle through all 15 states — and notice it genuinely
-      never touches "0000," exactly as the theory predicts.`,
+      label: "HOW THESE COMBINE",
+      html: `Neither example alone is a complete, meaningful filter — Example 1 grows forever, Example 2 needs something
+      meaningful feeding it. The coursework combines both, through an actual rate change, into a genuinely complete
+      CIC decimator.`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Add a second output to Example 1 that reads the SAME lookup table but offset by a quarter of a full cycle
-      (add <code>2^(PHASE_WIDTH-2)</code> to the address before indexing) — since a cosine is just a sine shifted 90
-      degrees, this gives you a genuine quadrature (I/Q) pair, sin and cos, from one shared table and phase
-      accumulator. This is a direct preview of what Module 14's QPSK modulation needs both channels for.`,
+      html: `Chain a third integrator stage onto Example 1 (integrator3, fed from integrator2's output, same pattern) and
+      watch how much faster it grows for the same input compared to the 2-stage version — each additional stage
+      makes the required register headroom (section 13.5's formula) grow accordingly. This is the concrete hardware
+      cost behind choosing a higher CIC order N for better attenuation.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Noisy Sine Wave Generator" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines both examples into one realistic test signal — a clean
-    sine wave (Example 1) with pseudo-random noise (Example 2) added on top, using Module 5's addition bit-growth
-    rule to combine them safely.</p>` },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<ol>
-      <li>Instantiate <code>dds_sine_gen</code>, producing <code>sine_w</code>.</li>
-      <li>Instantiate <code>lfsr4</code>, producing <code>lfsr_w</code>.</li>
-      <li>Convert the LFSR's 4-bit output into a small, roughly zero-centered noise value by subtracting 8
-      (giving a range of about -8 to +7, rather than a purely positive offset that would just shift the whole sine
-      wave upward).</li>
-      <li>Widen the sine sample by one bit and add the noise (identical bit-growth reasoning to Module 5's
-      addition example).</li>
-    </ol>` },
+    { kind: "heading", level: 2, text: "Coursework — Single-Stage CIC Decimator (R=4)" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> One integrator, a decimate-by-4 rate change, one comb stage — a
+    complete, minimal CIC filter.</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "WHY THIS IS A REALISTIC EXERCISE, NOT JUST A TOY",
-      html: `This is genuinely the kind of test signal you'd want for actually exercising one of Module 7-9's filters —
-      feed this into your Module 7 FIR and you should be able to watch it smooth the noise while preserving the
-      underlying sine shape, in a waveform, rather than just trusting pass/fail text.`,
+      label: "SANITY-CHECK YOURSELF WITH THE BOXCAR EQUIVALENCE",
+      html: `Per section 13.4: with R=4 and inputs 1,2,3,4 then 5,6,7,8, the two outputs should simply be
+      1+2+3+4=10 and 5+6+7+8=26. If your own hand-trace doesn't match that, look there before assuming the
+      testbench is wrong.`,
+    },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Inside the given process's <code>else</code> branch (after the reset check), on every clock cycle:</p>
+
+<ol>
+      <li>Compute <code>new_integrator</code> (a variable) as the current integrator plus this cycle's input.</li>
+      <li>Schedule <code>integrator &lt;= new_integrator</code>.</li>
+      <li>If this is the <code>R</code>'th sample since the last output (<code>decim_count = R-1</code>): reset
+      <code>decim_count</code>, compute the comb output (<code>new_integrator - comb_prev</code>) into
+      <code>y_reg</code>, update <code>comb_prev</code> to <code>new_integrator</code>, and pulse
+      <code>valid_reg</code> high.</li>
+      <li>Otherwise: increment <code>decim_count</code> and hold <code>valid_reg</code> low.</li>
+    </ol>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "WHY A VARIABLE HERE",
+      html: `<code>new_integrator</code> is deliberately a variable, not a signal — you need its NEW value usable
+      immediately, in the same process execution, for the comb calculation. A signal wouldn't give you that (Module
+      2's core lesson, reapplied in a genuinely useful place this time).`,
     },
     {
       kind: "fileRef",
-      label: "Also needed: both example files (compile all four together)",
       files: [
-        { path: "modules/13-stimulus-generation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/13-stimulus-generation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/13-cic-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/13-cic-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/13-stimulus-generation/coursework/coursework_skeleton.vhd",
+      file: "modules/13-cic-filters/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m13", label: "Simulate your coursework attempt" },
     {
+      kind: "analysis",
+      exercise: "coursework_m13",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "valid_out",
+      model: { fn: "cicDecimate", rate: 4 },
+      title: "Your decimator vs the boxcar sums it computes",
+      caption:
+        "Two gates matter here and both change the answer. The reset edge has to be " +
+        "excluded \u2014 include it and every window shifts by one sample, turning " +
+        "the correct sums of 10 and 26 into 6 and 22. And the output is only " +
+        "meaningful when valid_out is high: at R=4 the design holds the previous " +
+        "result for three cycles out of four, so reading every clock edge would " +
+        "compare three parts stale data to one part answer. A decimator is the first " +
+        "design in this course where 'sample the output every cycle' stops being " +
+        "true, and the strobe is how it tells you.",
+    },
+    {
       kind: "checklist",
       items: [
-        { id: "dds", label: "DDS instantiated and wired correctly" },
-        { id: "lfsr", label: "LFSR instantiated and wired correctly" },
-        { id: "noise", label: "LFSR output correctly converted to a zero-centered noise value" },
-        { id: "combine", label: "sine and noise correctly combined with proper bit growth" },
+        { id: "integrator", label: "integrator accumulates every cycle, unconditionally" },
+        { id: "counter", label: "decimation counter correctly wraps every R cycles" },
+        { id: "comb", label: "comb output correctly computed only on decimated cycles" },
+        { id: "valid", label: "valid_out pulses high exactly on decimated cycles, low otherwise" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/13-stimulus-generation/solutions/coursework_solution.vhd",
+        "modules/13-cic-filters/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+    },
+    { kind: "heading", level: 2, text: "Drive it with something that moves" },
+    { kind: "prose", html: `<p>The testbench above checks two boxcar sums you can verify on paper, which is the right way to know the
+    design is correct. It says nothing about what the design is <em>for</em>.</p>
+    <p>A chirp does. It starts slow and ends fast, so one run sweeps the input across the whole band — and at
+    <code>R=4</code> the new Nyquist frequency is a quarter of what it was. Everything above it has to go somewhere,
+    and section 13.2's whole argument is about where.</p>` },
+    {
+      kind: "stimulus",
+      exercise: "stim_m13",
+      file: "modules/13-cic-filters/generated/cic_stim_tb.vhd",
+      entity: "cic_stim_tb",
+      dut: "cic_decimator",
+      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16], ["R", 4]],
+      inputWidth: 8,
+      outputWidth: 16,
+      resetPort: "reset",
+      validPort: "valid_out",
+      shape: "chirp",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 12,
+      endCycles: 200,
+      seed: 20260808,
+      title: "Sweep it across the band",
+      caption:
+        "The chirp climbs from slow to fast over 512 samples. Watch the output amplitude fall away as the input " +
+        "passes the decimated Nyquist frequency — that is the comb doing its job. Then try a plain sine well " +
+        "above that frequency and look at what comes out: not silence, but a slow wave that was never in the " +
+        "input. That is aliasing, and it is the reason the filtering has to happen BEFORE the rate change rather " +
+        "than after.",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m13",
+      input: "x_in",
+      output: "y_out",
+      reset: "reset",
+      valid: "valid_out",
+      model: { fn: "cicDecimate", rate: 4 },
+      title: "512 samples instead of eight",
+      caption:
+        "The model sees the full-rate input and decimates alongside the design, so the two are compared only " +
+        "where valid_out says there is an answer. Expect an exact match — a single-stage CIC is integer " +
+        "arithmetic with nothing thrown away, so unlike M12's truncating integrator there is no bias to find " +
+        "here. What the long run buys you is the frequency behaviour: the same design, the same maths, and now " +
+        "you can see what it does to a signal rather than to two hand-picked windows.",
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Extend your noisy generator to produce a second, independent noise source (a differently-tapped or
-      differently-seeded LFSR) added to a quadrature (cosine) DDS output, so you end up with a noisy I channel AND a
-      noisy Q channel from the same design. Beyond just doubling the exercise, this is genuinely the shape of test
-      stimulus Module 14's QPSK coursework will actually need.`,
+      html: `Extend your single-stage decimator to N=2: add a second integrator (fed by the first, same pattern as Example
+      1) ahead of the rate change, and a second comb stage (fed by the first comb's output) after it. Re-derive the
+      expected boxcar-style hand-check for a couple of R=4 test vectors before running the testbench — with two
+      cascaded stages the simple "sum of R inputs" shortcut from 9.4 no longer applies directly, which is itself a
+      useful thing to notice.`,
     },
   ],
 
   quiz: [
     {
-      q: "In Direct Digital Synthesis, what controls the output sine wave's frequency?",
+      q: "What is the single biggest practical advantage of a CIC filter over an equivalent FIR filter for large rate changes?",
       options: [
-        "The size of the lookup table",
-        "How much the phase accumulator increments each cycle — a bigger increment wraps around faster, producing a higher frequency",
-        "The clock frequency alone, with no other control needed",
-        "The amplitude values stored in the lookup table",
+        "CIC filters have better frequency response in every case",
+        "CIC filters need NO multipliers at all — just adders, subtractors, and delay registers — dramatically cheaper for large decimation/interpolation ratios",
+        "CIC filters are always more accurate than FIR filters",
+        "CIC filters don't require any clock",
       ],
       correct: 1,
     },
     {
-      q: "What makes an LFSR 'maximal-length'?",
+      q: "An individual CIC integrator stage, on its own, is structurally identical to which earlier example in this course?",
       options: [
-        "It uses the maximum possible register width supported by the FPGA",
-        "With the right tap positions, it cycles through all 2^N - 1 nonzero states exactly once before repeating",
-        "It generates truly random (not pseudo-random) values",
-        "It requires a multiplier to compute the feedback",
+        "Module 11's FIR filter",
+        "Module 12's deliberately UNSTABLE accumulator (y[n] = y[n-1] + x[n])",
+        "Module 9's saturating adder",
+        "Module 5's Moore FSM",
       ],
       correct: 1,
     },
     {
-      q: "Why must an LFSR's seed (and reset value) always be nonzero?",
+      q: "Why is it acceptable for individual CIC integrator stages to be unbounded, given Module 12 flagged exactly this as dangerous?",
       options: [
-        "It's just a style convention with no functional effect",
-        "A plain XOR-feedback LFSR can never escape the all-zero state — XOR of all zeros is always zero, so it would lock up there forever",
-        "Nonzero seeds simulate faster than zero seeds",
-        "VHDL doesn't allow signals to be initialized to all zeros",
+        "It's actually never acceptable — this is a bug in real CIC filters",
+        "Because every integrator is always paired with a matching comb stage after the rate change, which brings the growth back down — the overall cascade is bounded even though individual pieces aren't",
+        "CIC integrators use a different, safer kind of addition than Module 12's example",
+        "The growth doesn't matter because CIC filters don't use clocked registers",
       ],
       correct: 1,
     },
     {
-      q: "What's the relationship between CORDIC (Module 10) and DDS+LUT (this module) for generating sin/cos values?",
+      q: "What does the 'boxcar equivalence' say about a single-stage (N=1) CIC decimator?",
       options: [
-        "They are unrelated techniques used for completely different purposes",
-        "They're alternative ways to solve the same problem — DDS+LUT trades table memory for simplicity; CORDIC trades a little latency for needing no memory at all",
-        "CORDIC is strictly better in every case and DDS+LUT should never be used",
-        "DDS+LUT can only generate cosine, while CORDIC can only generate sine",
+        "It has no useful mathematical interpretation",
+        "It's mathematically identical to a simple R-point sum of consecutive input samples — useful as an independent way to verify correctness",
+        "It only applies to interpolation, never decimation",
+        "It's only true for R=4 specifically",
       ],
       correct: 1,
     },
     {
-      q: "Why does the coursework subtract 8 from the LFSR's 4-bit output before adding it to the sine sample?",
+      q: "In the coursework, why is `new_integrator` declared as a variable rather than a signal?",
       options: [
-        "To make the noise value roughly zero-centered (about -8 to +7) rather than a purely positive offset that would just shift the whole sine wave upward",
-        "8 is a required constant for all LFSR outputs, by convention",
-        "To convert the value from binary to decimal",
-        "It has no real purpose and could be removed with no effect",
+        "Variables are required inside any process with an if/else structure",
+        "Its new value is needed immediately, within the same process execution, for the comb calculation — a signal wouldn't reflect its new value until the process next suspends",
+        "Signals cannot be used with the numeric_std signed type",
+        "There's no real reason — either would work identically",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) Why do real CIC decimator designs often follow the CIC stage with a short compensation FIR filter?",
+      options: [
+        "To flatten out the CIC's characteristic sinc^N passband droop, which worsens with higher order N and higher decimation ratios",
+        "Because CIC filters cannot perform decimation on their own",
+        "To add multipliers back in for no functional reason",
+        "Compensation filters are only needed for interpolation, never decimation",
       ],
       correct: 0,
     },
     {
-      q: "(Stretch) Why do real DDS designs use a phase accumulator considerably wider than the sine lookup table's own address width?",
+      q: "Why must a CIC integrator use wrapping arithmetic rather than a saturating adder?",
       options: [
-        "It's required by VHDL syntax rules for lookup tables",
-        "A wider accumulator gives finer frequency resolution (smaller steps between selectable output frequencies) without needing a faster clock, at the cost of phase truncation spurs in the output spectrum",
-        "It has no benefit and is purely a legacy convention",
-        "It makes the sine table itself smaller",
+        "Saturation is slower in hardware",
+        "The comb stages cancel the integrators' growth by modular arithmetic — two's complement wraparound IS that cancellation. Saturate instead and the filter stops working",
+        "Because CIC filters never overflow in practice",
+        "It doesn't matter; either works",
+      ],
+      correct: 1,
+      explain:
+        "Overflow here isn't tolerated, it's required — which makes M09's saturating adder exactly the wrong thing to reach for.",
+    },
+    {
+      q: "A 4-stage CIC decimating by 64 needs how many bits beyond the input width?",
+      options: [
+        "6 — one per stage plus a couple for safety",
+        "24. The gain is R^N = 64^4, so N*log2(R) = 4*6 extra bits — which is why big CICs are followed by a truncation and a compensating FIR rather than carrying 40-bit values onward",
+        "8, regardless of the decimation ratio",
+        "It can't be computed in advance; size it by experiment",
       ],
       correct: 1,
     },

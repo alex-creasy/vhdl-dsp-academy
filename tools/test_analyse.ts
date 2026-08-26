@@ -29,7 +29,7 @@ function chk(name: string, got: unknown, want: unknown, tol?: number) {
 }
 
 /* ---------------------------------------------------------------------
-   A fixture shaped like Module 7's FIR run: a 10 ns clock, an impulse of
+   A fixture shaped like Module 11's FIR run: a 10 ns clock, an impulse of
    1 then an impulse of 3, and the h=[1,2,1] response the hardware really
    produced (taken from an actual xsim transcript).
    --------------------------------------------------------------------- */
@@ -141,7 +141,7 @@ chk("error magnitude is explainable", wrong.error.maxAbs, 3);
    so the next input appears at exactly the instant we sample the output.
    Sampling the INPUT there too reads the next cycle's value, computes
    the reference from stimulus shifted one early, and reports a correct
-   design as one sample late. Module 7 did precisely this: max error
+   design as one sample late. Module 11 did precisely this: max error
    3.00, rms 1.95, on a design that passed all ten of its own checks.
    ------------------------------------------------------------------- */
 
@@ -202,7 +202,7 @@ chk("and it is a plausible figure for 14 bits",
   scaled.error.enob! > 8 && scaled.error.enob! < 14, true);
 
 /* ------------------------------------------- reset and valid gating ----
-   A fixture shaped exactly like Module 9's CIC coursework: a reset held
+   A fixture shaped exactly like Module 13's CIC coursework: a reset held
    over the first edge, inputs 1..8, R=4, and a valid_out strobe that
    rises only on the 4th and 8th input. The testbench checks y=10 then
    y=26 -- the two boxcar sums.
@@ -291,7 +291,7 @@ chk("runningSum accumulates", runningSum([1, 2, 3, 4]), [1, 3, 6, 10]);
 chk("runningSum of an empty series", runningSum([]), []);
 chk("runningSum handles negatives", runningSum([5, -2, -4]), [5, 3, -1]);
 
-/* --------------------------------------- the claims M08's captions make ----
+/* --------------------------------------- the claims M12's captions make ----
    The captions assert specific numbers -- "every sample is LOW", "they
    separate by a full 32". Content that teaches a wrong number is worse
    than no content, so the claims are checked here rather than trusted.
@@ -385,7 +385,7 @@ chk("declaring a latency that isn't there creates error",
   shifted.error.maxAbs > 0, true);
 
 // A growing signal must not be "explained" by a lag that shifts the
-// reference off the end. Module 8's accumulator produced exactly this:
+// reference off the end. Module 12's accumulator produced exactly this:
 // measured 5,10,15,-12,-7 against an ideal climbing to 30, and the old
 // zero-padding estimator reported latency 6 with a lower rms than the
 // truthful lag of 0 -- because at lag 6 it was comparing against nothing.

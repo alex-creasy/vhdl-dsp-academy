@@ -8,7 +8,7 @@
    The rules exist because of how people actually look for a module in a
    28-item list. They know roughly what it is called ("fifo"), or they
    know the number they were on ("14"), or they know the folder they had
-   open in Vivado ("m22"). All three should work, and none of them is
+   open in Vivado ("m07"). All three should work, and none of them is
    what a naive `title.includes(q)` handles.
    ============================================================ */
 
@@ -28,7 +28,7 @@ export interface Searchable {
  * - "22" matches m22 by id AND whatever sits at position 22, because a
  *   bare number is ambiguous and guessing wrong is worse than showing
  *   both
- * - "m22" matches only the id
+ * - "m07" matches only the id
  * - words match against title, tagline and group, in any order, so
  *   "fifo memory" and "memory fifo" behave the same
  */

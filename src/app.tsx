@@ -27,13 +27,13 @@ const TABS: [Tab, string][] = [
   ["quiz", "04 CHECK"],
 ];
 
-const FIRST_BUILT = MODULES.find((m) => m.state === "built")?.id ?? "m01";
+const FIRST_BUILT = MODULES.find((m) => m.state === "built")?.id ?? "m03";
 
 type View = "module" | "glossary" | "review";
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th", 21 -> "21st".
  *
- * A word, not a bare number, so "Module 26 · 1st of 33" cannot be
+ * A word, not a bare number, so "Module 1 · 1st of 33" cannot be
  * misread as a second numbering scheme competing with the first. */
 function ordinal(n: number): string {
   const rem100 = n % 100;
@@ -243,7 +243,7 @@ export default function App() {
           {/* The ID leads, because the ID is what everything else uses.
               Section headings are numbered by it (26.1), the folder on
               disk is named by it, and 345 cross-references in the prose
-              say "Module 7's delay line" meaning module SEVEN, not the
+              say "Module 11's delay line" meaning module SEVEN, not the
               seventh thing you happen to read.
 
               Position is a route through the modules and it has already

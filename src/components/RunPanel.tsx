@@ -44,7 +44,7 @@ export default function RunPanel({ exercise, label, helper }: Props) {
 
   // Above this, parsing in the browser costs more than it's worth and the
   // tab visibly stalls. A long testbench logging every signal reaches
-  // hundreds of megabytes — Module 7's FIR managed 202 MB — so refuse
+  // hundreds of megabytes — Module 11's FIR managed 202 MB — so refuse
   // with an explanation rather than freezing on a spinner.
   const MAX_VCD_BYTES = 24 * 1024 * 1024;
 

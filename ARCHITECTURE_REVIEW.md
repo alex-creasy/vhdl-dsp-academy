@@ -33,14 +33,14 @@ Python sidecar** that shells out to the real Vivado toolchain.
 Each module is a JS object literal compiled into `app.js`:
 
 ```js
-const M17 = {
-  id: "m17", index: 17, title: "GPIO Interfacing", tagline: "...",
+const M27 = {
+  id: "m27", index: 27, title: "GPIO Interfacing", tagline: "...",
   theoryHTML: `...~8 KB of HTML with embedded SVG and viz() calls...`,
   examplesHTML: `...`,
   courseworkHTML: `...`,
   quiz: [ { q, options, correct }, ...6 ]
 };
-MODULE_CONTENT.m17 = M17;
+MODULE_CONTENT.m17 = M27;
 ```
 
 Visuals are late-bound: content emits `viz("debounceFilter", cfg)` → a placeholder
@@ -75,7 +75,7 @@ Ranked by consequence, with evidence.
 
 ### 2.1 🔴 Live bug: 19 of 20 modules can never be marked complete
 
-`wireChecklist()` (app.js:6370) hardcodes **Module 1's** checklist item names for
+`wireChecklist()` (app.js:6370) hardcodes **Module 3's** checklist item names for
 *every* module:
 
 ```js
@@ -83,12 +83,12 @@ const allDone = ["half_adder","full_adder","ripple","testbench"].every(k => p2["
 p2.coursework = allDone;
 ```
 
-But every module declares its own items. M17's are `edge, reset, signals, update`.
+But every module declares its own items. M27's are `edge, reset, signals, update`.
 `p2["cw_half_adder"]` is `undefined` there, so `allDone` is permanently `false`, so
 `p.coursework` never becomes `true`, so `moduleState()` (app.js:62) — which requires
 `p.coursework && p.quizScore >= 4` — can never return `"high"`.
 
-Verified across all 20 modules: **only M01 can ever reach complete.** The sidebar
+Verified across all 20 modules: **only M03 can ever reach complete.** The sidebar
 progress ring and "MODULES HIGH" counter have been silently wrong for 19 modules.
 
 This is the tell for the whole review: the bug exists *because* the checklist items live
@@ -120,10 +120,10 @@ screen doesn't.**
 
 ### 2.3 🟠 87.5% of `app.js` is content, not code
 
-355 KB of the 406 KB is the twenty `M01`–`M20` literals. The engine is ~51 KB.
+355 KB of the 406 KB is the twenty `M03`–`M30` literals. The engine is ~51 KB.
 
 Consequences:
-- One unbalanced backtick in Module 14's prose is a **syntax error that blanks the
+- One unbalanced backtick in Module 25's prose is a **syntax error that blanks the
   entire app**, modules 1–13 included. There is no fault isolation between content
   units.
 - Every content edit touches the same file as the engine — diff noise, and no way to
@@ -461,7 +461,7 @@ Whatever else changes, keep these — they're the best things about the project:
 
 **Stage 1's scaffold**, built *alongside* the current app rather than replacing it — new
 `app/` directory with Vite + TS + Preact, the Zod content schema, and **one module
-migrated end-to-end (M01)** as a proof of shape. Nothing breaks; the existing app keeps
+migrated end-to-end (M03)** as a proof of shape. Nothing breaks; the existing app keeps
 running until the new one is demonstrably ahead.
 
 That first migration is where the schema earns or loses its design, so it's worth doing

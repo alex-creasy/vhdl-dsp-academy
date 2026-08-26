@@ -1,17 +1,10 @@
 /* ============================================================
-   Module 01 — Entities, Architectures & Combinational Logic
+   Module 1 — What an FPGA Actually Is
 
-   First module migrated to the block schema. Note what changed from the
-   v1 version of this content:
-
-   * Code listings that have a real file on disk now reference it by
-     path instead of carrying a pasted copy. There is one source.
-   * The coursework checklist declares its items as data, so completion
-     is derived from this array rather than a hardcoded list elsewhere.
-   * Callouts, file references and run buttons are typed blocks, not
-     hand-written markup that has to be parsed back out of the DOM.
-
-   Prose stays as HTML because prose is genuinely just prose.
+   The audit that prompted this found "LUT" mentioned in 21 of 25
+   modules and explained in none of them. The course had been saying
+   "this infers block RAM" and "this uses a DSP48" for 26,000 words
+   without ever saying what those are.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -19,342 +12,268 @@ import type { ModuleInput } from "../schema.ts";
 const M01: ModuleInput = {
   id: "m01",
   index: 1,
-  group: "FOUNDATIONS",
-  title: "Entities, Architectures & Combinational Logic",
+  group: "FPGA FUNDAMENTALS",
+  title: "What an FPGA Actually Is",
   tagline:
-    "The two building blocks every VHDL design is made of — plus your first real coursework.",
+    "Not a chip that runs your code. A field of look-up tables, flip-flops and wires, configured to become the circuit you described.",
 
-  /* ---------------------------------------------------------- THEORY */
   theory: [
+    { kind: "heading", level: 2, text: "1.1 — The thing that is not happening" },
+    {
+      kind: "prose",
+      html: `<p>An FPGA does not execute your VHDL. There is no processor, no instruction, nothing being interpreted.
+      That sentence is easy to nod at and hard to actually believe, and until you believe it the rest of this course
+      is a set of rules rather than a set of consequences.</p>
+      <p>What is on the die is a large field of very simple, identical, <em>configurable</em> pieces: small memories
+      that can act as any logic function, flip-flops to hold values, and a switchable interconnect between them.
+      "Programming" an FPGA means loading the contents of those small memories and setting the switches. After that
+      the chip <em>is</em> your circuit, and it does what it does because of its shape, not because anything is
+      reading a program.</p>`,
+    },
     {
       kind: "callout",
       tone: "foundation",
-      label: "New to hardware description languages? Start here",
-      html: `If you've written software before but never VHDL, the single most important thing to unlearn is
-        that code runs top-to-bottom. VHDL doesn't describe a sequence of instructions a processor executes one
-        at a time — it describes a piece of <strong>physical circuitry</strong> that all exists and operates
-        <strong>at the same time</strong>, permanently, the instant power is applied. When you write
-        <code>y &lt;= a and b;</code>, you're not telling a machine to "compute this now" — you're describing an
-        AND gate that is physically wired up and will continuously, forever, output the AND of whatever's on its
-        two input wires. There's no "before" or "after" between two such statements unless you explicitly build
-        that ordering out of registers (Module 2). Keep that image — real wires, real gates, all active
-        simultaneously — in mind through everything below.`,
+      label: "Why the course has been shaped this way",
+      html: `<p>This explains things you have already had to accept. Why a signal assignment doesn't happen in order
+      — there is no order, only wires settling. Why everything is parallel by default. Why an array read outside a
+      clocked process silently costs a hundred times the area: block RAM is a specific physical thing, and asking
+      for something it cannot do means the tool builds your memory out of the general-purpose fabric instead.</p>`,
     },
-    { kind: "heading", level: 2, text: "1.1 — Two halves of every design unit" },
+    { kind: "heading", level: 2, text: "1.2 — The look-up table" },
     {
       kind: "prose",
-      html: `<p>Every piece of VHDL you write splits into two parts. The <strong>entity</strong> is the black-box
-        interface — what pins go in, what pins come out, nothing about behaviour. The <strong>architecture</strong>
-        is the implementation bound to that entity — what actually happens electrically. You'll recognise this
-        immediately from Vivado: it's the same split you see between a block's symbol in the schematic view and
-        its RTL underneath.</p>`,
-    },
-    {
-      kind: "code",
-      file: "modules/01-combinational-logic/examples/ex1_and_gate.vhd",
-      lang: "vhdl",
+      html: `<p>Here is the central idea, and it is smaller than people expect.</p>
+      <p>A <strong>LUT</strong> is a tiny memory — 16 bits for a 4-input LUT, 64 for the 6-input ones on modern
+      parts. Its inputs are the address. Its output is whatever bit is stored there. To implement a logic function,
+      the synthesiser computes the function's <em>truth table</em> and stores it in that memory.</p>
+      <p>That is the whole mechanism. Every AND, every mux, every comparator, the entirety of Module 3 — none of it
+      builds gates. It works out what the answer should be for each input combination and stores the answers.</p>`,
     },
     {
       kind: "viz",
-      viz: "gate",
-      config: { op: "and" },
-      title: "Interactive — an AND gate is always on",
+      viz: "lutExplorer",
+      config: {},
+      title: "Sixteen bits is the entire configuration",
       caption:
-        "Toggle a and b. The output doesn't wait to be 'called' — it follows its inputs continuously, the way real wired-up silicon does. That's what a concurrent signal assignment describes.",
-    },
-    {
-      kind: "prose",
-      html: `<p>Note the <code>library ieee; use ieee.std_logic_1164.all;</code> pair at the top — almost every
-        file you write will start with this. It brings in <code>std_logic</code>, the 9-value logic type
-        ('0','1','Z','X','U'...) that VHDL uses instead of a plain bit, which matters once you start simulating
-        undriven or contended signals.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "foundation",
-      label: "Why 9 values, not just 0 and 1?",
-      html: `A plain <code>bit</code> type (also built into VHDL) only has '0' and '1' — fine for abstract logic,
-        but real wires can be in other states too: <code>'Z'</code> (high-impedance — disconnected, as with a
-        tristate bus), <code>'U'</code> (uninitialized — a simulator's honest "nothing has driven this yet"),
-        <code>'X'</code> (unknown/contended — two things fighting to drive the same wire to different values),
-        plus a few weaker "signal strength" variants you'll rarely touch directly. Seeing <code>'U'</code> or
-        <code>'X'</code> in a waveform during simulation isn't decoration — it's the simulator telling you
-        something concrete is wrong or not yet set up, and it's worth treating as seriously as an actual error.`,
-    },
-    { kind: "heading", level: 2, text: "1.2 — Port modes" },
-    {
-      kind: "prose",
-      html: `<p>Ports are declared with a direction: <code>in</code>, <code>out</code>, or <code>inout</code>.
-        Unlike a plain software function signature, direction is enforced by the simulator and synthesis tool —
-        you cannot read an <code>out</code> port back inside the architecture in VHDL-93/2002 (VHDL-2008 relaxes
-        this with <code>out</code> ports being readable, which is one of several reasons we're targeting
-        2008).</p>`,
+        "Pick a function and watch its INIT value appear, or click individual rows to flip output bits and invent your own. Nothing about the function exists anywhere else on the chip — change these sixteen bits and the logic is a different circuit.",
     },
     {
       kind: "callout",
       tone: "note",
-      label: "Vivado connection",
-      html: `When you create a Vivado project and add this file as a design source, the entity's ports are exactly
-        what shows up as pins on the block symbol in the Schematic view, and what you'd map to a package pin in
-        the constraints file (.xdc) if this were going to real hardware.`,
+      label: "Why 6 inputs, and why it matters to you",
+      html: `<p>A 6-input LUT costs 64 configuration bits. Seven inputs would cost 128, and the extra capability
+      isn't worth the area — most logic naturally decomposes into small chunks. So functions of more than six
+      inputs are split across several LUTs in series, and <em>that series is a delay</em>. A deeply nested
+      combinational expression becomes a chain of LUTs, each adding propagation time. This is why "just write the
+      whole thing as one expression" and "pipeline it" have different timing, and it is the physical reason behind
+      Module 10.</p>`,
     },
-    { kind: "heading", level: 2, text: "1.3 — Concurrent statements: order doesn't matter" },
+    { kind: "heading", level: 2, text: "1.3 — Slices, CLBs, and what surrounds a LUT" },
     {
       kind: "prose",
-      html: `<p>The line <code>y &lt;= a and b;</code> is a <strong>concurrent signal assignment</strong>. This is
-        the single biggest mental shift from software: statements inside an architecture (outside a process) all
-        execute <strong>simultaneously and continuously</strong>, not top-to-bottom. If you wrote two such
-        statements, both would be "always on" hardware, re-evaluating any time an input changes — there's no
-        sequencing between them. Sequencing only exists inside a <code>process</code>, which we'll get to in
-        Module 2.</p>`,
+      html: `<p>LUTs do not sit alone. A few LUTs plus flip-flops and some dedicated extras form a
+      <strong>slice</strong>; a couple of slices form a <strong>CLB</strong> (configurable logic block); the die is
+      mostly a grid of CLBs.</p>
+      <p>The flip-flop next to each LUT is the reason registering a result is nearly free. It is already there,
+      wired to the LUT output, and not using it does not save you anything. That is worth internalising: in
+      software an extra variable costs memory, but here an extra pipeline register frequently costs
+      <em>nothing at all</em> and buys you clock frequency.</p>`,
     },
-    { kind: "heading", level: 2, text: "1.4 — Behavioural style: process + case" },
+    { kind: "heading", level: 2, text: "1.4 — The hard blocks" },
     {
       kind: "prose",
-      html: `<p>For anything beyond a one-line boolean expression, you'll usually reach for a <code>process</code>
-        with a <code>case</code> statement instead of a long chain of <code>when...else</code>. Here's a 4-to-1
-        multiplexer:</p>`,
+      html: `<p>Some things are too common and too inefficient in LUTs to leave to the fabric, so they are built as
+      dedicated silicon scattered through the array:</p>
+      <ul>
+        <li><strong>Carry chains.</strong> A dedicated fast path between adjacent slices, specifically for
+        addition. This is why an adder is fast and why your LUT-built full adder in the coursework, while perfectly
+        correct, is not how a real adder is implemented.</li>
+        <li><strong>Block RAM.</strong> Columns of dedicated memory, typically 36 kbit each, dual-ported, with
+        registered outputs. Module 7's rules come from this being a real, fixed, physical thing.</li>
+        <li><strong>DSP blocks.</strong> Hard multiply-accumulate units. Module 10's MAC and Module 11's filter taps
+        map onto these, which is why a multiply is cheap and a divide is not — there is silicon for one and not the
+        other.</li>
+      </ul>
+      <p>Hard blocks are enormously more efficient than the equivalent in fabric, and there are a fixed number of
+      them. Running out of DSP blocks while LUTs sit idle is a completely normal way for a design not to fit.</p>`,
     },
+    { kind: "heading", level: 2, text: "1.5 — Clock regions and I/O banks" },
     {
-      kind: "code",
-      file: "modules/01-combinational-logic/examples/ex2_mux4to1.vhd",
-      lang: "vhdl",
+      kind: "prose",
+      html: `<p>Two more physical facts that leak into your RTL whether you like it or not.</p>
+      <p>A clock has to reach thousands of flip-flops at very nearly the same instant, which needs a dedicated
+      distribution network rather than ordinary routing. The die is divided into <strong>clock regions</strong>,
+      each with a limited number of these networks. A design using more distinct clocks than a region can
+      distribute will not place — not slowly, not badly, but at all.</p>
+      <p>Pins are grouped into <strong>I/O banks</strong>, and every pin in a bank shares one supply voltage. You
+      cannot have 1.8 V and 3.3 V signalling on the same bank. This is a constraint that shapes board layout, and
+      it is the sort of thing that turns up late and expensively if nobody thought about it early.</p>`,
     },
     {
       kind: "viz",
-      viz: "mux4",
+      viz: "fpgaFabric",
       config: {},
-      title: "Interactive — 4-to-1 multiplexer",
+      title: "What is actually on the die",
       caption:
-        "Move sel and watch which input gets routed through. All four inputs are permanently wired in and present at once; sel only decides which one reaches the output.",
+        "Hover or tap each part. Not to scale and not a specific device, but the arrangement is real: logic in bulk, memory and multipliers in columns, pins in banks around the edge, clock regions cutting across everything.",
     },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Common trap",
-      html: `The process <strong>sensitivity list</strong> — <code>(sel, d0, d1, d2, d3)</code> — must list every
-        signal read inside the process. Miss one and your RTL simulation can disagree with what actually gets
-        synthesized (a classic source of "works in sim, wrong on hardware" bugs). VHDL-2008's
-        <code>process(all)</code> avoids this by auto-inferring the list — worth using once you're comfortable,
-        but write it out by hand for now so the habit sticks.`,
-    },
-    { kind: "heading", level: 2, text: "1.5 — The dataflow alternative" },
-    {
-      kind: "prose",
-      html: `<p>The same multiplexer can be written without a process at all, as a single concurrent conditional
-        assignment. Neither style is more "correct" — they synthesize to the same logic. Process+case tends to
-        read better as the number of cases grows; <code>when...else</code> is tighter for two or three.</p>`,
-    },
-    {
-      kind: "code",
-      name: "mux4to1_altstyle.vhd",
-      lang: "vhdl",
-      source: `y <= d0 when sel = "00" else
-     d1 when sel = "01" else
-     d2 when sel = "10" else
-     d3;`,
-      caption: "Dataflow style — the architecture body, with the entity unchanged.",
-    },
-  ],
-
-  /* -------------------------------------------------------- EXAMPLES */
-  examples: [
-    { kind: "heading", level: 2, text: "Example 1 — 2-input AND gate (dataflow)" },
-    {
-      kind: "prose",
-      html: `<p>The simplest possible design unit: one entity, one concurrent assignment. Worth typing out by hand
-        once even though it's trivial — it's the template every other file you write will follow.</p>`,
-    },
-    {
-      kind: "code",
-      file: "modules/01-combinational-logic/examples/ex1_and_gate.vhd",
-      lang: "vhdl",
-    },
-    { kind: "heading", level: 2, text: "Example 2 — 4-to-1 multiplexer (behavioural)" },
-    {
-      kind: "prose",
-      html: `<p>Same idea as the theory section, given here as its own runnable file with a matching testbench so
-        you can see the full simulate loop end-to-end before you're asked to write one yourself.</p>`,
-    },
-    {
-      kind: "code",
-      file: "modules/01-combinational-logic/examples/ex2_mux4to1.vhd",
-      lang: "vhdl",
-    },
-    {
-      kind: "code",
-      file: "modules/01-combinational-logic/examples/ex2_mux4to1_tb.vhd",
-      lang: "vhdl",
-      caption: "The self-checking testbench — read it, don't edit it.",
-    },
-    { kind: "run", exercise: "ex2_mux4to1", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Stretch — try this yourself",
-      html: `Rewrite <code>ex2_mux4to1.vhd</code> using the <code>when...else</code> dataflow style from the
-        theory tab instead of process+case, and re-run the same testbench against it unmodified — it should pass
-        identically, since the testbench only cares about the entity's ports, not how the architecture is written
-        inside. A good early exercise in separating "what a design does" (interface, behaviour) from "how it's
-        written" (style).`,
+      label: "Try this yourself",
+      html: `<p>Open one of your working designs in Vivado and run synthesis, then look at the utilisation report.
+      Count the LUTs and flip-flops. Then change something — widen a bus, add a pipeline stage — and look again.
+      The course cannot run that flow for you, but the numbers are the most direct evidence there is that
+      everything above is true rather than a story.</p>`,
     },
   ],
 
-  /* ------------------------------------------------------ COURSEWORK */
-  coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Structural 4-bit Ripple-Carry Adder" },
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — A look-up table, in VHDL" },
     {
       kind: "prose",
-      html: `<p><strong>Target time: ~30 minutes.</strong> This exercise checks entity/architecture fundamentals,
-        component instantiation (structural style — your third architecture style after dataflow and behavioural),
-        and reading a self-checking testbench.</p>`,
+      html: `<p>This is not a <em>model</em> of a LUT. It is a LUT: a 16-bit constant indexed by four inputs. The
+      testbench checks all sixteen combinations against the function the INIT value claims to implement.</p>`,
+    },
+    { kind: "code", file: "modules/01-fpga-architecture/examples/ex1_lut4.vhd" },
+    { kind: "code", file: "modules/01-fpga-architecture/examples/ex1_lut4_tb.vhd" },
+    { kind: "run", exercise: "ex1_lut4", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "The strange part",
+      html: `<p>Synthesise <code>o &lt;= (a and b) or (c xor d);</code> and synthesise this LUT with
+      <code>INIT = 0x8FF8</code>, and you get <strong>the same thing</strong> — one LUT, identically configured.
+      The first is what you would write; the second is what it becomes. Seeing that they are the same object is
+      the point of the whole module.</p>`,
+    },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — a full adder with no logic in it" },
+    {
+      kind: "prose",
+      html: `<p>Build a one-bit full adder out of two look-up tables. There is no logic to write — only two
+      sixteen-bit truth tables to work out.</p>`,
     },
     { kind: "heading", level: 3, text: "Spec" },
     {
       kind: "prose",
-      html: `<ol>
-        <li>Write a <code>half_adder</code> entity/architecture: inputs <code>a, b</code>; outputs
-          <code>sum, carry</code>.</li>
-        <li>Write a <code>full_adder</code> entity/architecture: inputs <code>a, b, cin</code>; outputs
-          <code>sum, cout</code> — built by <strong>structurally instantiating two half_adders and an OR
-          gate</strong>, not by writing <code>sum &lt;= a xor b xor cin</code> directly. The point of this
-          exercise is component instantiation and port mapping, not the boolean algebra.</li>
-        <li>Write a <code>ripple_adder4</code> entity/architecture: inputs
-          <code>a, b : std_logic_vector(3 downto 0)</code>, <code>cin : std_logic</code>; outputs
-          <code>sum : std_logic_vector(3 downto 0)</code>, <code>cout : std_logic</code> — built by instantiating
-          four <code>full_adder</code>s in a chain, carry rippling from bit 0 to bit 3.</li>
-      </ol>`,
+      html: `<p>Both LUTs see <code>a</code> on <code>i(0)</code>, <code>b</code> on <code>i(1)</code> and
+      <code>cin</code> on <code>i(2)</code>; <code>i(3)</code> is unused. Fill in two constants:</p>
+      <ol>
+        <li><code>SUM_INIT</code> — the truth table of <code>a XOR b XOR cin</code></li>
+        <li><code>COUT_INIT</code> — the truth table of <code>majority(a, b, cin)</code></li>
+      </ol>
+      <p>Bit N of the value is the output when the inputs, read as the binary number
+      <code>i(3)i(2)i(1)i(0)</code>, equal N. Because <code>i(3)</code> is ignored, bits 8–15 repeat bits 0–7 —
+      so both answers have the same top and bottom byte, which is a useful check that you have not gone wrong.</p>`,
     },
-    {
-      kind: "fileRef",
-      label: "Files for this exercise",
-      files: [
-        {
-          path: "modules/01-combinational-logic/coursework/coursework_skeleton.vhd",
-          note: "Skeleton to edit",
-        },
-        {
-          path: "modules/01-combinational-logic/coursework/coursework_tb.vhd",
-          note: "Self-checking testbench — don't edit",
-        },
-      ],
-    },
-    {
-      kind: "code",
-      file: "modules/01-combinational-logic/coursework/coursework_skeleton.vhd",
-      name: "coursework_skeleton.vhd",
-      caption:
-        "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
-    },
-    { kind: "run", exercise: "coursework_m01", label: "Simulate your coursework attempt" },
     {
       kind: "callout",
       tone: "note",
-      label: "How grading works",
-      html: `The testbench sweeps every combination of a 2-bit-representative test set plus edge cases
-        (0000+0000, 1111+1111, carry propagation through all 4 bits) and asserts your <code>sum</code>/
-        <code>cout</code> against the expected integer addition. It reports <code>PASS</code> or <code>FAIL</code>
-        per vector and a final summary line.`,
+      label: "This is not how a real adder is built",
+      html: `<p>and knowing why is worth more than the exercise itself. A real adder uses the dedicated
+      <strong>carry chain</strong> from §26.4, because routing a carry through general-purpose LUTs and
+      interconnect is far slower than the fast path built into the silicon for exactly this. Your version is
+      correct, teaches the mechanism, and would be several times slower on a real device.</p>`,
     },
+    {
+      kind: "code",
+      file: "modules/01-fpga-architecture/coursework/coursework_skeleton.vhd",
+      name: "coursework_skeleton.vhd",
+      caption:
+        "This is the file to edit, and you can edit it right here — press EDIT, fill in the two constants, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
+    },
+    { kind: "run", exercise: "coursework_m01", label: "Simulate your coursework attempt" },
     {
       kind: "checklist",
       items: [
-        { id: "half_adder", label: "half_adder compiles and passes its own truth table by inspection" },
-        { id: "full_adder", label: "full_adder built structurally from 2× half_adder + OR gate" },
-        { id: "ripple", label: "ripple_adder4 chains 4× full_adder with correct carry wiring" },
-        { id: "testbench", label: "coursework_tb.vhd runs clean — all vectors report PASS" },
+        { id: "not_running", label: "I can explain why an FPGA is not executing my VHDL, and what it is doing instead" },
+        { id: "lut", label: "I can describe a LUT as a memory, and say what its inputs and contents are" },
+        { id: "depth", label: "I understand why a function of many inputs becomes a chain of LUTs, and why that is a delay" },
+        { id: "hard", label: "I can name what block RAM, DSP blocks and carry chains are for, and why they exist as hard silicon" },
+        { id: "regions", label: "I can explain what a clock region and an I/O bank constrain" },
+        { id: "adder", label: "My two INIT values make eight input combinations add correctly" },
       ],
     },
     {
       kind: "solution",
-      files: ["modules/01-combinational-logic/solutions/coursework_solution.vhd"],
-      html: `<p>Try the exercise yourself first — this is here for after, or if you get stuck.</p>`,
+      html: `<p><code>0x9696</code> and <code>0xE8E8</code>. Note the repeated bytes — the signature of a 3-input
+      function sitting in a 4-input table.</p>`,
+      files: ["modules/01-fpga-architecture/solutions/coursework_solution.vhd"],
     },
     {
       kind: "callout",
-      tone: "stretch",
-      label: "Stretch goal — optional",
-      html: `Once your ripple_adder4 passes, try building an 8-bit version by extending the pattern — either by
-        hand (8 full_adder instantiations) or, if you want a preview of Module 7's technique, with a
-        <code>for...generate</code> loop instead. Compare resource usage conceptually: a ripple-carry adder's
-        worst-case delay grows with every extra bit (each stage waits on the previous stage's carry) — a real
-        limitation worth knowing about before you assume "just add more bits" is always free.`,
+      tone: "note",
+      label: "Where this goes next",
+      html: `<p>Knowing what the silicon <em>is</em> makes the build flow legible: synthesis decides which LUTs,
+      block RAMs and DSP blocks your design needs; implementation decides <em>which physical ones</em> and how to
+      route between them; and timing analysis asks whether the signals arrive in time given where they ended up.
+      That is the next module.</p>`,
     },
   ],
 
-  /* ------------------------------------------------------------ QUIZ */
   quiz: [
     {
-      q: "In VHDL, an entity declaration defines:",
+      q: "What is actually stored in a LUT?",
       options: [
-        "The internal behaviour/logic of a module",
-        "The external interface (ports) of a module, with no behaviour",
-        "A testbench's stimulus sequence",
-        "A clock constraint for Vivado's timing engine",
+        "A sequence of instructions describing the logic function",
+        "The truth table of the function — the output value for every possible input combination, addressed by the inputs",
+        "A netlist of gates to be built at power-up",
+        "The VHDL source, compiled to a compact form",
       ],
       correct: 1,
-      explain:
-        "The entity is purely the interface. Behaviour lives in the architecture bound to it — and one entity can have several architectures.",
     },
     {
-      q: "Two concurrent signal assignments written one after another in an architecture (outside any process) execute:",
+      q: "Why does a function of more than six inputs cost you timing, not just area?",
       options: [
-        "Top to bottom, like software statements",
-        "In a random order chosen by the simulator",
-        "Simultaneously and continuously — no top-to-bottom order",
-        "Only once, at time zero",
-      ],
-      correct: 2,
-      explain:
-        "They describe permanently-wired hardware. Both re-evaluate whenever any input changes; textual order carries no meaning.",
-    },
-    {
-      q: "Why must a process's sensitivity list include every signal it reads?",
-      options: [
-        "It's purely a style convention with no functional effect",
-        "Because omitting one can cause simulation behaviour to disagree with synthesized hardware",
-        "Because Vivado will refuse to open the project otherwise",
-        "It only matters for testbenches, never for synthesizable RTL",
+        "Wide functions need more configuration memory to load at power-up",
+        "It must be split across several LUTs in series, and that series is a propagation delay — which is the physical reason pipelining buys clock frequency",
+        "The synthesiser refuses to optimise functions above six inputs",
+        "It doesn't; LUT depth has no timing effect",
       ],
       correct: 1,
-      explain:
-        "Synthesis infers the real sensitivity from the logic; simulation obeys the list you wrote. Disagreement between them is the classic 'works in sim, wrong on hardware' bug.",
     },
     {
-      q: "std_logic_vector is best described as:",
+      q: "Why is registering a result usually close to free on an FPGA?",
       options: [
-        "A numeric type you can add and subtract directly",
-        "An array of std_logic bits (a bus) — not inherently numeric",
-        "A VHDL keyword for defining a clock",
-        "Only usable for output ports, never inputs",
+        "Flip-flops are synthesised from spare LUTs",
+        "There is already a flip-flop next to each LUT, wired to its output — not using it saves nothing",
+        "Registers are stored in block RAM",
+        "It isn't free; each register costs a slice",
       ],
       correct: 1,
-      explain:
-        "It carries no numeric meaning on its own — that's why you cast to signed/unsigned from numeric_std before doing arithmetic.",
     },
     {
-      q: "In VHDL-2008, what changes about 'out' ports compared to VHDL-93/2002?",
+      q: "Why are block RAM and DSP blocks hard silicon rather than built from fabric?",
       options: [
-        "'out' ports can be read back inside the architecture, unlike in VHDL-93/2002",
-        "'out' ports no longer need a type declaration",
-        "'out' ports become bidirectional automatically",
-        "Nothing — port modes are identical across all VHDL standards",
-      ],
-      correct: 0,
-      explain:
-        "This removes the old ritual of shadowing every output with an internal signal just so you could read it.",
-    },
-    {
-      q: "(Stretch) Why is 'wait for 10 ns;' never used in synthesizable RTL, only in testbenches?",
-      options: [
-        "It's technically allowed in RTL but considered bad style",
-        "Real hardware has no notion of an absolute time delay — only clock edges — so this construct has no physical circuit meaning; it only makes sense as simulation-only stimulus",
-        "It causes a compile error in any file that also contains a process",
-        "It's a testbench-only keyword that doesn't exist in synthesizable VHDL at all",
+        "They need higher supply voltages",
+        "They are common enough and inefficient enough in LUTs to justify dedicated circuits — which is also why there is a fixed number of them, and why running out of DSPs while LUTs sit idle is a normal way to not fit",
+        "They can't be described in VHDL",
+        "For licensing reasons",
       ],
       correct: 1,
-      explain:
-        "A synthesis tool has no way to build 'wait 10 nanoseconds' out of gates. Timing in real hardware comes from clock edges and the constraints you give the timing engine.",
+    },
+    {
+      q: "What does an I/O bank constrain?",
+      options: [
+        "The maximum toggle rate of its pins",
+        "Its supply voltage is shared by every pin in it, so a single bank cannot mix 1.8 V and 3.3 V signalling — a constraint that shapes board design",
+        "How many clocks may enter the device",
+        "The number of differential pairs available",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Your coursework builds a full adder from two LUTs. Why is that not how a real adder is implemented?",
+      options: [
+        "It is exactly how they are implemented",
+        "A real adder uses the dedicated carry chain, because routing a carry through general LUTs and interconnect is far slower than the fast path built into the silicon for it",
+        "Two LUTs cannot fit in one slice",
+        "Because the truth tables would be too large for wider adders",
+      ],
+      correct: 1,
     },
   ],
 };

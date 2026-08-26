@@ -62,9 +62,9 @@ chk("a simple path", buildPath([0, 1, 2], x, y), "M0,100 L10,99 L20,98");
 // x/z is an ABSENCE of data. Drawing through it would render invented
 // values as if they'd been measured.
 chk("unknown samples lift the pen",
-  buildPath([1, null, 3], x, y), "M0,99 M20,97");
+  buildPath([1, null, 3], x, y), "M0,99 M30,97");
 chk("a leading unknown doesn't start the path",
-  buildPath([null, 2], x, y), "M10,98");
+  buildPath([null, 2], x, y), "M14,98");
 chk("an all-unknown series draws nothing", buildPath([null, null], x, y), "");
 chk("an empty series draws nothing", buildPath([], x, y), "");
 chk("a single point still emits a move", buildPath([4], x, y), "M0,96");

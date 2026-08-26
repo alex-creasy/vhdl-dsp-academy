@@ -362,7 +362,7 @@ def summarise(transcript, returncode, kind=None):
     panel has something substantial to measure, and correctness is checked
     by the module's own testbench elsewhere. So it produces no PASS lines,
     and judging it by pass count reports "unknown" on a run that did
-    exactly what it was built to do -- which is how stim_m07 and stim_m08
+    exactly what it was built to do -- which is how stim_m11 and stim_m12
     turned up as failures in a sweep where nothing was actually wrong.
 
     For those, the question is not "did it pass" but "did it run": a clean
@@ -508,7 +508,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     # to get a waveform was to launch the 40-second IDE -- precisely what
     # the in-app viewer exists to avoid.
     #
-    # Capture is off by default because it isn't free: Module 7's FIR
+    # Capture is off by default because it isn't free: Module 11's FIR
     # testbench logging every signal produced a 202 MB VCD, which filled
     # .sim_work and -- since that folder sits inside a synced OneDrive
     # directory -- left the sync holding handles long enough that the next
@@ -1011,7 +1011,7 @@ def journal(key, result):
     failure was only pinned from the exact failing cycle numbers; two
     wrong guesses about the GHDL mock evaporated the moment its output
     was printed. Until now those transcripts went to the browser and
-    were discarded, so "M09 was doing something odd on Thursday" was a
+    were discarded, so "M13 was doing something odd on Thursday" was a
     memory test rather than a question with an answer.
 
     Full transcripts are kept, not just the verdict lines. The line that

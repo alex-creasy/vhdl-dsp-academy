@@ -61,7 +61,7 @@ export function firMagnitude(h: number[], w: number): number {
 /**
  * Leaky integrator: y[n] = y[n-1] + (x[n] - y[n-1]) * alpha.
  *
- * Module 8 builds this with alpha = 2^-shift so the multiply is a shift.
+ * Module 12 builds this with alpha = 2^-shift so the multiply is a shift.
  * The pole sits at 1-alpha; as alpha shrinks the filter gets smoother
  * and slower, and the distance from the unit circle is the whole
  * stability story.
@@ -163,7 +163,7 @@ export interface CordicResult {
  * Rotation-mode CORDIC over `stages` iterations.
  *
  * Deliberately unscaled: the growth by K (~1.6468 as stages -> inf) is
- * real, it's what Module 10 has to compensate for, and hiding it here
+ * real, it's what Module 14 has to compensate for, and hiding it here
  * would make the reference disagree with the hardware for a reason that
  * has nothing to do with a bug.
  */

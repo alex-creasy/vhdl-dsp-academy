@@ -1,9 +1,10 @@
 /* ============================================================
-   Module 25 — Division, Square Root & Multi-Cycle Arithmetic
+   Module 25 — Digital Modulation (QPSK)
 
-   Fills the gap between M06 (MAC, one result per clock) and M10
-   (CORDIC). The unifying idea is that some operations cannot be done
-   in a cycle, so the design has to have a shape: start, busy, done.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -11,139 +12,196 @@ import type { ModuleInput } from "../schema.ts";
 const M25: ModuleInput = {
   id: "m25",
   index: 25,
-  group: "DSP CORE",
-  title: "Division, Square Root & Multi-Cycle Arithmetic",
-  tagline:
-    "There is no divide operator you can synthesise. What there is, is long division — and a shape for any operation that takes more than one clock.",
+  group: "INTEGRATION",
+  title: "Digital Modulation (QPSK)",
+  tagline: "Where fixed-point, MACs, FIR filtering, and DDS all converge into an actual communications building block.",
 
   theory: [
-    { kind: "heading", level: 2, text: "25.1 — Why there is no divider" },
+    { kind: "heading", level: 2, text: "25.1 — What digital modulation is" },
+    { kind: "prose", html: `<p><strong>Modulation</strong> is how digital bits become a signal that can actually be transmitted — mapping
+    bits onto some property of a carrier wave (its amplitude, phase, or both) that a receiver can later decode back
+    into bits. <strong>QPSK</strong> (Quadrature Phase Shift Keying) is one of the simplest, most widely used digital
+    modulation schemes: every symbol carries 2 bits, encoded as one of 4 possible carrier phases.</p>` },
+    { kind: "heading", level: 2, text: "25.2 — The constellation, and I/Q representation" },
+    { kind: "prose", html: `<p>Rather than thinking directly in terms of "phase," it's far more convenient — and directly what hardware
+    implements — to represent each symbol as a point on a 2D plane: an <strong>In-phase (I)</strong> and
+    <strong>Quadrature (Q)</strong> coordinate. QPSK's constellation has exactly 4 points, one per possible 2-bit
+    value, all at the same distance from the origin (constant envelope — every symbol has equal amplitude, only the
+    quadrant differs):</p>` },
     {
-      kind: "prose",
-      html: `<p>An FPGA gives you adders for free, multipliers as dedicated DSP blocks, and nothing at all for
-      division. Write <code>a / b</code> in VHDL and it simulates perfectly; put it through synthesis and you get
-      either an error or an enormous combinational block that will never meet timing, depending on the tool.</p>
-      <p>The reason is structural. Addition is a chain of local decisions with a carry. Multiplication is a grid of
-      those, which is why it fits in silicon. Division is <em>inherently sequential</em>: you cannot know the
-      second digit of the quotient until you know the first, because the first determines what you subtract.</p>`,
+      kind: "code",
+      name: "qpsk_constellation.txt",
+      lang: "vhdl",
+      source: `  bits    I      Q
+  "00"  +100   +100
+  "01"  -100   +100
+  "11"  -100   -100
+  "10"  +100   -100`,
     },
+    { kind: "prose", html: `<p>This module's Example 1 (the symbol mapper) is exactly this lookup, and it's <strong>Gray-coded</strong> —
+    adjacent constellation points differ by only 1 bit, so if a receiver ever mistakes one phase for its nearest
+    neighbor (the most likely kind of noise-induced error), that mistake costs only 1 bit wrong, not 2.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "Except when it isn't division",
-      html: `<p>Dividing by a power of two is a shift, which every module since M05 has been quietly relying on.
-      Dividing by a fixed constant can often be done as a multiply by its reciprocal plus a shift — worth knowing,
-      because "I need to divide by 3" sometimes has a one-cycle answer. It is <em>variable</em> division by a
-      runtime value that costs you a sequence.</p>`,
+      label: "FOUNDATIONS: WHY (I, Q) COORDINATES REPRESENT A PHASE",
+      html: `If "carrier phase" feels abstract: picture a rotating arrow (a <strong>phasor</strong>) of fixed length,
+      spinning at the carrier frequency. At any instant, that arrow's horizontal component is "I" and its vertical
+      component is "Q" — exactly <code>(cos θ, sin θ)</code> for whatever angle θ it currently points at (the same
+      cos/sin pair Module 14's CORDIC and Module 24's DDS both know how to generate). Changing which of the 4 QPSK
+      angles the arrow points at, symbol by symbol, is "phase shift keying" made concrete — and reading off just its
+      (I, Q) snapshot at each symbol instant is a complete, hardware-friendly description of that angle, with no
+      trigonometry needed once the mapping table (14.2) is built.`,
     },
-    { kind: "heading", level: 2, text: "25.2 — It is the long division you already know" },
     {
-      kind: "prose",
-      html: `<p>Bring down the next digit. Does the divisor go in? Subtract if so, write the digit, repeat. In
-      binary, "does it go in" has exactly two answers — so each step is one comparison and one conditional
-      subtract, and there are as many steps as the dividend has bits.</p>
-      <p>Eight bits, eight steps, no multiplier, no lookup table. It is worth doing one division on paper in binary
-      before reading the code, because the code is then a transcription rather than a new idea.</p>`,
+      kind: "viz",
+      viz: "qpsk",
+      config: {},
+      title: "INTERACTIVE — THE QPSK CONSTELLATION",
+      caption: "Click any constellation point (or use the buttons). Its two nearest neighbours highlight in orange — each differs by exactly one bit, which is Gray coding doing its job: the most likely kind of receiver error costs you 1 wrong bit rather than 2.",
     },
+    { kind: "heading", level: 2, text: "25.3 — Why pulse shaping matters" },
+    { kind: "prose", html: `<p>Jumping instantly between constellation points — a hard discontinuity every symbol — wastes bandwidth: sharp
+    edges in time correspond to energy spread across many frequencies (this is the frequency-domain intuition from
+    Module 9's theory, applied directly here), which can spill outside your allocated transmission channel and
+    interfere with neighbors. <strong>Pulse shaping</strong> — lowpass-filtering the I and Q streams before
+    transmission — smooths those transitions. Real systems typically use a specifically-shaped filter (a
+    "raised-cosine" filter, chosen for particular spectral properties), but any lowpass FIR does the same
+    <em>job</em>, which is exactly why this module's Example 2 and coursework reuse Module 11's simple
+    <code>[1,2,1]</code> kernel directly rather than building something new.</p>` },
+    {
+      kind: "viz",
+      viz: "pulseShape",
+      config: {},
+      title: "PULSE SHAPING — BEFORE AND AFTER",
+      caption: "The dashed trace is what raw symbol transitions look like: instantaneous jumps. Those sharp edges are exactly what spreads energy across neighbouring frequencies. The solid trace is the same stream through Module 11's [1,2,1] FIR.",
+    },
+    { kind: "heading", level: 2, text: "25.4 — The full modulation equation" },
+    { kind: "prose", html: `<p>Once you have pulse-shaped I and Q streams, the actual transmitted signal is produced by mixing each with a
+    carrier and summing:</p>` },
+    {
+      kind: "code",
+      name: "iq_modulation_equation.txt",
+      lang: "vhdl",
+      source: `tx[n] = I[n]·cos(2*pi*fc*n/fs) - Q[n]·sin(2*pi*fc*n/fs)`,
+    },
+    { kind: "prose", html: `<p>Two multiplies and a subtract — literally a MAC-shaped computation (Module 10), driven by sine and cosine
+    carriers you already know how to generate (Module 24's DDS produces the sine table directly; cosine is just the
+    same table read with a quarter-cycle phase offset — or Module 14's CORDIC, rotation mode, computing both at
+    once).</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "One bit wider than you expect",
-      html: `<p>The working remainder needs <code>WIDTH+1</code> bits. After shifting in a new dividend bit it can
-      reach nearly twice the divisor before the subtract brings it back down, and truncating it to
-      <code>WIDTH</code> silently produces wrong quotients for large operands only — which passes any test that
-      uses small numbers.</p>`,
+      label: "WHY THE FINAL MIXING STAGE ISN'T BUILT HERE",
+      html: `This module's coursework builds the complete baseband I/Q stage — mapper plus pulse shaping — which is a
+      genuine, real sub-block of an actual QPSK transmitter. The final carrier-mixing step above is straightforward
+      to describe and conceptually simple given everything else in this course, but verifying it correctly by hand
+      (multiplying pulse-shaped values against DDS sine/cosine samples across many cycles) crosses into the same
+      "harder to verify with full confidence" territory Module 14 flagged honestly for FFT. The theory above gives
+      you everything you'd need to build and test it yourself as a genuine extension — ask if you'd like help with it.`,
     },
-    { kind: "heading", level: 2, text: "25.3 — Square root is long division's cousin" },
-    {
-      kind: "prose",
-      html: `<p>Squaring doubles the number of bits, so a 16-bit input has an 8-bit root, and the algorithm consumes
-      <strong>two</strong> input bits per step rather than one.</p>
-      <p>At each step you hold a partial root and ask whether its next bit can be a 1. The test comes straight out
-      of <code>(r+1)² = r² + 2r + 1</code>: the extra amount needed is <code>2r + 1</code>, which in the shifted
-      working domain is <code>(root &lt;&lt; 2) | 1</code>. Compare, subtract if it fits, shift the answer bit in.</p>
-      <p>No multiplier appears anywhere. A square root built from shifts, one comparison and one subtract per step
-      is the kind of result that makes fixed-point hardware feel less like a compromise.</p>`,
-    },
-    { kind: "heading", level: 2, text: "25.4 — The shape of a multi-cycle operation" },
-    {
-      kind: "prose",
-      html: `<p>Every design in this course until now produced a result every clock, or every N clocks on a fixed
-      schedule. These do not: the answer takes as many cycles as the operand is wide, and while it is working the
-      block cannot accept anything else.</p>
-      <p>That forces an interface — <code>start</code>, <code>busy</code>, <code>done</code> — and it is the same
-      shape as Module 23's controller, seen from inside. <code>done</code> is a one-cycle strobe, not a level:
-      leave it high and whoever is downstream counts one answer as several.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "Don't count cycles in the testbench",
-      html: `<p>Both testbenches here <em>wait</em> for <code>done</code> rather than waiting a fixed number of
-      clocks. A design that takes a different number of steps than you expected is not necessarily wrong — one
-      that never finishes is, and a guard counter catches that without hard-coding a latency the design is free to
-      change.</p>`,
-    },
+    { kind: "heading", level: 2, text: "25.5 — Everything this module actually reuses" },
+    { kind: "prose", html: `<p>Worth pausing on how much of this module is genuine reuse, not new material: Module 9's fixed-point
+    reasoning (I/Q amplitude values), Module 10's MAC shape (the mixing equation), Module 11's exact FIR entity
+    (pulse shaping, compiled directly from its own folder), Module 24's DDS (carrier generation), and Module 14's
+    CORDIC (an alternative way to get the same carriers). A real QPSK transmitter genuinely is built this way — as
+    an assembly of well-understood, independently verified DSP building blocks, not one enormous bespoke design.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>The divider takes eight cycles for eight bits. Make it take four, by processing two bits per step —
-      the same trick square root uses. You will need to test three multiples of the divisor rather than one, which
-      is the classic area-versus-latency trade: fewer cycles, more logic per cycle, and a longer combinational
-      path that may cost you clock frequency. That trade is what Module 6's pipelining was about, arriving from
-      the other direction.</p>`,
+      label: "GOING FURTHER — WHY RAISED-COSINE, SPECIFICALLY",
+      html: `<p style="margin-bottom:10px;">14.3 mentioned real systems use a "raised-cosine" pulse shape rather than an
+      arbitrary lowpass filter — the reason is precise, not stylistic. The <strong>Nyquist ISI criterion</strong>
+      says a pulse shape avoids <strong>Intersymbol Interference</strong> (one symbol's shaped pulse bleeding into
+      the sampling instant of a neighboring symbol) if it equals exactly zero at every OTHER symbol's sampling
+      instant, while still being 1 at its own. A raised-cosine filter is one of the standard, well-characterized
+      pulse shapes satisfying that property, with a tunable <strong>roll-off factor</strong> trading transmitted
+      bandwidth against how gently the pulse tails off — a genuine, deliberate design knob, not an arbitrary
+      constant.</p>
+      <p style="margin-bottom:0;"><strong>A related receiver-side idea:</strong> real QPSK receivers apply a
+      <strong>matched filter</strong> — the time-reversed version of the transmit pulse shape — which is the
+      mathematically optimal filter for pulling a known pulse shape back out of additive noise, and a genuinely
+      standard pairing with the pulse shaping this module builds on the transmit side.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Restoring division" },
+    { kind: "heading", level: 2, text: "Example 1 — QPSK symbol mapper" },
+    { kind: "prose", html: `<p>2 bits in, one of 4 constellation points out — Gray-coded, constant-envelope.</p>` },
     {
-      kind: "prose",
-      html: `<p>Eight bits, eight steps, producing a quotient and a remainder. Watch the <code>shifted</code>
-      variable: it is computed, compared and subtracted all within one clock edge, which a signal could not do.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/25-division-sqrt/examples/ex1_divider.vhd" },
-    { kind: "code", file: "modules/25-division-sqrt/examples/ex1_divider_tb.vhd" },
-    { kind: "run", exercise: "ex1_divider", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_qpsk_symbol_mapper.vhd (core)",
+      lang: "vhdl",
+      source: `i_out <= std_logic_vector(to_signed(100, 8))  when bits_in = "00" else
+         std_logic_vector(to_signed(-100, 8)) when bits_in = "01" else
+         std_logic_vector(to_signed(-100, 8)) when bits_in = "11" else
+         std_logic_vector(to_signed(100, 8));   -- bits_in = "10"`,
+    },
+    { kind: "run", exercise: "ex1_qpsk_mapper", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Pulse shaping, reusing Module 11 directly" },
+    { kind: "prose", html: `<p>No new design file — this testbench compiles <code>fir_generic</code> straight from Module 11's own folder
+    and feeds it a sequence of raw I-channel values, demonstrating what pulse shaping does to one channel before
+    the coursework adds the symbol mapper and the parallel Q channel.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/11-fir-filters/examples/ex2_fir_generic.vhd", note: "DUT (from Module 11)" },
+        { path: "modules/25-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd", note: "Testbench (this module)" },
+      ],
+    },
+    { kind: "run", exercise: "ex2_iq_pulse_shape", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "The three cases that catch people",
-      html: `<p>The testbench includes a divisor larger than the dividend (quotient 0, remainder the dividend), a
-      dividend of zero, and a divisor of one (the dividend back, unchanged). All three are trivial on paper and all
-      three break implementations that were only ever tried on comfortable numbers.</p>
-      <p>Not included, deliberately: division by zero. There is no right answer in hardware — you either detect it
-      and flag it, or you produce all-ones and document that. Deciding is part of the specification, not part of
-      the algorithm.</p>`,
+      label: "FIRST CROSS-MODULE REUSE IN THIS COURSE",
+      html: `Every previous coursework reused components from within the SAME module. This is the first time a testbench
+      pulls a design file in from a different module's folder entirely — exactly how a real project accumulates a
+      library of trusted, reusable blocks over its lifetime, rather than rebuilding the same thing repeatedly.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Feed Example 2's pulse-shaping testbench the actual output of Example 1 (all 4 constellation points, in
+      sequence, rather than a hand-picked I-channel sequence) and observe the shaped output smoothing the hard jumps
+      between +100 and -100. This is precisely 14.3's "sharp transitions spread energy across frequencies" problem,
+      made visible on a real constellation sequence rather than an abstract one.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — integer square root" },
+    { kind: "heading", level: 2, text: "Coursework — QPSK Baseband I/Q Generator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines Example 1 (the mapper) with TWO instances of Module 11's
+    <code>fir_generic</code> — one per channel — into a complete baseband I/Q stage.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>qpsk_symbol_mapper</code>, producing <code>i_raw</code>/<code>q_raw</code> from
+      <code>bits_in</code>.</li>
+      <li>Instantiate <code>fir_generic</code> <strong>twice</strong> (default generics both times) — once fed by
+      <code>i_raw</code> producing <code>i_shaped</code>, once fed by <code>q_raw</code> producing
+      <code>q_shaped</code>.</li>
+    </ol>
+
+<p>Both filter instances are genuinely independent hardware — two separate delay lines, two separate sets of
+    multipliers — even though they share identical structure and coefficients.</p>` },
     {
-      kind: "prose",
-      html: `<p>16 bits in, 8 bits of root out, two input bits consumed per step. The state machine, the widths and
-      the interface are given; the arithmetic in <code>RUN</code> is yours.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Spec" },
-    {
-      kind: "prose",
-      html: `<ol>
-        <li><code>shifted</code> := the remainder shifted left by two, with the next <em>pair</em> of bits of
-        <code>x_r</code> brought down — that pair is <code>x_r(2*step+1 downto 2*step)</code>.</li>
-        <li><code>trial</code> := <code>(root_r &lt;&lt; 2) or 1</code>. Resize <code>root_r</code> to the
-        remainder's width first, or it won't fit.</li>
-        <li>If <code>shifted &gt;= trial</code>: subtract it and shift a <strong>1</strong> into the root.
-        Otherwise keep the remainder and shift a <strong>0</strong>.</li>
-        <li>At <code>step = 0</code> go to FINISH, otherwise decrement.</li>
-      </ol>
-      <p>Check yourself against <code>sqrt(144) = 12</code> before running anything: 144 is 1001_0000 in binary,
-      and 12 is 1100.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/25-qpsk-modulation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/25-qpsk-modulation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "Also needed: and (compile both too)" },
+        { path: "modules/11-fir-filters/examples/ex2_fir_generic.vhd" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/25-division-sqrt/coursework/coursework_skeleton.vhd",
+      file: "modules/25-qpsk-modulation/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -152,89 +210,91 @@ const M25: ModuleInput = {
     {
       kind: "checklist",
       items: [
-        { id: "why_seq", label: "I can explain why division is inherently sequential and multiplication isn't" },
-        { id: "long_div", label: "I have done one binary long division on paper and recognise it in the code" },
-        { id: "widths", label: "I know why the working remainder needs an extra bit, and what breaks without it" },
-        { id: "algebra", label: "I can derive the (root << 2) | 1 trial value from (r+1)² = r² + 2r + 1" },
-        { id: "works", label: "All seven roots come out right, including 0, 1 and 65535" },
+        { id: "mapper", label: "symbol mapper instantiated and wired correctly" },
+        { id: "firi", label: "I-channel FIR instantiated and wired correctly" },
+        { id: "firq", label: "Q-channel FIR instantiated and wired correctly (a genuinely separate instance, not shared)" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean across all 6 test symbols" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>Six lines of arithmetic. The work was in the widths and in seeing that the algebra removes the
-      multiply — not in the code.</p>`,
-      files: ["modules/25-division-sqrt/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/25-qpsk-modulation/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "Where this goes next",
-      html: `<p>Module 10's CORDIC computes magnitude — <code>sqrt(i² + q²)</code> — without ever squaring or
-      rooting anything, by rotating a vector onto an axis. Having built a square root the direct way, that
-      comparison is worth making: same answer, completely different structure, and a different cost.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Instantiate Module 24's <code>lfsr4</code> and add a small zero-centered noise value (13's -8 offset trick)
+      onto <code>i_raw</code> and <code>q_raw</code> BEFORE the pulse-shaping FIRs, then observe on a waveform how
+      much of that noise the FIR stage attenuates versus how much survives into <code>i_shaped</code>/<code>q_shaped</code>.
+      This connects Module 24's noisy stimulus directly to a realistic use for it — checking how a communications
+      chain's own filtering affects noise riding on the signal it's meant to carry.`,
     },
   ],
 
   quiz: [
     {
-      q: "Why can't `a / b` with a runtime divisor be synthesised as a single operation?",
+      q: "In QPSK, how many bits does each transmitted symbol carry?",
       options: [
-        "Division isn't defined for std_logic_vector",
-        "It's inherently sequential — the second quotient digit depends on what the first one caused you to subtract, so it becomes a chain rather than a grid like multiplication",
-        "FPGAs have no subtractors",
-        "It can be, but only for unsigned operands",
+        "1 bit",
+        "2 bits",
+        "4 bits",
+        "It varies depending on the carrier frequency",
       ],
       correct: 1,
     },
     {
-      q: "Which division does NOT need a multi-cycle sequence?",
+      q: "Why is QPSK's constellation mapping Gray-coded (adjacent points differ by only 1 bit)?",
       options: [
-        "Division by a runtime value that happens to be small",
-        "Division by a power of two — that's a shift, and by a fixed constant it's often a multiply by the reciprocal plus a shift",
-        "Division where the dividend is smaller than the divisor",
-        "None; all division is sequential",
+        "It's purely a historical convention with no technical benefit",
+        "If a receiver mistakes one phase for its nearest neighbor (the most likely kind of error), that mistake costs only 1 wrong bit instead of 2",
+        "It makes the transmitter's carrier frequency easier to generate",
+        "Gray coding is required by international radio regulations",
       ],
       correct: 1,
     },
     {
-      q: "Why does the working remainder in the divider need WIDTH+1 bits?",
+      q: "Why does jumping instantly between constellation points (no pulse shaping) waste bandwidth?",
       options: [
-        "To hold the sign",
-        "After shifting in a new dividend bit it can approach twice the divisor before the subtract brings it back — truncating gives wrong quotients only for large operands, which small test values never reveal",
-        "Because the quotient is WIDTH+1 bits",
-        "It doesn't; WIDTH is sufficient",
+        "It doesn't actually cause any problem in real systems",
+        "Sharp discontinuities in time correspond to energy spread across many frequencies, which can spill outside the allocated transmission channel",
+        "Instant transitions require a faster clock than the receiver can handle",
+        "It only matters for amplitude modulation, not phase modulation",
       ],
       correct: 1,
     },
     {
-      q: "Why does square root consume two input bits per step rather than one?",
+      q: "The final I/Q-to-carrier modulation equation is tx[n] = I[n]*cos(...) - Q[n]*sin(...). What kind of computation is this?",
       options: [
-        "To halve the latency",
-        "Squaring doubles the bit count, so a 16-bit input has an 8-bit root — each step of the answer corresponds to two steps' worth of input",
-        "Because the remainder is two bits wider",
-        "It's an arbitrary optimisation",
+        "A pure lookup table operation with no arithmetic",
+        "Structurally a MAC operation — two multiplies combined with a subtract, exactly Module 10's building block",
+        "A comparison operation, similar to Module 6's priority encoder",
+        "A shift-only operation with no multiplication at all",
       ],
       correct: 1,
     },
     {
-      q: "Where does the trial value (root << 2) | 1 come from?",
+      q: "Why does this module's coursework stop at the baseband I/Q stage rather than also building the final carrier-mixing step?",
       options: [
-        "It's an empirical constant that happens to work",
-        "From (r+1)² = r² + 2r + 1 — the extra amount needed to raise the root by one is 2r+1, rearranged so no multiplier is required",
-        "It's the reciprocal of the root",
-        "From a lookup table of squares",
+        "The carrier-mixing step is impossible to implement in VHDL",
+        "Verifying it correctly by hand (multiplying pulse-shaped values against DDS carrier samples across many cycles) crosses into harder-to-verify territory, the same honest scoping choice Module 14 made for FFT",
+        "QPSK transmitters never actually include a carrier-mixing stage in real hardware",
+        "It would require a different FPGA part than a Zynq UltraScale+",
       ],
       correct: 1,
     },
     {
-      q: "Why do both testbenches wait for `done` rather than a fixed number of clocks?",
+      q: "(Stretch) What does the Nyquist ISI criterion require of a pulse-shaping filter, specifically?",
       options: [
-        "Because the latency is unpredictable in simulation",
-        "A design that takes a different number of steps isn't necessarily wrong — but one that never finishes is, and a guard counter catches that without hard-coding a latency the design may legitimately change",
-        "To make the simulation shorter",
-        "Because done is asynchronous",
+        "That it equal zero at every OTHER symbol's sampling instant while equaling 1 at its own — avoiding intersymbol interference between neighboring symbols",
+        "That it have the widest possible bandwidth",
+        "That it use exactly the same coefficients as Module 11's [1,2,1] kernel",
+        "That it introduce as much intersymbol interference as possible for security",
       ],
-      correct: 1,
+      correct: 0,
     },
   ],
 };

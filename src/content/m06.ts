@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 06 — MAC Units & Pipelining
+   Module 6 — Testbenches & Verification Fundamentals
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,368 +12,404 @@ import type { ModuleInput } from "../schema.ts";
 const M06: ModuleInput = {
   id: "m06",
   index: 6,
-  group: "DSP CORE",
-  title: "MAC Units & Pipelining",
-  tagline: "The single building block behind every FIR tap, correlator, and matrix multiply — plus the throughput/latency trade-off that shapes how fast any of it can actually run.",
+  group: "FOUNDATIONS",
+  title: "Testbenches & Verification Fundamentals",
+  tagline: "Formalizing the testbench patterns you've already been using — plus two techniques that scale far better than hand-picked vectors.",
 
   theory: [
-    { kind: "heading", level: 2, text: "6.1 — What a MAC is, and why it's everywhere" },
-    { kind: "prose", html: `<p>A <strong>multiply-accumulate</strong> unit does exactly what it says: <code>acc &lt;= acc + (a * b)</code>,
-    a running sum of products. It sounds almost too simple to name — but it's the literal foundation of FIR filters
-    (this module leads directly into Module 7), correlators, matrix multiplication, and most of digital signal
-    processing generally. It matters enough to FPGA design specifically that AMD/Xilinx devices — including your
-    Zynq UltraScale+ — dedicate hard silicon blocks (<strong>DSP48 slices</strong>) purely to fast multiply-accumulate,
-    rather than making you build one from general logic fabric every time.</p>` },
-    { kind: "heading", level: 2, text: "6.2 — A basic MAC, and generics" },
-    { kind: "prose", html: `<p>This module introduces <code>generic</code> — a way to parameterize an entity's port widths (and other
-    values) at instantiation time, rather than hardcoding them:</p>` },
-    {
-      kind: "code",
-      name: "generic_syntax.vhd",
-      lang: "vhdl",
-      source: `entity mac_unit is
-    generic (
-        DATA_WIDTH : integer := 8;   -- default value, can be overridden
-        ACC_WIDTH  : integer := 24
-    );
-    port (
-        a, b : in  std_logic_vector(DATA_WIDTH-1 downto 0);  -- ports can reference generics
-        acc  : out std_logic_vector(ACC_WIDTH-1 downto 0)
-    );
-end entity mac_unit;`,
-    },
-    { kind: "prose", html: `<p>This is the realistic way to write reusable DSP building blocks — a real design might need an 8-bit MAC in
-    one place and a 16-bit MAC elsewhere; generics let one entity serve both without duplicating code.</p>
-
-<p>Accumulator width deserves its own comment: rather than saturating every single cycle (like Module 5's
-    adder), the standard MAC approach is to just make the accumulator <strong>generously wide</strong> — wide enough
-    that overflow essentially can't happen for however many terms you realistically expect to sum. This is exactly
-    why real DSP48 accumulators are commonly 48 bits: massive headroom, overflow handling becomes a non-issue by
-    design rather than something to actively manage every cycle.</p>` },
-    { kind: "heading", level: 2, text: "6.3 — Why pipeline at all: the timing motivation" },
-    { kind: "prose", html: `<p>A combinational chain — multiply, then add, all within one clock cycle — has a propagation delay: the time
-    it takes a change at the inputs to settle at the output. The clock period must be at least that long, or the
-    circuit won't work reliably (this is exactly what Vivado's timing reports are checking). A longer combinational
-    chain forces a longer clock period, i.e. a lower maximum clock frequency. <strong>Pipelining</strong> breaks a
-    long combinational chain into shorter stages, each separated by a register — each stage now only needs to settle
-    within a (shorter) single clock period, which lets you clock the whole design faster.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: WHERE \"PROPAGATION DELAY\" ACTUALLY COMES FROM",
-      html: `Every gate — an AND, a multiplier, an adder's carry chain — is built from transistors that take a small but
-      nonzero amount of time to switch state once their inputs change. Chain enough gates together (a multiplier
-      feeding an adder feeding another adder, say) and those small delays add up along the longest path the signal
-      travels, called the <strong>critical path</strong>. A clock edge can only safely capture a new result once
-      every gate on that path has finished switching — ask for a faster clock than the critical path allows, and a
-      register can latch a value that hasn't finished settling yet, exactly the kind of failure Vivado's static
-      timing analysis is checking for before you ever touch real hardware. Pipelining doesn't make the transistors
-      switch faster; it just shortens how many of them sit on the path between one register and the next.`,
+      label: "WONDERING WHY TESTING GETS ITS OWN MODULE? START HERE",
+      html: `In software, testing often feels optional — ship it, see what breaks, patch it. Hardware doesn't offer that
+      luxury: once a design is fabricated (or, for you, once it's genuinely relied upon), fixing a bug can mean a
+      full re-spin costing real time and money, or in an FPGA's case at minimum a full re-synthesis and
+      re-deployment cycle. <strong>Verification</strong> — proving a design does what it's supposed to, before it's
+      trusted — is treated as a discipline in its own right in real hardware teams, often with as many engineers
+      dedicated to verification as to design itself. Every testbench you've written since Module 3 has already been
+      doing real verification work; this module is where that instinct gets named, examined, and deliberately
+      strengthened rather than left as something you picked up by imitation.`,
     },
-    { kind: "heading", level: 2, text: "6.4 — The trade-off: throughput vs latency" },
-    { kind: "prose", html: `<p>Pipelining is not free. Splitting multiply-then-add into two registered stages means a given input's result
-    doesn't appear until 2 clock edges later, not 1 — <strong>latency</strong> (time from input to that specific
-    result) goes up. What you gain is <strong>throughput</strong>: once the pipeline is full, a NEW result still
-    emerges every single clock cycle, regardless of how many stages deep the pipeline is. Latency and throughput are
-    genuinely different things, and this is the concrete case where that distinction stops being abstract:</p>` },
+    { kind: "heading", level: 2, text: "6.1 — What you've already been doing, named properly" },
+    { kind: "prose", html: `<p>Every testbench across Modules 1–3 followed the same shape: drive stimulus, wait, compare against an expected
+    value, report PASS/FAIL, tally a running total, print a final summary. That shape has a name —
+    <strong>self-checking testbench</strong> — and it's worth naming explicitly now that it's second nature, because
+    this module is about deliberately levelling it up rather than introducing something unrelated.</p>` },
     {
       kind: "viz",
-      viz: "pipeline",
+      viz: "testbenchFlow",
       config: {},
-      title: "ANIMATED — LATENCY vs THROUGHPUT, SIDE BY SIDE",
-      caption: "Both rows are fed the same inputs A, B, C… every cycle. Watch how the pipelined version's results appear 2 cycles later than the unpipelined one (that's latency) — but once running, both still produce one new result per cycle (that's throughput, unchanged).",
+      title: "WHO DRIVES WHAT",
+      caption: "The single most common early confusion: the testbench is the top level of a simulation, not the design. It generates the clock and every input; the DUT just reacts. This is why xsim elaborates the testbench, not your entity.",
+    },
+    { kind: "heading", level: 2, text: "6.2 — Exhaustive testing: when you can just check everything" },
+    { kind: "prose", html: `<p>Every testbench so far picked a handful of hand-chosen vectors — reasonable, since e.g. a 4-bit adder has
+    512 possible input combinations. But plenty of real components have a genuinely small input space. A 2-bit
+    comparator has only 4×4 = 16 combinations total — small enough to test <strong>all of them</strong>, with a loop,
+    rather than hoping your hand-picked cases caught every bug:</p>` },
+    {
+      kind: "code",
+      name: "exhaustive_pattern.vhd",
+      lang: "vhdl",
+      source: `for ai in 0 to 3 loop
+    for bi in 0 to 3 loop
+        a <= std_logic_vector(to_unsigned(ai, 2));
+        b <= std_logic_vector(to_unsigned(bi, 2));
+        wait for 2 ns;
+        -- compare DUT outputs against expected, for THIS exact combination
+    end loop;
+end loop;`,
+    },
+    { kind: "prose", html: `<p>This is strictly stronger than directed testing for small spaces — there's no possibility of an untested
+    corner case, because there are no untested cases at all.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "WHY THIS DOESN'T SCALE FOREVER",
+      html: `The input space grows exponentially with bit width. A 32-bit adder has two 32-bit inputs — over 18 quintillion
+      combinations, hopelessly beyond exhaustive simulation. Exhaustive testing is a tool for small, well-bounded
+      components (comparators, small encoders, individual pipeline stages), not entire systems. For larger designs,
+      directed testing (Module 3–3's approach) combined with careful corner-case selection remains the practical
+      default — and at the professional end, dedicated frameworks like <strong>OSVVM</strong> and
+      <strong>UVVM</strong> add constrained-random stimulus and functional coverage tracking on top of what you're
+      learning here. Out of scope for this course, but worth knowing the names for when you're ready to go further.`,
+    },
+    { kind: "heading", level: 2, text: "6.3 — Golden models: functions as an independent reference" },
+    { kind: "prose", html: `<p>So far, "expected" values have either been hardcoded (Module 3's adder test vectors) or computed inline with
+    simple if/else logic. A <strong>golden model</strong> takes this further: an independently-written reference
+    implementation — often just a VHDL <code>function</code> — that computes the correct answer, kept deliberately
+    separate from both the DUT's logic and the loop that drives stimulus:</p>` },
+    {
+      kind: "code",
+      name: "golden_model_pattern.vhd",
+      lang: "vhdl",
+      source: `function expected_gt(x, y : integer) return std_logic is
+begin
+    if x > y then return '1'; else return '0'; end if;
+end function;
+
+-- later, inside the stimulus process:
+if gt = expected_gt(ai, bi) then
+    -- PASS
+end if;`,
+    },
+    { kind: "prose", html: `<p>This matters more as designs get more complex — once "the expected value" takes more than a line to compute,
+    burying that logic inline in the stimulus loop makes the testbench hard to read and easy to get subtly wrong.
+    A named function makes the "what should happen" logic testable and readable on its own.</p>` },
+    { kind: "heading", level: 2, text: "6.4 — Functions vs procedures" },
+    { kind: "prose", html: `<p>You've been using <code>procedure</code> since Module 3's <code>check(...)</code> helper — a block that can
+    drive signals, call <code>report</code>, and generally cause side effects, but doesn't return a value. A
+    <code>function</code> is the complementary tool: it <strong>must</strong> return a value, and by convention
+    should be a pure calculation with no side effects — exactly what you want for a golden model. Neither is "more
+    correct" than the other; they're suited to different jobs, and real testbenches use both.</p>` },
+    { kind: "heading", level: 2, text: "6.5 — Assertion severities, properly" },
+    { kind: "prose", html: `<p>Every testbench so far has used <code>severity error</code> for failures and <code>severity note</code> for
+    the final summary — worth being explicit about what these actually do. VHDL defines four severity levels:
+    <code>note</code>, <code>warning</code>, <code>error</code>, and <code>failure</code>. In Vivado's <code>xsim</code>,
+    only <code>failure</code> halts the simulation by default — <code>error</code> prints prominently (and is what
+    you've been using to flag a failed check) but simulation continues, which is exactly what you want: one failing
+    vector shouldn't stop you from seeing whether the other 511 pass too.</p>` },
+    { kind: "heading", level: 2, text: "6.6 — Worth knowing exists: file-based test vectors" },
+    { kind: "prose", html: `<p>For genuinely large test sets, VHDL can read stimulus from a plain text file at simulation time, using
+    <code>std.textio</code> (and, for reading <code>std_logic</code> values directly, the Vivado-supported extension
+    <code>ieee.std_logic_textio</code>) — useful once your "test vectors" are really a recorded dataset (e.g. real
+    audio samples for a filter) rather than something you'd want to hand-write into VHDL source. Not used in this
+    course's examples, since it adds real syntactic complexity for limited benefit at this stage, but worth knowing
+    the capability exists for when a DSP module later needs to feed a filter a long, realistic input signal.</p>` },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — ASSERT, COVERAGE, AND FORMAL METHODS",
+      html: `<p style="margin-bottom:10px;"><strong>The <code>assert</code> statement, properly.</strong> Every testbench
+      in this course writes its own if/else and calls <code>report ... severity error;</code> by hand — clear and
+      explicit, good for learning, but VHDL actually has a dedicated <code>assert</code> statement that folds the
+      condition and the report together:</p>`,
+    },
+    {
+      kind: "code",
+      name: "assert_syntax.vhd",
+      lang: "vhdl",
+      source: `assert (y_out = expected)
+    report "Mismatch: got " & to_string(y_out)
+    severity error;`,
+    },
+    { kind: "prose", html: `<p style="margin-bottom:10px;">Functionally near-identical to what this course's testbenches do manually — the
+      condition is checked, and the report only fires if it's <strong>false</strong>. Once you're comfortable with
+      the manual pattern (which forces you to think explicitly about pass/fail counting), switching to
+      <code>assert</code> for terser checks is a natural next step.</p>
+
+<p style="margin-bottom:10px;"><strong>Functional coverage.</strong> Exhaustive testing (4.2) guarantees every
+      case was checked because there are few enough to enumerate. For larger designs, teams instead track
+      <strong>coverage</strong> — did the test suite, across everything it ran, actually exercise the interesting
+      corner cases (all four FSM states visited? overflow condition hit? both branches of every if taken?) — as a
+      formal, measurable target, rather than trusting intuition that "enough" was tested. OSVVM and UVVM (mentioned
+      above) both provide coverage-tracking constructs for exactly this.</p>
+
+<p style="margin-bottom:0;"><strong>Formal verification.</strong> Beyond simulation entirely: tools exist
+      (Property Specification Language / PSL, SystemVerilog Assertions and equivalents, and dedicated formal model
+      checkers) that mathematically prove a property holds for <em>all</em> possible inputs and states — not "we
+      simulated a lot of cases," but "this is provably true, full stop." Genuinely valuable for safety-critical
+      designs and subtle protocol properties (like Module 23's AXI-Stream handshake rules), and a natural next step
+      once simulation-based verification feels comfortable.</p>
+
+    </div>` },
+    { kind: "heading", level: 2, text: "6.7 — Delta cycles, and the 1 ns you keep writing" },
+    {
+      kind: "prose",
+      html: `<p>Every testbench in this course does the same thing after a clock edge:</p>`,
+    },
+    {
+      kind: "code",
+      name: "the idiom you have been using since Module 3",
+      lang: "vhdl",
+      source: `wait until rising_edge(clk);
+wait for 1 ns;                -- why?
+if to_integer(signed(y_out)) = expected(i) then`,
+    },
+    {
+      kind: "prose",
+      html: `<p>That second wait is not superstition and it is not about real hardware timing. It exists because of
+      how a VHDL simulator actually works, which is the one piece of the language most people use for years without
+      ever being told.</p>
+      <p><strong>A signal assignment does not assign.</strong> It <em>schedules</em>. When a process executes
+      <code>y &lt;= x;</code>, nothing about <code>y</code> changes at that moment — a future value is queued. The
+      process keeps running, and every subsequent read of <code>y</code> in that same execution still sees the
+      <em>old</em> value.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "The two-phase loop",
+      html: `<p>At a given simulation time the simulator repeats two phases until nothing more changes:</p>
+      <ol>
+        <li><strong>Execute</strong> every process that has been woken, letting them schedule new signal values.
+        No signal changes during this phase.</li>
+        <li><strong>Update</strong> all scheduled signals at once, and wake any process sensitive to one that
+        actually changed.</li>
+      </ol>
+      <p>One pass through both phases is a <strong>delta cycle</strong>. Simulation time does not advance. Only
+      when a pass produces no further changes does the clock move on to the next real timestamp.</p>`,
+    },
+    {
+      kind: "prose",
+      html: `<p>So when <code>wait until rising_edge(clk)</code> returns, you are standing at the start of that
+      edge's <em>first</em> delta. The DUT's clocked processes have been woken but their assignments have not landed
+      yet. Read <code>y_out</code> now and you get the value from <em>before</em> the edge.</p>
+      <p><code>wait for 1 ns</code> steps past all of it. Any small delay would do — the point is to arrive after
+      the dust has settled rather than during. This is also exactly why the analysis machinery in the DSP modules
+      samples the output slightly after each edge and the input <em>on</em> it: a flip-flop captures what is
+      present at the edge and presents its result just after, and those are two different instants.</p>`,
     },
     {
       kind: "callout",
       tone: "note",
-      label: "CONCRETE EXAMPLE",
-      html: `A 2-stage pipelined MAC: input presented at cycle N produces its result at cycle N+2 (latency = 2 cycles).
-      But if you feed it a NEW input every single cycle, you still get one NEW result every single cycle once the
-      pipeline fills — the throughput is 1 result/cycle, identical to the unpipelined version's throughput, just
-      shifted later in time. This module's Example 2 testbench makes this literally observable.`,
-    },
-    { kind: "heading", level: 2, text: "6.5 — Control signals must travel WITH the data" },
-    { kind: "prose", html: `<p>Once you split a MAC into stages, a subtlety appears: if <code>enable</code> should gate whether a given
-    product gets accumulated, you can't just check the CURRENT value of <code>enable</code> at the accumulate
-    stage — by the time a product reaches that stage, the enable that mattered was whatever it was back when THAT
-    product entered the pipeline, cycles ago. The fix is to pipeline the control signal alongside the data,
-    registering it at every stage the data itself passes through:</p>` },
-    {
-      kind: "code",
-      name: "control_pipelining.vhd",
-      lang: "vhdl",
-      source: `-- stage 1
-product_reg   <= product_comb;
-enable_stage1 <= enable;   -- travels WITH product_comb, not independently
-
--- stage 2 (later cycle) — checks the PIPELINED copy, not the raw input
-if enable_stage1 = '1' then
-    acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
-end if;`,
-    },
-    { kind: "prose", html: `<p>This exact idea — a control signal delayed in lockstep with the data it describes — reappears, formalized,
-    as this module's coursework (<code>valid_in</code>/<code>valid_out</code>), and again later as AXI4-Stream's
-    <code>tvalid</code> in Module 12. It's one of the most reused patterns in real streaming hardware design.</p>` },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "GOING FURTHER — WHAT A REAL DSP48 SLICE ADDS",
-      html: `<p style="margin-bottom:10px;">This module's MAC is deliberately generic RTL — Vivado's synthesis will map it
-      onto DSP48 slices automatically when the widths and structure look right, but a real DSP48E2 (on your Zynq
-      UltraScale+) is considerably richer than "multiplier + adder":</p>
-      <p style="margin-bottom:10px;"><strong>A built-in pre-adder.</strong> Many DSP48 use cases (FIR filters with
-      symmetric coefficients being the classic one — see Module 7 and its Module 15 follow-up) add two samples
-      together <em>before</em> multiplying by a shared coefficient. The DSP48 has a dedicated adder ahead of the
-      multiplier silicon specifically for this, at effectively no extra resource cost over a plain multiply.</p>
-      <p style="margin-bottom:10px;"><strong>Internal pipeline registers.</strong> The slice itself has several
-      optional register stages built in (input, multiply, and output stages) — inferring them correctly, rather than
-      adding your own external registers that duplicate them, is what lets a design actually hit the DSP48's rated
-      maximum clock frequency instead of silently falling back to slower general fabric plus a separate register.</p>
-      <p style="margin-bottom:0;"><strong>Cascade paths.</strong> Adjacent DSP48 slices can chain their accumulators
-      directly, slice-to-slice, without routing back through general fabric — the mechanism behind how a long FIR
-      filter's summing chain (Module 7) stays fast even with dozens of taps. Vivado's synthesis report (or the
-      Schematic view, post-synthesis) will tell you whether your design actually inferred DSP48 primitives or fell
-      back to LUT-based logic — worth checking once you're past the "does it simulate correctly" stage.</p>`,
-    },
-    { kind: "heading", level: 2, text: "6.9 \u2014 Where you round, and what it costs" },
-    {
-      kind: "prose",
-      html: `<p>A MAC chain gives you a choice nobody makes deliberately: round each product back to the data
-      width as you go, or accumulate everything at full width and round once at the end.</p>
-      <p>The second is free and the first is not, and the difference is larger than it sounds. Each rounding adds
-      an independent error of the same size, and independent errors add in <em>power</em> \u2014 so
-      <code>N</code> roundings is <code>N</code> times the noise power, which is
-      <code>10&middot;log10(N)</code> dB of dynamic range gone.</p>`,
-    },
-    {
-      kind: "viz",
-      viz: "noiseBudget",
-      config: {},
-      title: "INTERACTIVE \u2014 THE DYNAMIC RANGE BUDGET",
-      caption:
-        "Toggle 'round every product' and watch the usable range fall. At 32 taps it is 15 dB \u2014 two and a " +
-        "half bits, given away for nothing, because the wide accumulator that would have avoided it was already " +
-        "inside the DSP block.",
+      label: "Why swapping two signals just works",
+      html: `<p>Inside a clocked process, <code>a &lt;= b; b &lt;= a;</code> swaps them. Both right-hand sides are
+      read during the execute phase, before either update lands, so each gets the other's old value. In a language
+      where assignment were immediate this would need a temporary. Written with <em>variables</em> instead it would
+      need one too — which is the whole signal-versus-variable distinction, stated in terms of the scheduler
+      rather than as a rule to memorise.</p>`,
     },
     {
       kind: "callout",
       tone: "warn",
-      label: "The cheapest dB in DSP",
-      html: `<p>32 taps costs <strong>15.1 dB</strong> if you round every product. 128 taps costs
-      <strong>21.1 dB</strong>, which is three and a half bits. And the fix is not an optimisation, it is simply
-      declining to do something: keep the accumulator wide, round at the end.</p>
-      <p style="margin-bottom:0">A DSP48 has a 48-bit accumulator precisely so this is free. Rounding early is
-      paying for a feature and then choosing not to use it.</p>`,
-    },
-  ],
-
-  examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A basic, unpipelined MAC" },
-    { kind: "prose", html: `<p>Multiply and accumulate both happen within one clock cycle. Generic-parameterized data and accumulator
-    widths; full precision kept in the accumulator (no rounding of intermediate products — accumulate exact, round
-    once at the end if you ever need to).</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/06-mac-pipelining/examples/ex1_mac_unit.vhd", note: "On disk at" },
-      ],
-    },
-    { kind: "code", file: "modules/06-mac-pipelining/examples/ex1_mac_unit.vhd", lang: "vhdl" },
-    { kind: "heading", level: 2, text: "Example 2 — The same MAC, pipelined into 2 stages" },
-    { kind: "prose", html: `<p>Identical interface and eventual result — multiply and accumulate now happen in separate registered stages.
-    See the code's comments for the known simplification around how <code>clear</code> interacts with a value
-    already "in flight."</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_mac_unit_pipelined.vhd (structure)",
-      lang: "vhdl",
-      source: `stage1: process (clk)
-begin
-    if rising_edge(clk) then
-        product_reg   <= product_comb;
-        enable_stage1 <= enable;   -- control signal travels with the data
-    end if;
-end process stage1;
-
-stage2: process (clk)
-begin
-    if rising_edge(clk) then
-        if clear = '1' then
-            acc_i <= (others => '0');
-        elsif enable_stage1 = '1' then
-            acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
-        end if;
-    end if;
-end process stage2;`,
-    },
-    { kind: "run", exercise: "ex2_mac_pipelined", label: "Simulate this example" },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "WHAT THE TESTBENCH ACTUALLY PROVES",
-      html: `This example's testbench doesn't just check the final total — it checks that <code>acc</code> is still 0
-      immediately after the first real input is presented (the result hasn't arrived yet), and only reflects that
-      input 2 clock edges later. That's the throughput/latency distinction from the theory, made into something you
-      can watch pass or fail.`,
+      label: "wait for 0 ns is not a no-op",
+      html: `<p>It advances exactly one delta cycle: it lets pending updates land without moving simulation time.
+      Occasionally that is precisely what you want. More often, seeing it in code is a sign someone was fighting
+      the scheduler rather than understanding it — and a combinational loop that keeps scheduling itself will spin
+      through deltas forever at one timestamp, which the simulator reports as an iteration-limit error rather than
+      a hang.</p>`,
     },
     {
       kind: "callout",
       tone: "stretch",
-      label: "STRETCH — TRY THIS YOURSELF",
-      html: `Extend Example 2 into a 3-stage pipeline (split multiply, then a partial add, then a final accumulate) and
-      re-derive the latency by hand before you simulate — if 2 stages meant results arrive 2 cycles after their
-      input, how many cycles should 3 stages take? Update the testbench's expected timing to match your prediction,
-      then confirm the simulation agrees. Throughput, notably, should be completely unchanged at 1 result/cycle no
-      matter how many stages you add — that invariant is the whole point of pipelining.`,
+      label: "Try this yourself",
+      html: `<p>In any example's testbench, delete the <code>wait for 1 ns</code> and re-run. Every check that reads
+      a registered output will now compare against the previous cycle's value, and a correct design will report
+      failures that look exactly like an off-by-one in the DUT. That is worth seeing once, because it is the same
+      shape as a real bug you will eventually chase.</p>`,
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "Where this bit this very course",
+      html: `<p>Every testbench here ends with a tally — <code>ALL TESTS PASSED (3/3)</code>. Those counters were
+      originally <em>signals</em>, and where a testbench ran three checks back to back with no <code>wait</code>
+      between them, all three increments scheduled in the same process execution. All three read the same
+      pre-update count, all three wrote the same value, and only the last one survived. Seventeen testbenches
+      cheerfully announced <code>1/1</code>.</p>
+      <p>The verdict was never wrong — <code>fail_count = 0</code> is still false if anything failed, so nothing
+      passed that should not have. It was only the <em>reporting</em>, which is exactly why nobody noticed for
+      months. The counters are now variables, and <code>tools/verify_exercises.py</code> checks for it, but the
+      general lesson is the one from Module 4: a signal assigned twice in one process execution keeps the second
+      value, not the sum.</p>`,
     },
   ],
 
-  coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Pipelined MAC with a valid_in / valid_out Handshake" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Extends Example 2's control-signal-pipelining idea one step
-    further: instead of just gating accumulation with a pipelined <code>enable</code>, expose a proper
-    <code>valid_out</code> — a registered signal telling downstream logic exactly when <code>acc</code> reflects a
-    fresh accumulation.</p>` },
-    { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Stage 1 is given, complete, and identical in shape to Example 2. Fill in Stage 2:</p>
-
-<ul>
-      <li>On <code>clear = '1'</code>: reset both the accumulator AND <code>valid_out</code> to their zero states.</li>
-      <li>Otherwise, if <code>valid_stage1 = '1'</code>: accumulate the pipelined product, same as Example 2's <code>enable_stage1</code>.</li>
-      <li><code>valid_out</code> should <strong>always</strong> be updated to mirror <code>valid_stage1</code>'s
-      value — regardless of whether it's '1' or '0' — every single cycle. This unconditional propagation is exactly
-      what makes it a correctly pipelined, 2-cycle-delayed copy of <code>valid_in</code>, rather than something that
-      only sometimes updates.</li>
-    </ul>` },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "WHY THIS MATTERS BEYOND THIS EXERCISE",
-      html: `A valid signal pipelined in lockstep with its data is precisely the convention AXI4-Stream's
-      <code>tvalid</code> uses (Module 12). Getting comfortable with it here, on a design small enough to trace by
-      hand, pays off directly later.`,
-    },
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Exhaustive testing with nested loops" },
+    { kind: "prose", html: `<p>A small 2-bit comparator (<code>eq</code>/<code>gt</code>/<code>lt</code> outputs), tested across
+    <strong>all 16</strong> input combinations rather than a hand-picked subset.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/06-mac-pipelining/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/06-mac-pipelining/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/06-testbenches-verification/examples/comparator2.vhd", note: "DUT" },
+        { path: "modules/06-testbenches-verification/examples/ex1_comparator2_exhaustive_tb.vhd", note: "Testbench" },
+      ],
+    },
+    { kind: "code", file: "modules/06-testbenches-verification/examples/comparator2.vhd", lang: "vhdl" },
+    { kind: "run", exercise: "ex1_comparator_exhaustive", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Same test, refactored with golden-model functions" },
+    { kind: "prose", html: `<p>Identical coverage, same DUT — but the expected-value logic is now three named functions instead of inline
+    if/else, directly demonstrating the golden-model pattern from the theory above.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/06-testbenches-verification/examples/ex2_comparator2_function_tb.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      file: "modules/06-mac-pipelining/coursework/coursework_skeleton.vhd",
-      name: "coursework_skeleton.vhd",
+      name: "ex2_comparator2_function_tb.vhd (excerpt)",
+      lang: "vhdl",
+      source: `function expected_gt(x, y : integer) return std_logic is
+begin
+    if x > y then return '1'; else return '0'; end if;
+end function;
+
+-- ... expected_eq and expected_lt defined the same way ...
+
+-- inside the stimulus loop:
+if eq = expected_eq(ai, bi) and gt = expected_gt(ai, bi) and lt = expected_lt(ai, bi) then
+    -- PASS
+end if;`,
+    },
+    { kind: "run", exercise: "ex2_comparator_function", label: "Simulate this example" },
+  ],
+
+  coursework: [
+    { kind: "heading", level: 2, text: "Coursework — Write an Exhaustive, Golden-Model Testbench" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> The roles are reversed from every previous module: the DUT is
+    already given, complete and correct. Your job is to write the <em>testbench</em>, combining both of this
+    module's techniques.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>The DUT, <code>priority_encoder4</code>, is a 4-to-2 priority encoder: given a 4-bit input <code>d</code>,
+    it outputs a 2-bit <code>code</code> (the index of the highest-priority set bit, where bit 3 has the highest
+    priority) and a <code>valid</code> flag (high if any bit of <code>d</code> is set). It's fully implemented —
+    read it, don't edit it.</p>
+
+<p>Write <code>coursework_tb_skeleton.vhd</code> so it:</p>
+
+<ol>
+      <li>Loops over all 16 possible values of <code>d</code> (0 to 15) — exhaustive, not hand-picked.</li>
+      <li>Computes the expected <code>(code, valid)</code> pair via a golden-model <code>function</code>, written
+      independently from the DUT's own if/else chain (don't just copy its logic verbatim — write it your own way,
+      e.g. a different branch order, to keep it a genuine independent check).</li>
+      <li>Compares, reports PASS/FAIL per vector, and prints a final summary — same pattern as every previous
+      module's testbenches.</li>
+    </ol>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/06-testbenches-verification/coursework/priority_encoder4.vhd", note: "Given, complete DUT" },
+        { path: "modules/06-testbenches-verification/coursework/coursework_tb_skeleton.vhd", note: "Skeleton to edit (this is the testbench you're writing)" },
+      ],
+    },
+    {
+      kind: "code",
+      file: "modules/06-testbenches-verification/coursework/coursework_tb_skeleton.vhd",
+      name: "coursework_tb_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
-    { kind: "run", exercise: "coursework_m06", label: "Simulate your coursework attempt" },
+    { kind: "run", exercise: "coursework_m06", label: "Simulate your testbench against the given DUT" },
     {
       kind: "checklist",
       items: [
-        { id: "clear", label: "clear resets both acc and valid_out" },
-        { id: "accumulate", label: "accumulation correctly gated by valid_stage1" },
-        { id: "propagate", label: "valid_out unconditionally mirrors valid_stage1 every cycle" },
-        { id: "testbench", label: "coursework_tb.vhd runs clean — all vectors report PASS" },
+        { id: "function", label: "golden-model function written independently of the DUT's own logic" },
+        { id: "loop", label: "loop covers all 16 combinations of d, not a hand-picked subset" },
+        { id: "report", label: "PASS/FAIL reported per vector, with a final pass/fail summary" },
+        { id: "allpass", label: "all 16 vectors report PASS against the given DUT" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/06-mac-pipelining/solutions/coursework_solution.vhd",
+        "modules/06-testbenches-verification/solutions/coursework_tb_solution.vhd",
       ],
-      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
+      html: `<p>Reference solution on disk at: — try writing your own first.</p>`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Add a <code>saturate</code> generic (boolean, default false) that, when true, clamps the accumulator to its
-      max/min representable value instead of silently wrapping on overflow — the same saturating-vs-wrapping
-      distinction from Module 5's adder, now applied to a pipelined accumulator with a control signal already
-      travelling alongside the data. Worth noticing that this generic changes the DUT's behaviour without changing
-      its port list at all — exactly the kind of parameterization real reusable IP relies on.`,
+      html: `Rewrite your checking logic using VHDL's <code>assert</code> statement (section 4's "going further" callout)
+      instead of your own if/else + report. Functionally identical, but worth doing once so the two styles feel
+      equally natural — real codebases use both, and being able to read either fluently matters more than which
+      one you personally default to.`,
     },
   ],
 
   quiz: [
     {
-      q: "What does pipelining actually trade off against what?",
+      q: "What's the main advantage of exhaustive testing (looping over every input combination) versus a handful of hand-picked vectors?",
       options: [
-        "It reduces both latency and resource usage simultaneously, with no downside",
-        "It typically increases latency (results take more cycles to appear) in exchange for allowing a higher clock frequency and unchanged (or better) throughput",
-        "It only affects simulation speed, not real hardware behaviour",
-        "It reduces throughput in exchange for lower power consumption",
+        "It's always faster to simulate than directed testing",
+        "It guarantees every input combination was checked, not just the cases the test author happened to think of — feasible when the input space is small",
+        "It removes the need for a self-checking testbench entirely",
+        "It only works for clocked, sequential designs",
       ],
       correct: 1,
     },
     {
-      q: "Once a pipeline is full, what is its throughput compared to an equivalent unpipelined design?",
+      q: "In a VHDL testbench, what is a 'golden model'?",
       options: [
-        "Always slower, regardless of pipeline depth",
-        "Can be the same — one new result per cycle — even though any individual result now takes longer (more cycles) to appear",
-        "Throughput and latency are always identical in a pipelined design",
-        "Pipelining always doubles throughput regardless of depth",
+        "The DUT's own synthesized netlist, used as its own reference",
+        "An independently-written reference implementation (often a function) used to compute expected results, kept separate from the DUT's own logic",
+        "A special testbench-only clock signal",
+        "A Xilinx IP core used for comparison",
       ],
       correct: 1,
     },
     {
-      q: "Why does a control signal like `enable` need to be pipelined alongside the data, rather than just checked directly at the final stage?",
+      q: "Based on how they've been used across this course, what's the practical difference between a `function` and a `procedure`?",
       options: [
-        "It doesn't — checking the current value of enable at the final stage is always correct",
-        "By the time a value reaches a later stage, the enable that should apply to it is whatever it was when that value ENTERED the pipeline, not the current cycle's value",
-        "VHDL requires all control signals to be registered, as a language rule",
-        "This only matters for testbenches, never synthesizable RTL",
-      ],
-      correct: 1,
-    },
-    {
-      q: "In `entity mac_unit is generic (DATA_WIDTH : integer := 8; ...)`, what does `:= 8` mean?",
-      options: [
-        "DATA_WIDTH is fixed at 8 and cannot be changed",
-        "8 is the default value, used unless a different value is supplied when the entity is instantiated",
-        "This is a syntax error — generics can't have default values",
-        "It means DATA_WIDTH must always be a multiple of 8",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why is a MAC's accumulator typically made very wide (e.g. real DSP48 accumulators are commonly 48 bits) rather than saturated every cycle like Module 5's adder?",
-      options: [
-        "Wide accumulators are actually slower and should be avoided",
-        "Making the accumulator generously wide means overflow essentially can't happen for realistic tap/term counts, avoiding the need to manage it every single cycle",
-        "Saturating logic is illegal to use on an accumulator by VHDL language rules",
-        "There's no real reason — it's purely a historical convention with no technical basis",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) What does a DSP48 slice's built-in pre-adder let you do, at effectively no extra resource cost over a plain multiply?",
-      options: [
-        "Add two samples together before multiplying by a shared coefficient — the mechanism symmetric-coefficient FIR filters exploit",
-        "Automatically pipeline any design without writing register stages",
-        "Perform floating-point instead of fixed-point arithmetic",
-        "Replace the need for an accumulator entirely",
+        "Functions must return a value and are conventionally side-effect-free; procedures can drive signals/report and don't have to return a value",
+        "They are fully interchangeable in every context",
+        "Only procedures can be called from inside a process",
+        "Functions can only be used in testbenches, never in synthesizable RTL",
       ],
       correct: 0,
     },
     {
-      q: "You round each product back to the data width instead of accumulating at full width. What does a 32-tap filter lose?",
+      q: "Why does exhaustive testing become impractical for many real designs?",
       options: [
-        "Nothing measurable — rounding error is negligible",
-        "About 15 dB. Thirty-two independent roundings instead of one means 32x the noise power, and 10*log10(32) is 15.1 dB — two and a half bits given away",
-        "Exactly one bit, regardless of tap count",
-        "It depends on the coefficient values",
+        "It's actually always practical, regardless of design size",
+        "The input space grows exponentially with input width — a 32-bit adder alone has over 4 billion input combinations for one operand",
+        "VHDL doesn't support loops longer than 16 iterations",
+        "xsim specifically disallows nested loops in testbenches",
       ],
       correct: 1,
-      explain:
-        "And the fix isn't an optimisation, it's declining to do something. A DSP48 has a 48-bit accumulator precisely so this is free.",
+    },
+    {
+      q: "Which VHDL assertion severity level actually halts an xsim simulation by default?",
+      options: [
+        "note",
+        "warning",
+        "error",
+        "failure",
+      ],
+      correct: 3,
+    },
+    {
+      q: "(Stretch) What is 'functional coverage' as used in verification methodologies like OSVVM/UVVM?",
+      options: [
+        "A measure of how much VHDL source code text has been read by the simulator",
+        "A formal, measurable tracking of whether the interesting scenarios (specific states visited, corner cases hit, branches taken) were actually exercised by the test suite — rather than relying on intuition that 'enough' was tested",
+        "The percentage of a design's logic gates that are physically routed on the FPGA",
+        "A synonym for exhaustive testing, used only for very small designs",
+      ],
+      correct: 1,
     },
   ],
 };

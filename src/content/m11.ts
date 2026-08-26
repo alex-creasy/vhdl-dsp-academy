@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 11 — Clock Domain Crossing
+   Module 11 — FIR Filters
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,216 +12,319 @@ import type { ModuleInput } from "../schema.ts";
 const M11: ModuleInput = {
   id: "m11",
   index: 11,
-  group: "INTEGRATION",
-  title: "Clock Domain Crossing",
-  tagline: "Every module so far assumed one clock. Real designs rarely have just one — this is how you safely move a signal between clocks that don't share a common edge.",
+  group: "DSP CORE",
+  title: "FIR Filters",
+  tagline: "Where fixed-point (M5) and the MAC structure (M6) converge into an actual, usable DSP building block.",
 
   theory: [
-    { kind: "heading", level: 2, text: "11.1 — Why this suddenly matters" },
-    { kind: "prose", html: `<p>Every entity built in this course so far — every register, every FSM, every filter — assumed a single clock
-    domain throughout. Real designs usually don't get that luxury: an ADC running at its own clock, a processing
-    pipeline at another, an AXI or PCIe interface at a third. Any signal crossing between clocks that don't share a
-    known, fixed phase relationship needs explicit handling, or you risk <strong>metastability</strong>.</p>` },
-    { kind: "heading", level: 2, text: "11.2 — What metastability actually is" },
-    { kind: "prose", html: `<p>A flip-flop has a <strong>setup time</strong> and <strong>hold time</strong> — a narrow window around the
-    clock edge during which its input must stay stable, or its behaviour isn't guaranteed. If a signal changes
-    inside that window (which is exactly what happens when a signal crosses from an unrelated clock domain, since
-    there's no guarantee it won't), the flip-flop's output can briefly settle into an unstable voltage between '0'
-    and '1' — <strong>metastability</strong> — before eventually resolving to a valid logic level, usually quickly,
-    but not on any guaranteed schedule.</p>` },
+    { kind: "heading", level: 2, text: "11.1 — What a FIR filter is" },
+    { kind: "prose", html: `<p>A Finite Impulse Response filter computes each output sample as a weighted sum of the current and several
+    past input samples:</p>` },
+    {
+      kind: "code",
+      name: "fir_equation.txt",
+      lang: "vhdl",
+      source: `y[n] = h[0]*x[n] + h[1]*x[n-1] + h[2]*x[n-2] + ... + h[N-1]*x[n-N+1]`,
+    },
+    { kind: "prose", html: `<p>The <code>h[k]</code> values are the filter's <strong>coefficients</strong> (or "taps") — they entirely
+    determine what the filter does (smoothing, edge-detection, etc.). "Finite" refers to the fact that a single
+    impulse input only affects the output for exactly <code>N</code> samples, then stops entirely — contrast with
+    IIR filters (Module 12), whose feedback means an impulse's effect can, in principle, ring on forever.</p>` },
+    { kind: "heading", level: 2, text: "11.2 — Why FIR, and why it maps so directly to hardware" },
+    { kind: "prose", html: `<p>FIR filters are unconditionally stable (no feedback path to go unstable), can be designed with exactly
+    linear phase (useful whenever you don't want a filter to distort a signal's timing relationships), and — most
+    relevantly for this course — their structure maps almost mechanically onto the MAC building block from Module 10:
+    a tapped delay line feeding <code>N</code> multiplies, summed together. If you understand Module 10's MAC, you
+    already understand the core of a FIR filter; this module is really about the plumbing around it.</p>` },
+    { kind: "heading", level: 2, text: "11.3 — The tapped delay line" },
+    { kind: "prose", html: `<p>Each tap needs access to a progressively older sample. The standard structure is a chain of registers, each
+    one clocking in the previous register's value:</p>` },
+    {
+      kind: "code",
+      name: "tapped_delay_line.vhd",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        taps(0) <= signed(x_in);          -- newest sample
+        for i in 1 to NUM_TAPS-1 loop
+            taps(i) <= taps(i-1);          -- everything shifts one position older
+        end loop;
+    end if;
+end process;`,
+    },
+    { kind: "prose", html: `<p>This is the same fundamental idea as Module 4's shift register coursework — a FIR filter's delay line
+    genuinely is a shift register, just one you're about to tap for multiplication rather than reading out serially.</p>` },
+    {
+      kind: "viz",
+      viz: "firDelayLine",
+      config: { coeffs: [1, 2, 1] },
+      title: "ANIMATED — THE TAPPED DELAY LINE, RUNNING",
+      caption: "Samples shift right one register per clock, each tap gets multiplied by its coefficient, and everything sums into y[n]. Watch what a single impulse produces on the way out — it's the coefficients themselves, which is exactly the verification trick section 11.6 describes.",
+    },
+    { kind: "heading", level: 2, text: "11.4 — Generate, formally" },
+    { kind: "prose", html: `<p>You've seen <code>for...generate</code> mentioned in passing since Module 3's solution notes — this module
+    is where it earns its keep. It lets you instantiate a <em>variable number</em> of identical structures (here,
+    one multiplier per tap) based on a generic, rather than hand-writing a fixed number of copies:</p>` },
+    {
+      kind: "code",
+      name: "generate_syntax.vhd",
+      lang: "vhdl",
+      source: `gen_mults: for i in 0 to NUM_TAPS-1 generate
+    products(i) <= taps(i) * H(i);
+end generate gen_mults;`,
+    },
+    { kind: "prose", html: `<p>Change <code>NUM_TAPS</code> from 3 to 51, and this same code correctly instantiates 51 multipliers — no
+    hand-editing required. This is what makes a "generic FIR" genuinely reusable, rather than reusable in name only.</p>` },
+    { kind: "heading", level: 2, text: "11.5 — Bit growth for a full filter" },
+    { kind: "prose", html: `<p>Each tap's product needs <code>DATA_WIDTH + COEFF_WIDTH</code> bits (Module 9's multiplication rule).
+    Summing <code>NUM_TAPS</code> of them needs a little more headroom again — the exact minimum is
+    <code>ceil(log2(NUM_TAPS))</code> extra bits, though this module's examples use a simpler, deliberately generous
+    rule (one extra bit per tap) to keep the width arithmetic easy to follow without needing the
+    <code>ieee.math_real</code> package's logarithm functions. Comfortably safe for any tap count, at the cost of a
+    few unused bits — a completely reasonable trade for a teaching example, and one you'd tighten in a
+    resource-constrained production design.</p>` },
+    { kind: "heading", level: 2, text: "11.6 — A useful verification trick: the impulse response" },
+    { kind: "prose", html: `<p>Feed a FIR filter a single sample of height <code>A</code> (with every other sample zero), and the output
+    sequence you get back is <em>literally</em> <code>A</code> times the coefficients themselves, in order — a
+    direct consequence of the convolution equation in 7.1 (every term except one drops to zero at each step). This
+    is genuinely useful, not just a curiosity: it's an easy way to hand-verify a FIR's correctness without computing
+    a full convolution sum, and it's exactly how this module's example and coursework testbenches check themselves.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: A PHYSICAL PICTURE OF METASTABILITY",
-      html: `A useful (if imperfect) mental image: balancing a ball exactly on top of a knife-edge ridge. Nudge it slightly
-      to either side and it rolls decisively down to one stable resting point or the other — but land it precisely
-      on the peak, and it can teeter there for an unpredictable amount of time before finally committing to a side.
-      A flip-flop sampling a signal that changes right during its setup/hold window is in an analogous situation
-      electrically: it's being asked to "decide" 0 or 1 at the exact moment there isn't yet a clear answer. It
-      virtually always resolves to a valid level well before the next stage needs it — the entire point of the
-      double-flop synchronizer (11.3) is giving it that extra clock period of "settling time" before anything
-      downstream depends on the result.`,
+      label: "FOUNDATIONS: THIS EQUATION IS CONVOLUTION",
+      html: `If "convolution" is a term you remember from a signals-and-systems course but haven't touched since, this is
+      it, made concrete: the FIR equation in 7.1 <em>is</em> the discrete convolution of the input sequence
+      <code>x[n]</code> with the coefficient sequence <code>h[k]</code>, usually written <code>y = x * h</code>.
+      The intuition worth keeping is "slide the (reversed) coefficient sequence across the input, multiply
+      overlapping values, sum" — which is exactly what the tapped delay line in 7.3 does mechanically, one new
+      overlap position per clock cycle. Every FIR filter you build in this course is a convolution engine; the
+      hardware plumbing is just what it takes to compute that sum continuously, one sample at a time, instead of
+      all at once offline.`,
     },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "AN HONEST LIMITATION OF EVERYTHING IN THIS MODULE",
-      html: `Metastability is a genuinely <strong>analog</strong> phenomenon — a real voltage settling behaviour on real
-      silicon. Digital RTL simulation models every register as an ideal, instantaneous device with no such state.
-      This means <strong>no testbench in this module can demonstrate metastability protection</strong> — only the
-      logical/structural correctness of the circuits that provide it. The actual protection synchronizers give you
-      is a hardware-level statistical guarantee (an extremely low, well-characterized failure probability per
-      transfer), verified through silicon characteristics and timing analysis, not through simulation. Worth
-      knowing this clearly rather than assuming a passing testbench means more than it does.`,
-    },
-    { kind: "heading", level: 2, text: "11.3 — The double-flop synchronizer" },
-    { kind: "prose", html: `<p>The standard technique for a single-bit <strong>level</strong> signal: two flip-flops in series, both
-    clocked by the destination domain, with <strong>no combinational logic between them</strong>. The first flop may
-    go metastable; by the time the second flop samples it — one full clock period later — it has almost certainly
-    resolved to a clean '0' or '1'. That "no logic between them" rule is crucial: any combinational logic sampling a
-    still-metastable value could produce different, inconsistent results on different downstream paths, defeating
-    the entire point.</p>` },
     {
       kind: "viz",
-      viz: "cdcSync",
+      viz: "firResponse",
       config: {},
-      title: "ANIMATED — A SIGNAL CROSSING CLOCK DOMAINS",
-      caption: "async_in changes whenever its own domain feels like it — including right at clk_dst's edge. Stage 1 absorbs that risk; stage 2 samples a full clock period later, by which point it has resolved. Note the honest caveat: simulation can show you the structure, never the metastability itself.",
+      title: "INTERACTIVE — COEFFICIENTS SHAPE THE FREQUENCY RESPONSE",
+      caption: "Drag the coefficient sliders. The left plot is the impulse response (literally the coefficients); the right is what the filter actually does across frequency. Try making them symmetric vs asymmetric, or all-positive (smoothing/lowpass) vs alternating signs (edge-detecting/highpass).",
     },
-    { kind: "heading", level: 2, text: "11.4 — Why a plain double-flop isn't enough for a pulse" },
-    { kind: "prose", html: `<p>A single-cycle <strong>pulse</strong> is a genuinely different problem: if that one source-domain cycle
-    simply doesn't line up with when the destination clock happens to sample it, the pulse can be missed entirely —
-    silently, with no error, no warning. The standard fix: don't send the pulse itself — <strong>toggle</strong> a
-    bit every time the source event occurs (a level, which can't be "missed" the way a narrow pulse can), double-flop
-    <em>that</em> toggle bit across domains, then detect a <strong>change</strong> in the synchronized copy to
-    regenerate a clean pulse on the destination side. This module's Example 2 is exactly this pattern.</p>` },
-    { kind: "heading", level: 2, text: "11.5 — Multi-bit data: why double-flopping each bit independently fails" },
-    { kind: "prose", html: `<p>If you naively double-flop every bit of a multi-bit bus independently, different bits can resolve on
-    different cycles relative to when the source actually updated the whole bus — producing a genuinely garbled
-    mix of old and new bits that never existed as a real value on either side. This is the <strong>bus coherency
-    problem</strong>, and it's why multi-bit CDC needs a different technique: either a <strong>handshake</strong>
-    (this module's coursework) that only samples data once both sides have agreed it's stable, or (for continuously
-    updating values like FIFO pointers) <strong>Gray coding</strong> — a numbering scheme where only one bit ever
-    changes between consecutive values, so even if bits resolve on slightly different cycles, the result is
-    guaranteed to be either the old or the new value, never a spurious third one. Gray coding is the standard
-    technique behind async FIFOs specifically — worth knowing the name and the idea, even though building a full
-    async FIFO is beyond this module's coursework.</p>` },
-    { kind: "heading", level: 2, text: "11.6 — A handshake, built from pieces you already trust" },
-    { kind: "prose", html: `<p>This module's coursework builds a minimal round-trip request/acknowledge handshake by reusing the
-    already-verified double-flop synchronizer <strong>twice</strong> — once per direction — exactly Module 1's
-    half_adder/full_adder structural composition style, applied to a genuinely new problem.</p>` },
+    { kind: "heading", level: 2, text: "11.7 — What this course's examples don't cover (yet)" },
+    { kind: "prose", html: `<p>A fully combinational adder-tree summing many wide products has a long critical path — real high-tap-count
+    FIR designs pipeline this too (registering between the multiply and sum stages, or building the sum as a
+    genuine pipelined tree rather than one combinational process), applying exactly Module 10's pipelining lesson to
+    the structure you're building here. Out of scope for this module's coursework, but it's precisely the kind of
+    thing the syllabus's capstone module is aimed at.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — MTBF, ASYNC_REG, AND WHEN 2 FLOPS ISN'T ENOUGH",
-      html: `<p style="margin-bottom:10px;">The "virtually certain to have resolved" language in 11.3 has a precise,
-      quantifiable form: a synchronizer's reliability is characterized by its <strong>Mean Time Between Failures
-      (MTBF)</strong> — the average time before a metastable event fails to resolve within the available settling
-      window. MTBF depends on clock frequency, the crossing signal's toggle rate, and the specific flip-flop's
-      silicon characteristics; real designs sometimes use a 3-flop (or deeper) synchronizer chain specifically to
-      push MTBF from "very good" to "effectively never fails across the product's lifetime," at the cost of one
-      extra cycle of latency per stage added.</p>
-      <p style="margin-bottom:0;"><strong>A Vivado-specific practical note:</strong> synchronizer registers need an
-      <code>ASYNC_REG</code> attribute set in the constraints, telling the synthesis and place-and-route tools to
-      keep the synchronizer flops physically close together and exempt from ordinary timing analysis between them
-      (since by design, that path is expected to sometimes violate setup/hold — that's the entire premise of CDC).
-      Without it, the tools might "optimize" your carefully-built synchronizer in ways that break the very property
-      it exists to provide.</p>`,
+      label: "GOING FURTHER — WHERE THE COEFFICIENTS ACTUALLY COME FROM",
+      html: `<p style="margin-bottom:10px;">This module treats <code>h[k]</code> as given — but designing a real filter
+      means choosing those coefficients to hit a target frequency response (e.g. "pass 0–1kHz, attenuate above
+      4kHz"). Two ideas worth knowing exist even without deriving them here:</p>
+      <p style="margin-bottom:10px;"><strong>Linear phase.</strong> A FIR filter with <strong>symmetric</strong>
+      coefficients (h[0]=h[N-1], h[1]=h[N-2], and so on — like this module's own [1,2,3,2,1] kernel) has exactly
+      linear phase: every frequency component gets delayed by the same amount of time, so the filter reshapes a
+      signal's frequency content without distorting its timing relationships. IIR filters (Module 12) generally
+      cannot achieve this exactly, which is one of the concrete reasons FIR remains the default choice whenever
+      phase distortion matters (audio, communications, instrumentation).</p>
+      <p style="margin-bottom:0;"><strong>Design methods.</strong> Real coefficient sets are rarely hand-picked —
+      they come from windowed-sinc design (multiplying an ideal, infinite sinc response by a finite window
+      function) or optimal equiripple design (the Parks-McClellan / Remez exchange algorithm), both implemented in
+      MATLAB's <code>fdatool</code>/<code>designfilt</code> and Vivado's own FIR Compiler IP. This course focuses on
+      the RTL structure that executes a coefficient set correctly, not the numerical design of the coefficients
+      themselves — worth knowing that boundary exists if you go looking for filter design tools later.</p>`,
+    },
+    { kind: "heading", level: 2, text: "11.9 \u2014 How much headroom does a filter actually need?" },
+    {
+      kind: "prose",
+      html: `<p>The accumulator has to hold the largest output the filter can produce, and there are two different
+      answers to what that is. Choosing between them is a system decision rather than an arithmetic one.</p>
+      <p>The <strong>worst case</strong> is the sum of the absolute coefficients \u2014 the L1 norm. It happens
+      when every tap lines up with a full-scale input of the matching sign, which for <code>[1, 2, 1]</code> is a
+      gain of 4. Budget for that and nothing can ever overflow.</p>
+      <p>The <strong>RMS gain</strong> is <code>sqrt(&Sigma;h&sup2;)</code> \u2014 the L2 norm, and what a
+      noise-like signal actually sees. For <code>[1, 2, 1]</code> that is 2.449.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "The other half of this lives in Module 27",
-      html: `<p><code>ASYNC_REG</code> is one of three things a crossing needs from the constraints file, and the
-      other two matter just as much. The tool still sees a path between two clocks whose relationship you have never
-      declared, so it either computes a meaningless requirement from their arbitrary alignment and reports enormous
-      negative slack, or tries to <em>fix</em> what it finds. <code>set_clock_groups -asynchronous</code> tells it
-      the clocks are unrelated; <code>set_max_delay -datapath_only</code> bounds the skew on a multi-bit crossing
-      without demanding synchronous behaviour.</p>
-      <p style="margin-bottom:0;">This is the awkward part of CDC: the circuits on this page are correct, they
-      simulate correctly, and they can still fail on hardware because of a file that contains no VHDL at all.
-      Module 27 covers that file.</p>`,
+      tone: "foundation",
+      label: "The gap is bits you either spend or save",
+      html: `<table style="width:100%;border-collapse:collapse;font-size:13.5px">
+        <tr style="color:var(--text-dim);text-align:left">
+          <th style="padding:4px 8px">Filter</th><th style="padding:4px 8px">peak (L1)</th>
+          <th style="padding:4px 8px">RMS (L2)</th><th style="padding:4px 8px">gap</th></tr>
+        <tr><td style="padding:4px 8px"><code>[1, 2, 1]</code></td><td>4.00</td><td>2.45</td><td>4.26 dB</td></tr>
+        <tr><td style="padding:4px 8px"><code>[1, 2, 3, 2, 1]</code></td><td>9.00</td><td>4.36</td><td>6.30 dB</td></tr>
+        <tr><td style="padding:4px 8px">Module 19's 9-tap lowpass</td><td>1.09</td><td>0.63</td><td>4.75 dB</td></tr>
+        <tr><td style="padding:4px 8px">Module 21's Barker-7</td><td>7.00</td><td>2.65</td><td>8.45 dB</td></tr>
+      </table>
+      <p style="margin-top:10px">Design to L1 and you are guaranteed safe while throwing away four to eight dB
+      for any signal that is not adversarial. Design to L2 and you use the range, at the price of a rare clip
+      when the input conspires.</p>
+      <p style="margin-bottom:0">Neither is right in general. What is <em>wrong</em> is not knowing which you
+      chose \u2014 and most designs are budgeted by picking a comfortable-looking width and hoping.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Double-flop synchronizer" },
-    { kind: "prose", html: `<p>The fundamental building block: two registers in series, destination-clocked, nothing between them.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — Fixed 3-tap FIR, hand-instantiated" },
+    { kind: "prose", html: `<p>h = [1, 2, 1], a classic triangular smoothing kernel, written out directly (no generate yet) so the
+    structure is easy to follow before it's generalized in Example 2.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "On disk at" },
+        { path: "modules/11-fir-filters/examples/ex1_fir3_fixed.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex1_sync_2ff.vhd (core)",
+      name: "ex1_fir3_fixed.vhd (core)",
       lang: "vhdl",
-      source: `process (clk_dst)
+      source: `p0 <= x0 * H0;
+p1 <= x1 * H1;
+p2 <= x2 * H2;
+
+y_s <= resize(p0, 12) + resize(p1, 12) + resize(p2, 12);
+y_out <= std_logic_vector(y_s);`,
+    },
+    { kind: "heading", level: 2, text: "Example 2 — The same filter, built generically" },
+    { kind: "prose", html: `<p>Identical h = [1, 2, 1] behaviour, but tap count, data width, and coefficient width are all generics, and
+    the multipliers are instantiated with <code>generate</code> rather than written out by hand.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/11-fir-filters/examples/ex2_fir_generic.vhd", note: "DUT" },
+        { path: "modules/11-fir-filters/examples/ex2_fir_generic_tb.vhd", note: "Testbench" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_fir_generic.vhd (core)",
+      lang: "vhdl",
+      source: `gen_mults: for i in 0 to NUM_TAPS-1 generate
+    products(i) <= taps(i) * H(i);
+end generate gen_mults;
+
+sum_proc: process (products)
+    variable acc : signed(SUM_WIDTH-1 downto 0);
 begin
-    if rising_edge(clk_dst) then
-        stage1 <= async_in;  -- may briefly go metastable in real hardware
-        stage2 <= stage1;    -- by now, virtually certain to have resolved
-    end if;
-end process;
-
-sync_out <= stage2;`,
+    acc := (others => '0');
+    for i in 0 to NUM_TAPS-1 loop
+        acc := acc + resize(products(i), SUM_WIDTH);
+    end loop;
+    y_s <= acc;
+end process sum_proc;`,
     },
-    { kind: "run", exercise: "ex1_sync_2ff", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — Pulse synchronizer (toggle + edge detect)" },
-    { kind: "prose", html: `<p>Solves the "pulse might be missed" problem from section 11.4, built directly on top of Example 1's
-    structure.</p>` },
+    { kind: "run", exercise: "ex2_fir_generic", label: "Simulate this example" },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/11-clock-domain-crossing/examples/ex2_pulse_sync.vhd", note: "On disk at" },
-      ],
+      kind: "analysis",
+      exercise: "ex2_fir_generic",
+      clock: "clk",
+      input: "x_in",
+      output: "y_out",
+      model: { fn: "fir", coefficients: [1, 2, 1] },
+      title: "Your filter vs the convolution it implements",
+      caption:
+        "The testbench checks ten hand-picked values. This runs the SAME stimulus the " +
+        "simulation used through an ideal floating-point convolution and compares every " +
+        "sample \u2014 which is the question a design review asks: not \u201cdid the vectors " +
+        "match\u201d but \u201chow far does the implementation sit from the arithmetic it " +
+        "approximates\u201d. For this integer FIR the answer should be exactly zero; the " +
+        "moment coefficients become fractional, it won't be, and the size of the gap is " +
+        "the thing worth understanding.",
     },
-    {
-      kind: "code",
-      name: "ex2_pulse_sync.vhd (core)",
-      lang: "vhdl",
-      source: `-- source domain: toggle on every pulse
-if pulse_in = '1' then
-    toggle_reg <= not toggle_reg;
-end if;
-
--- destination domain: double-flop the toggle bit, then detect a change
-sync1 <= toggle_reg;
-sync2 <= sync1;
-sync2_delayed <= sync2;
-
-pulse_out <= sync2 xor sync2_delayed;`,
-    },
-    { kind: "run", exercise: "ex2_pulse_sync", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "A DIFFERENT KIND OF TESTBENCH",
-      html: `This example's testbench uses two genuinely independent clocks with unrelated periods, and checks something
-      deliberately robust — "exactly one destination pulse occurred, somewhere in a generous window" — rather than
-      an exact cycle number. That's a more honest way to verify cross-domain behaviour than pinning down fragile
-      exact timing that isn't really the point.`,
+      label: "HOW THE TESTBENCH VERIFIES THIS",
+      html: `It feeds a single impulse and confirms the output sequence reads out exactly <code>1, 2, 1, 0, 0</code> —
+      the coefficients themselves — then a second, taller impulse confirms the same thing scales linearly. Section
+      7.6 above is the theory behind why this works as a verification method.`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Drive Example 2 with two source pulses spaced only 1 source-domain cycle apart (rather than the testbench's
-      well-separated ones) and observe what happens at the output. Because the toggle bit only has two states, two
-      pulses that occur faster than the synchronizer can propagate a change can merge into what looks like a single
-      destination event — a real limitation of the toggle technique worth seeing directly, not just being told
-      about.`,
+      html: `Change Example 2's <code>H</code> constant to a 5-tap kernel of your own choosing (kept symmetric, e.g.
+      [1,3,5,3,1]) and re-run its testbench unmodified — the impulse-response check (7.6) should still confirm
+      correctness against whatever new coefficients you picked, no testbench edits required. This is exactly the
+      "generic FIR, reusable in practice, not just in name" property that Section 7.4 promised.`,
+    },
+    { kind: "heading", text: "Beyond ten vectors: a generated sweep", level: 2 },
+    { kind: "prose", html: "<p>The testbench above checks ten hand-picked values, which is the right way to start \u2014 you can verify them yourself, and when one fails you know why. It is not enough to <em>characterise</em> the filter. Ten samples cannot show you where the response rolls off, or what happens near Nyquist.</p><p>This runs a 512-sample chirp through the same design: a sine whose frequency sweeps from 1 cycle to 200 across the run. One trace, the whole band.</p>" },
+    {
+      kind: "stimulus",
+      exercise: "stim_m11",
+      file: "modules/11-fir-filters/generated/fir_stim_tb.vhd",
+      entity: "fir_stim_tb",
+      dut: "fir_generic",
+      generics: [["NUM_TAPS", 3], ["DATA_WIDTH", 8], ["COEFF_WIDTH", 3]],
+      inputWidth: 8,
+      outputWidth: 14,
+      shape: "chirp",
+      samples: 512,
+      amplitude: 0.9,
+      cycles: 1,
+      endCycles: 200,
+      seed: 1,
+      title: "Drive it with whatever you like",
+      caption:
+        "Change the signal and press GENERATE + RUN. It writes a real testbench to modules/11-fir-filters/generated/, compiles it, and compares the whole run against the ideal convolution below. The chirp is the one that shows the filter's shape: h = [1, 2, 1] has a null at Nyquist, so the response should fade as the sweep climbs. Try prbs for a flat-ish spectrum, or impulse to recover the coefficients directly.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "About the verdict line",
+      html:
+        "<p>This run reports <em>\u201cFinished, but no PASS/FAIL markers found\u201d</em>, and that is correct rather than a fault. A generated sweep contains no assertions \u2014 it has nothing to compare against, because the whole point is that the ideal answer lives in the analysis below rather than in the testbench. Correctness is still being checked; it is just checked by the panel underneath instead of by <code>report</code> statements.</p>",
+    },
+    {
+      kind: "analysis",
+      exercise: "stim_m11",
+      input: "x_in",
+      output: "y_out",
+      model: { fn: "fir", coefficients: [1, 2, 1] },
+      title: "512 samples instead of ten",
+      caption:
+        "h = [1, 2, 1] sums to 4 at DC and to zero at Nyquist \u2014 a crude low-pass. Watch the measured trace collapse toward the end of the sweep as the input approaches half the sample rate: that fade IS the frequency response, drawn by the filter itself rather than asserted in a comment. The error should stay at zero throughout, because this arithmetic is exact; what changes across the run is the SIGNAL, not the accuracy. The testbench is generated \u2014 see tools/gen_stimulus.ts.",
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Round-Trip Request/Acknowledge Handshake" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Two instances of Example 1's already-proven <code>sync_2ff</code>,
-    wired in opposite directions, form a minimal complete handshake.</p>` },
+    { kind: "heading", level: 2, text: "Coursework — 5-tap FIR Filter, h = [1, 2, 3, 2, 1]" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> The exact same structural pattern as Example 2, reapplied to a
+    different (5-tap) kernel — the entity and type declarations are given; you fill in the tapped delay line, the
+    generate block, and the summing process.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "NAMING NOTE",
+      html: `This coursework's entity is <code>fir5_triangular</code> — deliberately different from Example 2's
+      <code>fir_generic</code>. Two entities sharing a name would collide if both ended up compiled into the same
+      library at once.`,
+    },
     { kind: "heading", level: 2, text: "Spec" },
     { kind: "prose", html: `<ol>
-      <li>Instantiate <code>sync_2ff</code> once to synchronize <code>req_in</code> (a level, held by the source
-      side — deliberately avoiding pulse-timing complexity) into the destination domain, producing
-      <code>req_seen_dst_i</code>.</li>
-      <li>Instantiate a <strong>second</strong> <code>sync_2ff</code> to synchronize
-      <code>req_seen_dst_i</code> back into the source domain, producing <code>ack_out</code>. This is the
-      acknowledge path — the destination automatically "echoes" its awareness of the request back to the source.</li>
+      <li>Fill in the <code>H</code> constant with the kernel <code>[1, 2, 3, 2, 1]</code>.</li>
+      <li>Implement the tapped delay line (identical pattern to Example 2).</li>
+      <li>Implement the per-tap multiplies via <code>generate</code> (identical pattern to Example 2).</li>
+      <li>Implement the summing process (identical pattern to Example 2).</li>
     </ol>
 
-<p>The component's port named <code>clk_dst</code> just means "whichever domain you're synchronizing INTO" —
-    for the second instance, that's genuinely the source domain, even though the generic port name doesn't change.</p>` },
+<p>All the width arithmetic (<code>PROD_WIDTH</code>, <code>SUM_WIDTH</code>, the port width formula) is
+    already given and correctly generalizes to 5 taps — you shouldn't need to touch it.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/11-clock-domain-crossing/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/11-clock-domain-crossing/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-        { path: "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd", note: "Also needed: (compile this too)" },
+        { path: "modules/11-fir-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/11-fir-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/11-clock-domain-crossing/coursework/coursework_skeleton.vhd",
+      file: "modules/11-fir-filters/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -230,16 +333,16 @@ pulse_out <= sync2 xor sync2_delayed;`,
     {
       kind: "checklist",
       items: [
-        { id: "reqsync", label: "request correctly synchronized into the destination domain" },
-        { id: "acksync", label: "acknowledge correctly synchronized back into the source domain" },
-        { id: "deassert", label: "both correctly return low once the request is deasserted" },
-        { id: "testbench", label: "coursework_tb.vhd runs clean — all checks report PASS" },
+        { id: "coeffs", label: "H constant correctly holds [1, 2, 3, 2, 1]" },
+        { id: "delayline", label: "tapped delay line shifts correctly on every clock edge" },
+        { id: "generate", label: "generate block instantiates all 5 multiplies" },
+        { id: "sum", label: "summing process correctly totals all 5 products" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/11-clock-domain-crossing/solutions/coursework_solution.vhd",
+        "modules/11-fir-filters/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
@@ -247,74 +350,86 @@ pulse_out <= sync2 xor sync2_delayed;`,
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Add a <code>busy</code> output (source domain) that goes high the moment <code>req_in</code> is asserted and
-      only returns low once <code>ack_out</code> confirms the destination has seen it AND <code>req_in</code> has
-      been deasserted again — a proper return-to-zero handshake that prevents the source from starting a second
-      request before the first one has genuinely completed round-trip. This is the kind of guard real handshake-based
-      CDC logic needs once more than one request might ever be in flight.`,
+      html: `Notice that [1, 2, 3, 2, 1] is symmetric: h[0]=h[4] and h[1]=h[3]. That means <code>taps(0)+taps(4)</code> and
+      <code>taps(1)+taps(3)</code> can each be added <em>first</em>, then multiplied by the shared coefficient just
+      once — 3 multiplies instead of 5, for an identical result. Try rewriting your generate block this way (you'll
+      need one plain adder ahead of two of the multipliers, and a lone pass-through for the centre tap) and confirm
+      the existing testbench still passes unmodified. This "add-before-multiply" restructuring is exactly what a
+      DSP48 slice's built-in pre-adder (Module 10) is designed to do in hardware, and it's the core idea Module 32's
+      resource-shared filter builds on directly.`,
     },
   ],
 
   quiz: [
     {
-      q: "What can RTL simulation actually verify about a clock domain crossing synchronizer?",
+      q: "In the FIR equation y[n] = h[0]x[n] + h[1]x[n-1] + ... + h[N-1]x[n-N+1], what do the h[k] values represent?",
       options: [
-        "It can fully verify metastability protection, exactly like real hardware testing",
-        "Only the circuit's logical/structural correctness — metastability itself is an analog phenomenon that digital simulation cannot model at all",
-        "Nothing useful — simulating CDC circuits is pointless",
-        "It can verify metastability only if the clock periods are chosen to be very different",
+        "Delay register widths",
+        "The filter's coefficients (taps) — they determine what the filter does",
+        "Clock cycle counts",
+        "Input sample indices",
       ],
       correct: 1,
     },
     {
-      q: "Why does a double-flop synchronizer need NO combinational logic between the two flip-flops?",
+      q: "Why is it called a Finite Impulse Response filter specifically?",
       options: [
-        "It's just a style preference with no functional effect",
-        "Combinational logic sampling a still-possibly-metastable value from the first flop could produce different, inconsistent results on different paths, defeating the synchronizer's purpose",
-        "VHDL doesn't allow logic between two registers in the same process",
-        "It would only matter if the two flip-flops used different clocks",
+        "Because it can only process a finite number of samples total, ever",
+        "Because a single impulse input affects the output for exactly N samples, then stops entirely — unlike IIR filters, whose feedback can ring on indefinitely",
+        "Because the filter coefficients must be finite (non-infinite) numbers",
+        "It's an arbitrary historical name with no technical meaning",
       ],
       correct: 1,
     },
     {
-      q: "Why can't a single-cycle pulse just be double-flopped directly, the way a level signal can?",
+      q: "What does `for i in 0 to NUM_TAPS-1 generate ... end generate;` actually do?",
       options: [
-        "Pulses work fine with a plain double-flop — no special handling needed",
-        "If the source pulse's one cycle doesn't line up with when the destination clock samples it, the pulse can be silently missed entirely",
-        "Double-flopping is only defined for buses, never single bits",
-        "Pulses need three flip-flops instead of two, not a different technique",
+        "Runs a loop once, at simulation time, like a process's for loop",
+        "Instantiates a variable number of identical hardware structures at elaboration time, based on a generic — e.g. one multiplier per tap, however many taps there are",
+        "Only works in testbenches, never synthesizable RTL",
+        "Generates random test vectors automatically",
       ],
       correct: 1,
     },
     {
-      q: "What goes wrong if you double-flop each bit of a multi-bit bus independently?",
+      q: "Why does feeding a FIR filter a single impulse (one nonzero sample, rest zero) make for a useful testbench technique?",
       options: [
-        "Nothing — this is the standard, correct technique for multi-bit CDC",
-        "Different bits can resolve on different cycles relative to the source's update, producing a garbled combination of old and new bits that never existed as a real value",
-        "It works, but uses twice as many flip-flops as necessary",
-        "It only fails if the bus is wider than 8 bits",
+        "It doesn't actually test anything meaningful",
+        "The resulting output sequence is literally the filter's own coefficients (scaled by the impulse height) — an easy way to verify correctness without computing a full convolution by hand",
+        "It only works for IIR filters, not FIR",
+        "It tests the clock generator, not the filter itself",
       ],
       correct: 1,
     },
     {
-      q: "What property does Gray coding give a value's binary representation that makes it useful for CDC?",
+      q: "This module's examples widen the summing stage by a generous 'one extra bit per tap' rather than the tighter ceil(log2(NUM_TAPS)) bound. Why?",
       options: [
-        "It makes the value's magnitude easier to compare",
-        "Only one bit changes between any two consecutive values, so even if bits resolve on slightly different cycles, a synchronizer reads either the old or new value — never a spurious third one",
-        "It automatically corrects any bit errors that occur",
-        "It reduces the number of bits needed to represent large values",
+        "The tighter bound is actually impossible to compute in VHDL",
+        "It's simpler to reason about without needing ieee.math_real's logarithm functions, at the small cost of a few unused bits — a reasonable trade for a teaching example",
+        "It's required by the IEEE numeric_std standard",
+        "It makes the filter run at a higher clock frequency",
       ],
       correct: 1,
     },
     {
-      q: "(Stretch) What does the ASYNC_REG attribute tell Vivado's synthesis and implementation tools about a synchronizer's flip-flops?",
+      q: "(Stretch) A FIR filter's coefficients are symmetric (h[0]=h[N-1], h[1]=h[N-2], etc). What optimization does this enable?",
       options: [
-        "To keep them physically close together and exempt the path between them from ordinary setup/hold timing analysis, since that path is expected to occasionally violate timing by design",
-        "To run them at a higher clock frequency than the rest of the design",
-        "To duplicate them automatically for redundancy",
-        "It has no effect and exists only for documentation purposes",
+        "Adding the two input samples that share a coefficient together BEFORE multiplying, halving the number of multipliers needed for the same result",
+        "It has no practical benefit — symmetry is only a mathematical curiosity",
+        "It allows the filter to skip the summing stage entirely",
+        "It doubles the required clock frequency",
       ],
       correct: 0,
+    },
+    {
+      q: "What's the difference between a filter's L1 and L2 norm, and why does it matter?",
+      options: [
+        "They're two names for the same quantity",
+        "L1 (sum of |h|) is the worst-case gain, when every tap lines up with a full-scale input; L2 (sqrt of sum h^2) is what a noise-like signal actually sees. The gap — 4 to 8 dB — is headroom you either spend or save",
+        "L1 applies to FIR filters and L2 to IIR",
+        "L2 is the gain at DC and L1 at Nyquist",
+      ],
+      correct: 1,
     },
   ],
 };

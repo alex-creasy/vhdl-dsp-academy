@@ -12,12 +12,12 @@ exercises.
 
 | Group | Modules |
 |---|---|
-| FOUNDATIONS | M01 entities/architectures · M02 signals/processes · M03 FSMs · M04 testbenches |
-| DSP CORE | M05 fixed-point · M06 MAC/pipelining · M07 FIR · M08 IIR · M09 CIC · M10 CORDIC/FFT |
-| INTEGRATION | M11 CDC · M12 AXI4-Stream · M13 stimulus/DDS · M14 QPSK |
-| CAPSTONE | M15 resource-shared FSM-controlled filter |
-| EMBEDDED INTERFACES | M16 UART · M17 GPIO · M18 SPI · M19 I2C · M20 PWM |
-| ROADMAP | M21 2D convolution (declared, not built) |
+| FOUNDATIONS | M03 entities/architectures · M04 signals/processes · M05 FSMs · M06 testbenches |
+| DSP CORE | M09 fixed-point · M10 MAC/pipelining · M11 FIR · M12 IIR · M13 CIC · M14 CORDIC/FFT |
+| INTEGRATION | M22 CDC · M23 AXI4-Stream · M24 stimulus/DDS · M25 QPSK |
+| CAPSTONE | M32 resource-shared FSM-controlled filter |
+| EMBEDDED INTERFACES | M26 UART · M27 GPIO · M28 SPI · M29 I2C · M30 PWM |
+| ROADMAP | M33 2D convolution (declared, not built) |
 
 The stated goal is *teach VHDL by applying it*, and the existing shape
 honours that: nothing is taught as syntax for its own sake, and every
@@ -33,31 +33,31 @@ interfaces, control logic design, image processing.
 ### Already covered — don't add a module
 
 **RTL design** is not a topic, it is the register-transfer *level* at
-which M01–M20 are already written. Every exercise is RTL. A module
-called "RTL" would either repeat M01–M03 or become a style guide.
+which M03–M30 are already written. Every exercise is RTL. A module
+called "RTL" would either repeat M03–M05 or become a style guide.
 → *Better handled as a short reference page, not a module.*
 
-**Simulation** is M04, plus the run/waveform/analysis machinery that has
-been the last several sessions' work. What M04 does NOT cover is the
+**Simulation** is M06, plus the run/waveform/analysis machinery that has
+been the last several sessions' work. What M06 does NOT cover is the
 *mechanics* of a simulator — delta cycles, the two-phase signal update,
 why `wait for 0 ns` is not a no-op. That is a real and commonly-missed
-gap, but it is one section inside M04, not a module.
-→ *Extend M04.*
+gap, but it is one section inside M06, not a module.
+→ *Extend M06.*
 
-**Control logic design** is M03 (FSMs) plus M15 (FSM-controlled
+**Control logic design** is M05 (FSMs) plus M32 (FSM-controlled
 datapath). What is genuinely missing is the step up from *one* FSM to a
 controller sequencing a datapath with handshakes and back-pressure —
-which M12 touches from the interface side but never from the control
+which M23 touches from the interface side but never from the control
 side.
 → *One new module, and it is a good one. See §3.*
 
 ### Genuinely missing, and worth building
 
-**High-speed interfaces.** M16–M20 are all low-rate and single-ended.
+**High-speed interfaces.** M26–M30 are all low-rate and single-ended.
 Nothing covers source-synchronous capture, DDR registers, SERDES,
 8b/10b, or elastic buffers. This is a real gap and simulable.
 
-**Image processing.** M21 is declared and unbuilt. It is also the best
+**Image processing.** M33 is declared and unbuilt. It is also the best
 capstone the course could have: 2D convolution is a line-buffer problem,
 which forces memory architecture, streaming, and boundary handling all
 at once, and the analysis panel already knows how to compare against an
@@ -101,7 +101,7 @@ which is precisely the thing this course was built to avoid.
 Ordered by value per effort. Each fits the existing shape: theory,
 two worked examples, coursework with a self-checking testbench, quiz.
 
-### A. M21 — 2D convolution / image processing *(already declared)*
+### A. M33 — 2D convolution / image processing *(already declared)*
 Line buffers, a 3×3 window, edge handling. Forces the student to think
 about memory rather than arithmetic for the first time. The analysis
 panel compares against an ideal 2D convolution with almost no new work.
@@ -110,15 +110,15 @@ panel compares against an ideal 2D convolution with almost no new work.
 ### B. New — Datapath control & handshaking
 From one FSM to a controller: valid/ready back-pressure, stall
 propagation, flushing a pipeline, and why a `ready` that depends
-combinationally on `valid` deadlocks. Bridges M03/M12/M15, and is the
+combinationally on `valid` deadlocks. Bridges M05/M23/M32, and is the
 skill that separates people who can write a filter from people who can
 integrate one.
 
 ### C. New — Memory: RAM, ROM, FIFOs
 Inferring block RAM, why a registered read port matters, dual-port
 patterns, and a FIFO built properly with a full/empty distinction. This
-is a prerequisite for A and B that the course currently skips — M09 and
-M15 both quietly assume it.
+is a prerequisite for A and B that the course currently skips — M13 and
+M32 both quietly assume it.
 
 ### D. New — Source-synchronous & high-speed I/O
 DDR registers, clock forwarding, an 8b/10b encoder, elastic buffering.
@@ -126,7 +126,7 @@ Simulable end to end. Naturally extends the EMBEDDED INTERFACES group.
 
 ### E. New — Arithmetic beyond MAC: division, square root, normalisation
 Non-restoring division and CORDIC-based magnitude. Fills the gap
-between M06 and M10 and is where fixed-point discipline stops being
+between M10 and M14 and is where fixed-point discipline stops being
 theoretical.
 
 ### F. Later stage — Synthesis, utilisation & timing
@@ -139,18 +139,18 @@ DSP48s and closed at 143 MHz", which nothing here can currently say.
 
 Worth doing alongside, and cheaper than new modules:
 
-- **M04** — add delta cycles and the simulation scheduler. The most
+- **M06** — add delta cycles and the simulation scheduler. The most
   commonly misunderstood thing in VHDL, currently absent.
-- **M05** — add rounding modes (truncate vs round-half-up vs
+- **M09** — add rounding modes (truncate vs round-half-up vs
   convergent). Stage 4's analysis makes truncation bias *visible* now,
   so the module can finally show what it costs rather than assert it.
-- **M15** — the capstone predates the analysis panel and the stimulus
+- **M32** — the capstone predates the analysis panel and the stimulus
   generator. It should end by characterising the design, not just
   passing ten vectors.
-- **M10** — CORDIC and FFT in one module is too much. FFT deserves its
+- **M14** — CORDIC and FFT in one module is too much. FFT deserves its
   own, or should be demoted to a concepts appendix.
-- **Generated stimulus** currently reaches M07 and M08 only. M09, M14
-  and M21 would all benefit.
+- **Generated stimulus** currently reaches M11 and M12 only. M13, M25
+  and M33 would all benefit.
 
 ---
 
@@ -190,15 +190,15 @@ rather than sitting isolated.
 Defer **F (synthesis/timing)** until the content work is done, and treat
 it as its own stage with its own helper work.
 
-Do the §4 improvements opportunistically — M05's rounding section in
+Do the §4 improvements opportunistically — M09's rounding section in
 particular is nearly free now that the analysis panel can show bias.
 
 ---
 
 ## 7. Verification status (August 2026)
 
-Four modules were added after this review: M21 image processing, M22
-memory/FIFOs, M23 datapath control, M24 high-speed I/O. Nine new VHDL
+Four modules were added after this review: M33 image processing, M07
+memory/FIFOs, M08 datapath control, M31 high-speed I/O. Nine new VHDL
 designs between them.
 
 **All five worked examples now compile and pass under Vivado 2025.2
@@ -206,15 +206,15 @@ designs between them.
 compiled"; that is no longer true, and this section exists so nobody
 reads those messages later and repeats the claim.
 
-One defect was found by that verification: M22's RAM testbench expected
+One defect was found by that verification: M07's RAM testbench expected
 a freshly written value one cycle early. The design was correct. The
 lesson generalised cleanly —
 
-> For M21, M23 and M24 I modelled the DUT **and its testbench together**
+> For M33, M08 and M31 I modelled the DUT **and its testbench together**
 > before committing, and that found real bugs each time: a producer
 > counting a transfer that never happened, a 3x3 window that was
 > actually a diagonal stripe, and a comma test that would have locked a
-> bit late. For M22's RAM I modelled only the DUT and reasoned about the
+> bit late. For M07's RAM I modelled only the DUT and reasoned about the
 > testbench by hand. That is the one that failed.
 
 Modelling the testbench alongside the design is now the rule, not an
@@ -242,25 +242,25 @@ Three modules followed:
 
 | Module | Group | Covers |
 |---|---|---|
-| M25 Division & square root | DSP CORE | restoring division, integer sqrt, the start/busy/done shape |
-| M26 What an FPGA actually is | FPGA FUNDAMENTALS | LUTs and INIT values, flip-flops, carry chains, DSP blocks, BRAM, clock regions, I/O banks |
-| M27 The build flow | FPGA FUNDAMENTALS | synthesis vs implementation vs bitstream, XDC and `create_clock`, MMCM/PLL/BUFG, setup/hold/slack/WNS, CDC constraints, utilisation |
+| M15 Division & square root | DSP CORE | restoring division, integer sqrt, the start/busy/done shape |
+| M01 What an FPGA actually is | FPGA FUNDAMENTALS | LUTs and INIT values, flip-flops, carry chains, DSP blocks, BRAM, clock regions, I/O banks |
+| M02 The build flow | FPGA FUNDAMENTALS | synthesis vs implementation vs bitstream, XDC and `create_clock`, MMCM/PLL/BUFG, setup/hold/slack/WNS, CDC constraints, utilisation |
 
-M26 exists because an audit found "LUT" used in 21 of 25 modules and
+M01 exists because an audit found "LUT" used in 21 of 25 modules and
 explained in none. FPGA FUNDAMENTALS is placed *first* in the group
 order for that reason.
 
-M27 closes a real gap in M11 rather than just adding new material. M11
+M02 closes a real gap in M22 rather than just adding new material. M22
 teaches the two-flip-flop synchroniser and mentions `ASYNC_REG` in
 passing, but never says that the timing tool has to be told the two
-clocks are unrelated at all — so a student could follow M11 exactly, be
+clocks are unrelated at all — so a student could follow M22 exactly, be
 correct in RTL and in simulation, and still fail on hardware.
 `set_clock_groups` and `set_max_delay -datapath_only` are the missing
-half, and M11 now carries a forward pointer to them.
+half, and M22 now carries a forward pointer to them.
 
 What is still deferred, and now genuinely is a stage of its own: an
 actual `synth_design` / `report_timing` backend that would let the app
-say "your 8-tap filter used 3 DSP48s and closed at 143 MHz". M27's
+say "your 8-tap filter used 3 DSP48s and closed at 143 MHz". M02's
 stretch task sends the student to Vivado to get that number by hand,
 which is the honest substitute.
 
@@ -270,7 +270,7 @@ which is the honest substitute.
 
 ### Done
 
-**M05 rounding modes.** Section 5.13 asserted a bias; it now measures
+**M09 rounding modes.** Section 5.13 asserted a bias; it now measures
 one. The thing that was missing entirely is that truncation in two's
 complement is *floor*, not chop-toward-zero — so every value moves down
 regardless of sign and the error is a DC offset rather than noise that
@@ -278,15 +278,15 @@ cancels. Convergent rounding added. New Example 3 sweeps every input and
 accumulates each mode's total error, because bias is invisible in any
 single sample; the three totals are hand-derivable and asserted exactly.
 
-**M15 re-scoped to characterise.** Needed a streaming wrapper, which
+**M32 re-scoped to characterise.** Needed a streaming wrapper, which
 turned out to teach what the coursework alone doesn't: a shared datapath
 reads its inputs over several cycles, so the window must be held still
 while it is walked. The expected result is an *exact* match — worth
 seeing, because every other trade in the course costs something
 numerical and resource sharing costs only throughput.
 
-**M09 generated stimulus.** A chirp across the band, so the decimated
-Nyquist frequency stops being a claim in section 9.2.
+**M13 generated stimulus.** A chirp across the band, so the decimated
+Nyquist frequency stops being a claim in section 13.2.
 
 **Enabling fix.** The stimulus generator only mapped
 clk/reset/input/output. A DUT with a valid strobe had that port left
@@ -296,7 +296,7 @@ block, wired through schema, emitter, generator and panel.
 
 ### Not done, with reasons
 
-**M14 (QPSK).** `qpsk_baseband` takes a 2-bit symbol and produces
+**M25 (QPSK).** `qpsk_baseband` takes a 2-bit symbol and produces
 *two* outputs, I and Q. The generator drives one input and reads one
 output, and none of the four reference models (`fir`, `iirLeaky`,
 `cicDecimate`, `runningSum`) describes a QPSK mapper. What would
@@ -304,7 +304,7 @@ actually be worth looking at is a constellation or an eye diagram, and
 the analysis panel draws neither. Forcing a fit here would produce a
 plot that means nothing.
 
-**M21 (2D convolution).** Two blockers, and the second is the real one.
+**M33 (2D convolution).** Two blockers, and the second is the real one.
 `conv3x3` has an `en` input the generator doesn't drive — small, an
 optional `enablePort` would fix it. But the reference would have to be a
 2D convolution that replicates the design's **boundary handling
@@ -316,10 +316,10 @@ edge behaviour rather than bolted on.
 
 Both are worth doing. Neither is worth doing quickly.
 
-**M10 split.** Done. The module was "CORDIC & FFT Concepts" and covered
+**M14 split.** Done. The module was "CORDIC & FFT Concepts" and covered
 both badly: CORDIC had four sections and a full coursework, the FFT had
-two sections and an apology for having no exercise. M10 is now
-"CORDIC: Trigonometry Without a Multiplier" and M28 is "The FFT", with
+two sections and an apology for having no exercise. M14 is now
+"CORDIC: Trigonometry Without a Multiplier" and M16 is "The FFT", with
 the worked example, a coursework and the butterfly diagram.
 
 The FFT module's scope is stated inside it rather than apologised for. A
@@ -344,38 +344,38 @@ directions Alex picked.
 
 | | |
 |---|---|
-| M28 | The FFT, rebuilt from first principles |
-| M29 | Building an FFT: architecture, scheduling, twiddles |
-| M30 | Fixed-point FFT: scaling, noise and **windowing** |
-| M31 | Filter design: where coefficients come from |
-| M32 | Multirate: polyphase, half-band, resampling |
-| M33 | Correlation and adaptive filters |
+| M16 | The FFT, rebuilt from first principles |
+| M17 | Building an FFT: architecture, scheduling, twiddles |
+| M18 | Fixed-point FFT: scaling, noise and **windowing** |
+| M19 | Filter design: where coefficients come from |
+| M20 | Multirate: polyphase, half-band, resampling |
+| M21 | Correlation and adaptive filters |
 
-**The window gap.** Before M30, nothing in the course mentioned Hann,
+**The window gap.** Before M18, nothing in the course mentioned Hann,
 leakage or scalloping loss. For a course teaching DSP by application
 that was a hole rather than an omission — windowing is the difference
 between an FFT that is arithmetically perfect and an answer that is
 true.
 
-**Two things fell out that were not planned.** M31's filter turns out to
-be half-band, so M32 could build its polyphase decimator directly on it
+**Two things fell out that were not planned.** M19's filter turns out to
+be half-band, so M20 could build its polyphase decimator directly on it
 — the fc = fs/4 specification and the structural saving are the same
 decision, two modules apart. And "choose the constants well and the
-multiplier disappears" now appears five times: M09's CIC, M26's LUTs,
-M28's 4-point FFT, M32's half-band even branch, M33's Barker code.
+multiplier disappears" now appears five times: M13's CIC, M01's LUTs,
+M16's 4-point FFT, M20's half-band even branch, M21's Barker code.
 
-**Numerical depth** went into M06 to M09 and M15 rather than becoming a
+**Numerical depth** went into M10 to M13 and M32 rather than becoming a
 module, because it is not a topic — it is four numbers you should write
-down before choosing a width. Rounding placement (M06), headroom and
-the L1/L2 gap (M07), feedback noise gain (M08), CIC sizing (M09), and
-the whole budget assembled for one design (M15).
+down before choosing a width. Rounding placement (M10), headroom and
+the L1/L2 gap (M11), feedback noise gain (M12), CIC sizing (M13), and
+the whole budget assembled for one design (M32).
 
 Every figure in those additions is computed rather than quoted, and the
 window table is checked against Harris 1978 by the test suite.
 
 ### Two bugs of mine, kept in the files where they happened
 
-M32's reference decimator paired the polyphase branches on the wrong
+M20's reference decimator paired the polyphase branches on the wrong
 phase. The output was smooth, roughly the right size, and a different
 filter; it surfaced only against a full-rate implementation over random
 data. Then its testbench flushed with zeros between two single-branch

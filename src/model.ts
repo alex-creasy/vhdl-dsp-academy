@@ -8,7 +8,7 @@
 
    The split matters because these helpers are where correctness lives.
    `checklistItems` is the function that decides whether a module can be
-   completed — the thing v1 got wrong by hardcoding Module 1's item names
+   completed — the thing v1 got wrong by hardcoding Module 3's item names
    for all 20 modules. Keeping it dependency-free means it can be tested
    directly, without a bundler or a validation library in the way.
    ============================================================ */

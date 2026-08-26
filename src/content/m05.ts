@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 05 — DSP Foundations & Fixed-Point Representation
+   Module 5 — Finite State Machines (Moore & Mealy)
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,475 +12,235 @@ import type { ModuleInput } from "../schema.ts";
 const M05: ModuleInput = {
   id: "m05",
   index: 5,
-  group: "DSP CORE",
-  title: "DSP Foundations & Fixed-Point Representation",
-  tagline: "Real DSP theory from the ground up — sampling, convolution, frequency response, the z-transform and stability, then the fixed-point technique everything after this module is built on.",
+  group: "FOUNDATIONS",
+  title: "Finite State Machines (Moore & Mealy)",
+  tagline: "The workhorse pattern for anything with 'modes' or 'sequences of behaviour' — and the Moore/Mealy split that shapes how fast your output can react.",
 
   theory: [
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATION — TWO'S COMPLEMENT, EXPLICITLY",
-      html: `Every module since Module 2 has cast values to <code>signed</code> without ever spelling out how negative
-      numbers are actually represented — worth doing once, explicitly, since it underpins everything from here on.
-      <strong>Two's complement</strong> is the standard way binary hardware represents signed integers: for an
-      N-bit value, the most significant bit carries a <em>negative</em> weight instead of a positive one. For 4
-      bits (weights -8, 4, 2, 1 from MSB to LSB): <code>0111</code> = 0+4+2+1 = 7 (the maximum positive value),
-      while <code>1000</code> = -8+0+0+0 = -8 (the minimum, most negative value) — notice the range is asymmetric
-      (-8 to +7, not -7 to +7), a direct consequence of there being no separate "negative zero." A quick trick
-      worth internalizing: to negate a two's complement value, invert every bit and add 1 — e.g. 3 = <code>0011</code>,
-      invert to <code>1100</code>, add 1 to get <code>1101</code> = -8+4+0+1 = -3. This is exactly what
-      <code>numeric_std</code>'s <code>signed</code> type and all the arithmetic operators you've been using
-      (<code>+</code>, <code>-</code>, <code>*</code>) implement automatically — you've been relying on this
-      representation the whole course; now you know precisely what it is.`,
+      label: "NEVER WORKED WITH STATE MACHINES BEFORE? START HERE",
+      html: `Forget VHDL for a second. A <strong>state machine</strong> is just a system that's always in exactly one of a
+      fixed, known set of "modes" — and moves between them according to fixed rules. A traffic light is one: it's
+      always exactly RED, or exactly GREEN, or exactly YELLOW, never a blend, and there are clear rules for what
+      comes next (RED → GREEN → YELLOW → RED). A vending machine is another: IDLE, COIN_INSERTED, DISPENSING — each
+      a distinct mode with its own behaviour. That's the whole concept. Everything in this module is about how to
+      express exactly that idea precisely enough that VHDL (and the hardware it becomes) can execute it. A genuinely
+      useful habit before writing any FSM in code: sketch the states as circles and the transitions as labelled
+      arrows between them on paper first. If you can't draw it cleanly, the code won't come out clean either — the
+      hard thinking is in the diagram, not the VHDL syntax.`,
     },
-    { kind: "heading", level: 2, text: "5.1 — Signals: continuous-time vs discrete-time" },
-    { kind: "prose", html: `<p>A real-world quantity varying over time — voltage from a microphone, say — is a <strong>continuous-time
-    signal</strong>, written <code>x(t)</code>: defined at every instant. The moment an ADC samples it, you get a
-    <strong>discrete-time signal</strong>, written <code>x[n]</code>: a sequence of numbers indexed by integer
-    <code>n</code>, with no meaning "between" samples. The gap between samples is the <strong>sampling period</strong>
-    <code>T = 1/fs</code>, where <code>fs</code> is the <strong>sampling rate</strong> (samples per second).</p>
-
-<p>Everything you've built so far in this course lives entirely in the discrete-time world — a VHDL register
-    holds one sample, updated once per clock edge, and that clock edge <em>is</em> your sampling instant. The ADC/DAC
-    boundary (converting real-world continuous signals into the <code>x_in</code> port of one of your entities, or
-    back out again) is real analog hardware outside this course's scope — but everything downstream of that boundary
-    is exactly what you've been designing.</p>` },
-    { kind: "heading", level: 2, text: "5.2 — Sampling and the Nyquist-Shannon theorem" },
-    { kind: "prose", html: `<p>There's a hard mathematical limit on what you can capture by sampling: the <strong>Nyquist-Shannon
-    theorem</strong> states that to faithfully represent a signal, your sampling rate must exceed
-    <strong>twice</strong> the highest frequency present in it — <code>fs &gt; 2·fmax</code>. Below that, information
-    is destroyed permanently, not just degraded.</p>
-
-<p>Here's why: every sampled signal's frequency spectrum consists of the original content centered at 0 Hz, plus
-    exact mirror-image copies repeating every <code>fs</code> — a direct mathematical consequence of sampling, not a
-    design choice. If the signal's content extends above <code>fs/2</code> (the <strong>Nyquist frequency</strong>),
-    the original spectrum and its first copy overlap. Once overlapped, that energy is mathematically
-    indistinguishable from real lower-frequency content — this is <strong>aliasing</strong>, and no filter applied
-    afterward can undo it, because the information genuinely no longer exists separately.</p>` },
-    { kind: "figure", svg: `<div style="margin:20px 0; background:var(--bg-panel); border:1px solid var(--grid-line); border-radius:6px; padding:16px;">
-      <svg width="100%" viewBox="0 0 800 470" style="display:block;">
-        <text x="40" y="28" fill="#E6EDF0" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="600">SAMPLED ABOVE NYQUIST — spectral copies stay separated</text>
-        <line x1="40" y1="170" x2="760" y2="170" stroke="#7C8A91" stroke-width="1"/>
-        <text x="760" y="188" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="end">frequency</text>
-        <path d="M 90 170 Q 150 90 210 170" fill="none" stroke="#39FF9F" stroke-width="2"/>
-        <text x="150" y="192" fill="#39FF9F" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">signal</text>
-        <path d="M 420 170 Q 480 120 540 170" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.7"/>
-        <text x="480" y="112" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">copy at fs</text>
-        <path d="M 660 170 Q 715 130 760 170" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.4"/>
-        <line x1="315" y1="75" x2="315" y2="170" stroke="#4FB8FF" stroke-width="1" stroke-dasharray="4 3"/>
-        <text x="315" y="65" fill="#4FB8FF" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">fs/2 — clear gap</text>
-
-        <text x="40" y="250" fill="#E6EDF0" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="600">SAMPLED BELOW NYQUIST — aliasing occurs</text>
-        <line x1="40" y1="390" x2="760" y2="390" stroke="#7C8A91" stroke-width="1"/>
-        <text x="760" y="408" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="end">frequency</text>
-        <path d="M 90 390 Q 170 280 250 390" fill="none" stroke="#FFB454" stroke-width="2"/>
-        <text x="140" y="412" fill="#FFB454" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">signal</text>
-        <path d="M 200 390 Q 280 300 360 390" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.7"/>
-        <rect x="200" y="330" width="50" height="60" fill="#FF6B6B" opacity="0.22"/>
-        <text x="225" y="322" fill="#FF6B6B" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">overlap</text>
-        <line x1="225" y1="290" x2="225" y2="390" stroke="#4FB8FF" stroke-width="1" stroke-dasharray="4 3"/>
-        <text x="225" y="280" fill="#4FB8FF" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">fs/2</text>
-
-        <text x="400" y="440" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">Once overlapped, energy above fs/2 is mathematically indistinguishable</text>
-        <text x="400" y="458" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">from real content below it — no filter can undo this afterward.</text>
-      </svg>
-    </div>` },
-    { kind: "prose", html: `<p>This is exactly why every real ADC sits behind an <strong>anti-aliasing filter</strong> (an analog lowpass
-    removing everything above <code>fs/2</code> before sampling even happens) — and it's the precise, practical
-    reason Module 9's CIC decimator matters: dropping the sample rate by a factor of 4 also drops the new Nyquist
-    frequency by 4, so without the comb stages filtering first, decimation itself would introduce aliasing.</p>` },
-    { kind: "heading", level: 2, text: "5.3 — LTI systems and convolution" },
-    { kind: "prose", html: `<p>Every filter in this course (and almost every filter you'll ever build) is a <strong>Linear Time-Invariant
-    (LTI)</strong> system. Both properties are worth stating precisely, since together they're what makes the whole
-    rest of this theory possible:</p>
-
-<ul>
-      <li><strong>Linearity</strong>: scaling or summing inputs scales or sums outputs the same way — if input
-      <code>x1[n]</code> produces <code>y1[n]</code> and <code>x2[n]</code> produces <code>y2[n]</code>, then
-      <code>a·x1[n] + b·x2[n]</code> produces <code>a·y1[n] + b·y2[n]</code>.</li>
-      <li><strong>Time-invariance</strong>: shifting the input in time shifts the output the same way, with no other
-      change — the system behaves identically regardless of when you apply the input.</li>
-    </ul>
-
-<p>Here's why this matters so much: any discrete-time signal can be decomposed into a sum of scaled, shifted
-    impulses — <code>x[n] = Σ x[k]·δ[n-k]</code>, where <code>δ</code> is a single unit impulse. By linearity, the
-    output is the same sum of scaled, shifted copies of the system's response to a single impulse (its
-    <strong>impulse response</strong>, <code>h[n]</code>). That sum has a name:</p>` },
+    { kind: "heading", level: 2, text: "5.1 — What an FSM actually is in VHDL" },
+    { kind: "prose", html: `<p>A finite state machine is nothing exotic: it's a register (Module 4's clocked process) holding "which state
+    are we in," plus combinational logic that decides the next state and the outputs. Everything you need is already
+    in your toolkit — this module is really about a specific, very common <em>way of organising</em> the processes
+    you already know how to write.</p>` },
+    { kind: "heading", level: 2, text: "5.2 — Two-process style" },
+    { kind: "prose", html: `<p>The convention this course uses (and the one you'll see most often in real designs) splits an FSM into two
+    processes with clearly separate jobs:</p>` },
     {
       kind: "code",
-      name: "convolution.txt",
+      name: "two_process_skeleton.vhd",
       lang: "vhdl",
-      source: `y[n] = Σ x[k]·h[n-k]   (equivalently:  y[n] = Σ h[k]·x[n-k])
-        k                                       k`,
+      source: `type state_t is (S_A, S_B, S_C);
+signal state, next_state : state_t;
+
+-- process 1: state register — the ONLY place "state" is ever assigned
+p_reg: process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            state <= S_A;
+        else
+            state <= next_state;
+        end if;
+    end if;
+end process p_reg;
+
+-- process 2: next-state logic — pure combinational function of
+-- (state, inputs), decides what next_state should become
+p_next: process (state, some_input)
+begin
+    case state is
+        when S_A => ...
+        when S_B => ...
+        when S_C => ...
+    end case;
+end process p_next;`,
     },
-    { kind: "prose", html: `<p>This is <strong>convolution</strong> — and it's exactly Module 7's FIR equation. It isn't a coincidence or an
-    approximation; convolution is the <em>mathematically inevitable</em> consequence of any system being linear and
-    time-invariant. This is also precisely why Module 7's testbenches could verify a filter by feeding it a single
-    impulse and reading out the coefficients directly — the impulse response <em>is</em> the coefficient sequence,
-    by definition, for a FIR filter.</p>` },
-    { kind: "heading", level: 2, text: "5.4 — Frequency response: what a filter actually does to a signal" },
-    { kind: "prose", html: `<p>LTI systems have a remarkable property: feed one a pure sinusoid at some frequency, and the output is a
-    sinusoid at <em>exactly the same frequency</em> — only scaled in amplitude and shifted in phase, never distorted
-    into a different shape or frequency. (Sinusoids are the <strong>eigenfunctions</strong> of LTI systems, if you
-    want the formal name for this — every frequency component passes through independently, unaffected by any other
-    frequency present.) This is what makes "frequency response" a meaningful, well-defined concept at all: a filter
-    can be fully characterized by how much it scales and phase-shifts every possible input frequency.</p>
-
-<p>The <strong>frequency response</strong> <code>H(e^jω)</code> — a complex-valued function of frequency
-    <code>ω</code> — captures both pieces at once: its magnitude <code>|H(e^jω)|</code> is the <strong>gain</strong>
-    at that frequency (how much bigger or smaller the output is), and its angle is the <strong>phase shift</strong>.
-    A lowpass filter has <code>|H|</code> near 1 for low frequencies and near 0 for high ones; Module 7's
-    <code>[1,2,1]</code> kernel is exactly this shape. Plotting <code>|H(e^jω)|</code> against <code>ω</code> is
-    literally "what does this filter do" made visual — this is what filter design tools show you, and it's the
-    formal object behind every "lowpass/highpass/bandpass" description you'll ever read.</p>` },
-    { kind: "heading", level: 2, text: "5.5 — The z-transform, transfer functions, poles, and zeros" },
-    { kind: "prose", html: `<p>The <strong>z-transform</strong> generalizes frequency response into a tool for actually analyzing a filter's
-    structure. For a sequence <code>x[n]</code>, its z-transform is
-    <code>X(z) = Σ x[n]·z⁻ⁿ</code>, where <code>z</code> is a complex variable. Any LTI system's difference equation
-    (its VHDL update rule, essentially) can be rewritten as a <strong>transfer function</strong>
-    <code>H(z) = Y(z)/X(z)</code> — a ratio of polynomials in <code>z</code>. For a general IIR filter (Module 8's
-    equation):</p>` },
-    {
-      kind: "code",
-      name: "transfer_function.txt",
-      lang: "vhdl",
-      source: `H(z) = (b0 + b1·z⁻¹ + b2·z⁻² + ...) / (1 + a1·z⁻¹ + a2·z⁻² + ...)`,
-    },
-    { kind: "prose", html: `<p>The roots of the numerator are the filter's <strong>zeros</strong> (frequencies where the output goes
-    exactly to zero); the roots of the denominator are its <strong>poles</strong>. Poles and zeros between them
-    entirely determine a filter's behavior — this is the actual mathematical object underneath every "1st-order",
-    "2nd-order (biquad)", "pole", and "zero" term you'll encounter in DSP.</p>
-
-<p>Crucially, setting <code>z = e^jω</code> (walking around the <strong>unit circle</strong> in the complex
-    plane) turns the z-transform back into the frequency response from section 5.4 — <code>H(e^jω)</code> is just
-    <code>H(z)</code> evaluated on that circle. A pole sitting close to the unit circle at some angle produces a
-    sharp peak in the frequency response near that corresponding frequency; a zero close to the unit circle produces
-    a sharp dip. This is the deep reason IIR filters can achieve sharp frequency responses with so few coefficients
-    (Module 8, section 8.2) — a pole placed precisely can do a lot of frequency-shaping work that would take many,
-    many FIR taps to approximate.</p>` },
-    { kind: "heading", level: 2, text: "5.6 — Stability: the unit circle criterion, made concrete" },
-    { kind: "prose", html: `<p>A causal, discrete-time LTI system is stable if and only if <strong>every pole lies strictly inside the unit
-    circle</strong> — that is, every pole's magnitude <code>|pole| &lt; 1</code>. This is the precise, formal version
-    of Module 8's stability discussion, and it's worth working through your own two Module 8 examples against it
-    directly:</p>
-
-<p><strong>The leaky integrator</strong> (<code>y[n] = y[n-1] + (x[n]-y[n-1])·2⁻ᴷ</code>) rearranges to
-    <code>y[n] = (1-2⁻ᴷ)·y[n-1] + 2⁻ᴷ·x[n]</code>, giving transfer function
-    <code>H(z) = 2⁻ᴷ / (1 - (1-2⁻ᴷ)·z⁻¹)</code> — a single pole at <code>z = 1-2⁻ᴷ</code>. For any
-    <code>K ≥ 1</code>, that's strictly less than 1 in magnitude: <strong>inside</strong> the unit circle. Stable,
-    exactly as the testbench demonstrated by converging.</p>
-
-<p><strong>The unstable accumulator</strong> (<code>y[n] = y[n-1] + x[n]</code>) has transfer function
-    <code>H(z) = 1/(1-z⁻¹)</code> — a single pole at <code>z = 1</code>, sitting <strong>exactly on</strong> the
-    unit circle. This is the marginal case: not technically diverging to infinity for a bounded input the way a pole
-    outside the circle would, but never settling either — precisely the unbounded growth (and eventual wraparound)
-    your Example 2 testbench observed. A pole on the unit circle is the textbook boundary between stable and
-    unstable, and this course's simplest possible example sits exactly on it.</p>` },
-    { kind: "heading", level: 2, text: "5.7 — Linear phase and symmetric coefficients" },
-    { kind: "prose", html: `<p>One more concrete payoff: a FIR filter whose coefficients are <strong>symmetric</strong>
-    (<code>h[k] = h[N-1-k]</code>, front-to-back mirror image) has exactly <strong>linear phase</strong> — its phase
-    shift grows linearly with frequency, which corresponds to every frequency component being delayed by the
-    <em>same</em> amount of time (a constant <strong>group delay</strong>), rather than different frequencies being
-    shifted by different amounts. That matters whenever a filter shouldn't distort a signal's timing relationships
-    — audio and instrumentation are common cases. Module 7's <code>[1,2,1]</code> and <code>[1,2,3,2,1]</code>
-    kernels are both symmetric — not a coincidence; it's a common, deliberate FIR design choice, and IIR filters
-    generally <em>can't</em> achieve exact linear phase at all, which is one more real trade-off behind the
-    FIR-vs-IIR decision from Module 8.</p>` },
-    { kind: "heading", level: 2, text: "5.8 — Why FPGAs do DSP in fixed-point, not floating-point" },
-    { kind: "prose", html: `<p>Floating-point hardware (dedicated exponent/mantissa handling, normalization, rounding modes) is expensive in
-    silicon and largely unnecessary for most signal-processing pipelines, where the dynamic range of a signal is
-    usually well understood in advance. FPGA fabric — including the DSP48 hard macros baked into your Zynq
-    UltraScale+ device — is fundamentally built around fast, cheap, fixed-point multiply-accumulate. Learning to
-    think in fixed-point isn't a workaround; it's the native language of FPGA DSP.</p>` },
-    { kind: "heading", level: 2, text: "5.9 — Q format notation" },
-    { kind: "prose", html: `<p>This course uses the convention <strong>Qm.n</strong>: <code>m</code> bits for the integer part (whose MSB
-    doubles as the sign bit for signed numbers) and <code>n</code> bits for the fractional part, for a total width
-    of <code>m+n</code> bits. Example: <strong>Q1.7</strong> — 1 integer bit (used entirely as sign), 7 fractional
-    bits, 8 bits total, representing real values from -1.0 up to (but not including) +1.0.</p>` },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "CONVENTIONS VARY — CHECK THE SOURCE",
-      html: `Not every datasheet or paper uses Qm.n the same way — some exclude the sign bit from <code>m</code> entirely.
-      Always check how a specific source defines it before trusting a number; this course is internally consistent,
-      but "Q1.15" in one document isn't guaranteed to mean the same bit layout in another.`,
-    },
+    { kind: "prose", html: `<p>Keeping these separate is a deliberate discipline, not a VHDL requirement — it makes the design much easier
+    to reason about (and debug) once it grows past a handful of states, because "what triggers a state change" and
+    "what happens on a clock edge" are never tangled together in the same block.</p>` },
     {
       kind: "viz",
-      viz: "fixedPoint",
+      viz: "fsm",
       config: {},
-      title: "INTERACTIVE — CLICK BITS, MOVE THE BINARY POINT",
-      caption: "Click any bit to toggle it; drag the slider to move the binary point. The same 8 raw bits mean completely different real-world values depending on the Q format you've decided they're in — and that decision lives only in your head and your comments, never in the hardware.",
+      title: "INTERACTIVE — STEP AN FSM THROUGH ITS TRANSITIONS",
+      caption: "A sequence detector for 1011. Set the input bit, then press STEP to apply a clock edge. The lit arrow is the transition just taken; the double-ringed state is where the output asserts. Try feeding it 1-0-1-1.",
     },
-    { kind: "heading", level: 2, text: "5.10 — The scaling relationship" },
-    { kind: "prose", html: `<p>The hardware only ever stores a plain two's-complement integer. The "binary point" is a bookkeeping fiction —
-    it exists in your head and your documentation, not in the silicon. The relationship is simple:</p>` },
+    { kind: "heading", level: 2, text: "5.3 — Moore: output is a function of state only" },
+    { kind: "prose", html: `<p>In a <strong>Moore</strong> machine, outputs depend <em>only</em> on the current state — never directly on
+    inputs. This means outputs can be written as a simple concurrent assignment outside any process, exactly like
+    Module 3's dataflow style:</p>` },
     {
       kind: "code",
-      name: "scaling.txt",
+      name: "moore_output.vhd",
       lang: "vhdl",
-      source: `real_value = raw_two's_complement_integer * 2^(-n)
-
--- Example, Q1.7 (n=7):
--- raw = 64   ->  real value = 64  * 2^-7 = 0.5
--- raw = -64  ->  real value = -64 * 2^-7 = -0.5
--- raw = 127  ->  real value = 127 * 2^-7 = 0.9921875  (the maximum representable value)
--- raw = -128 ->  real value = -128 * 2^-7 = -1.0        (the minimum representable value)`,
+      source: `some_output <= '1' when state = S_MATCH else '0';`,
     },
-    { kind: "prose", html: `<p>Every fixed-point operation you'll ever write — add, multiply, filter — is genuinely just ordinary two's
-    complement integer arithmetic. The Q format only tells you (and whoever reads your code) how to <em>interpret</em>
-    the result; VHDL itself has no idea a binary point exists unless you use the dedicated <code>ieee.fixed_pkg</code>
-    package (VHDL-2008's <code>sfixed</code>/<code>ufixed</code> types), which tracks it automatically. This course
-    sticks to plain <code>numeric_std</code> (<code>signed</code>/<code>unsigned</code>) throughout, since that's
-    what you'll see in the overwhelming majority of real production RTL — but it's worth knowing
-    <code>ieee.fixed_pkg</code> exists for when a design's arithmetic chain gets complex enough that manual
-    bit-counting becomes error-prone.</p>` },
-    { kind: "heading", level: 2, text: "5.11 — Bit growth: addition" },
-    { kind: "prose", html: `<p>Adding two Qm.n numbers can produce a result needing one more integer bit than either input — same intuition
-    as adding two 4-digit decimal numbers sometimes needing a 5th digit. The standard fix, seen in this module's
-    Example 1, is to <code>resize</code> (sign-extend) both operands by one bit before adding, so the extra headroom
-    genuinely exists:</p>` },
+    { kind: "prose", html: `<p>Because the output is purely registered state, it's glitch-free and stable for the entire clock period — but
+    it also means the output can only ever change the cycle <em>after</em> the state that produces it is reached.</p>` },
+    { kind: "heading", level: 2, text: "5.4 — Mealy: output is a function of state AND input" },
+    { kind: "prose", html: `<p>In a <strong>Mealy</strong> machine, outputs depend on state <em>and</em> the current input, computed
+    combinationally — usually right inside the next-state process, since both share the same
+    <code>(state, input)</code> dependency:</p>` },
     {
       kind: "code",
-      name: "bit_growth_add.vhd",
+      name: "mealy_output.vhd",
       lang: "vhdl",
-      source: `signal a_s, b_s : signed(7 downto 0);   -- Q2.6 inputs
-signal sum_s    : signed(8 downto 0);   -- Q3.6 output — one bit wider
-sum_s <= resize(a_s, 9) + resize(b_s, 9);`,
+      source: `p_comb: process (state, some_input)
+begin
+    some_output <= '0';  -- default, avoids an unintended latch (see 3.5)
+    case state is
+        when S_B =>
+            if some_input = '1' then
+                next_state   <= S_C;
+                some_output  <= '1';  -- asserted THIS cycle, combinationally
+            else
+                next_state <= S_B;
+            end if;
+        -- ...
+    end case;
+end process p_comb;`,
     },
-    { kind: "heading", level: 2, text: "5.12 — Bit growth: multiplication" },
-    { kind: "prose", html: `<p>Multiplying a Qm1.n1 value by a Qm2.n2 value produces a full-precision result in
-    <strong>Q(m1+m2).(n1+n2)</strong> — widths simply add. Two Q1.7 values multiply to a full Q2.14 (16-bit) result.
-    <code>numeric_std</code>'s signed multiply does this automatically:</p>` },
-    {
-      kind: "code",
-      name: "bit_growth_mult.vhd",
-      lang: "vhdl",
-      source: `signal a_s, b_s       : signed(7 downto 0);   -- Q1.7
-signal product_full  : signed(15 downto 0);   -- Q2.14 — width is 8+8, automatically
-product_full <= a_s * b_s;`,
-    },
-    { kind: "prose", html: `<p>Unlike addition, multiplication's bit growth is <em>exact</em> — no information is lost in the full-width
-    product. The precision loss happens afterward, when you round that wide result back down to a usable width,
-    which is exactly what Example 2 does.</p>` },
-    { kind: "heading", level: 2, text: "5.13 — Rounding modes, and what each one costs" },
-    { kind: "prose", html: `<p>Once you need to go from a wide result back to a narrower fixed width, you must decide what happens to the
-    extra low bits. There are three answers worth knowing, and they differ by well under one LSB on any single
-    value — which is precisely why the difference between them is easy to dismiss and expensive to ignore.</p>` },
-    { kind: "heading", level: 3, text: "Truncation — and the thing nobody tells you about it" },
-    { kind: "prose", html: `<p>Dropping the low bits is free: it is a bit-slice, no adder, no logic at all. What it does numerically is
-    less obvious. In two's complement, discarding low bits is <strong>floor</strong> — it rounds toward minus
-    infinity, <em>not</em> toward zero.</p>
-
-<p>That distinction matters more than it looks. If truncation chopped toward zero, positive values would round
-    down and negative values would round up, and over a signal that swings both ways the errors would largely
-    cancel. Floor does no such thing: <em>every</em> value moves down, by an average of half an LSB, regardless of
-    sign. That is a DC offset injected into your signal, not noise, and it does not average away no matter how
-    long you wait.</p>` },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "A value a hair below zero truncates to −1",
-      html: `<p>Not to 0. A raw value of <code>-1</code> in Q9.7 is <code>-0.0078</code>, and truncating it gives
-      <code>-1</code> — a full output LSB away from where you expected. Anyone carrying intuition over from C's
-      integer division, which rounds toward zero, gets this wrong exactly once and remembers it. Example 3's
-      testbench checks it explicitly.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Round half up — one adder, most of the benefit" },
-    { kind: "prose", html: `<p>Add half an output LSB before flooring. Values below the midpoint still round down, values above round up,
-    and the errors now cancel almost perfectly:</p>` },
-    {
-      kind: "code",
-      name: "round_half_up.vhd",
-      lang: "vhdl",
-      source: `rounded_full <= product_full + to_signed(64, 16);  -- 64 = 2^6, half of the 7 bits being dropped
-result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but it's already rounded`,
-    },
-    { kind: "prose", html: `<p>"Almost" is doing real work in that sentence. Every value except an exact midpoint has a partner on the
-    other side whose error is equal and opposite. The midpoint has no partner — it is equidistant from both
-    neighbours, and this rule always sends it up. So a small positive bias survives, about <code>1/512</code> of an
-    LSB with 8 bits dropped: roughly 250 times smaller than truncation's, and for most designs the end of the
-    story.</p>` },
-    { kind: "heading", level: 3, text: "Convergent rounding — for when it isn't" },
-    { kind: "prose", html: `<p>Also called round-half-to-even, and it is what IEEE-754 floating point does by default. Same as round-half-up
-    except at an exact midpoint, where it goes to whichever neighbour is <strong>even</strong>. Ties then go up
-    half the time and down half the time, and the last of the bias disappears — exactly zero, not approximately.</p>
-
-<p>The implementation is one gate more than round-half-up: add <em>one less</em> than half, then add 1 again only
-    when the code below the midpoint is odd. Example 3 has it in three lines.</p>` },
-    {
-      kind: "viz",
-      viz: "roundingModes",
-      config: {},
-      title: "INTERACTIVE — SLIDE TO A MIDPOINT AND WATCH THEM DISAGREE",
-      caption:
-        "Away from a tie all three modes that round at all agree; land exactly on a .5 and they split. The three means underneath are swept over every representable input rather than sampled, so they are exact — and truncation's is nearly half an LSB, downward, always.",
-    },
+    { kind: "prose", html: `<p>The practical trade-off: Mealy machines often need <strong>fewer states</strong> than the equivalent Moore
+    machine (no need for a dedicated "just matched" state to hold an output for a cycle) and react <strong>one clock
+    cycle faster</strong> — but the output is a raw combinational function of a possibly-noisy input, so in a design
+    with real timing constraints it's more exposed to glitches than a registered Moore output. Both styles are used
+    constantly in real designs; picking one is a genuine engineering decision, not a right-or-wrong question.</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "You can measure this, not just believe it",
-      html: `<p>Example 3 below sweeps every input and accumulates each mode's total error, so the bias arrives as
-      three integers you can derive by hand: <code>-65280</code>, <code>+256</code>, <code>0</code>.</p>
-      <p>And Module 8's leaky integrator truncates on every sample. Run it with waveforms and the analysis panel
-      reports a bias of about <strong>-0.9</strong> over six samples — negative, every time, never positive. That
-      is this section's claim as a measurement, in a design you already built. Then drive it with 512 samples of
-      noise from the stimulus generator and watch what the bias does once the error is fed back through the
-      filter's own state rather than landing once.</p>`,
+      label: "SEE IT SIDE BY SIDE",
+      html: `This module's two examples implement the <em>exact same</em> detector — Mealy style — and this module's
+      coursework asks you to build the Moore equivalent of that same detector. Once both are working, that's the
+      best way to actually feel the one-cycle timing difference, rather than just reading about it.`,
     },
+    { kind: "heading", level: 2, text: "5.5 — Common trap: forgetting a default assignment" },
+    { kind: "prose", html: `<p>Look again at the <code>some_output &lt;= '0';</code> line right at the top of the Mealy process above,
+    before the <code>case</code>. If a signal isn't assigned on every possible path through a combinational process,
+    VHDL infers a <strong>latch</strong> to hold its previous value on the paths where it wasn't touched — almost
+    always not what you intended for control logic like this. The fix is the same instinct as Module 3's sensitivity
+    list warning: give every output a default value at the top of the process, then let the case/if statements
+    override it only where needed.</p>` },
+    { kind: "heading", level: 2, text: "5.6 — VHDL-2008 enumerated types for state" },
+    { kind: "prose", html: `<p><code>type state_t is (S_IDLE, S_GOT1, ...);</code> is an <strong>enumerated type</strong> — Vivado picks an
+    actual bit encoding for you at synthesis time (binary, one-hot, or gray, depending on settings and state count),
+    which is one of several reasons to prefer this over manually declaring states as raw <code>std_logic_vector</code>
+    constants: it's more readable, and you're not prematurely committing to an encoding the synthesis tool might
+    choose better than you would by hand.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "So which should you use?",
-      html: `<p>Truncate when the signal never crosses zero and a constant offset is harmless, or when you genuinely
-      cannot spare the adder — a decision, not a default. Round half up almost everywhere else. Reach for
-      convergent when errors accumulate over very many operations and the residual matters: long filter chains,
-      integrators, anything summing thousands of samples where <code>1/512</code> LSB per operation stops being
-      negligible.</p>
-      <p>The honest summary is that most FPGA DSP uses round-half-up and is fine. The reason to know all three is
-      to recognise the day the bias in your output is not a bug in your filter.</p>`,
+      label: "GOING FURTHER — STATE ENCODING AND ROBUSTNESS",
+      html: `<p style="margin-bottom:10px;"><strong>Binary vs one-hot encoding.</strong> With <strong>binary</strong>
+      encoding, N states need only ceil(log2(N)) flip-flops, but the next-state logic often needs wider comparisons
+      (checking several bits at once). With <strong>one-hot</strong> encoding, each state gets its own single bit
+      (N states, N flip-flops — more registers), but the logic deciding "am I in state X?" is just reading one bit,
+      which is often faster and simpler for the synthesis tool to optimize, especially at high state counts. FPGAs
+      have flip-flops in relative abundance compared to the logic fabric between them, which is part of why one-hot
+      is frequently the synthesis tool's own default choice for FPGA targets specifically — letting Vivado choose
+      (section 5.6) rather than hardcoding an encoding by hand is usually the right call precisely because this
+      trade-off is real and device-dependent.</p>
+      <p style="margin-bottom:10px;"><strong>Registered Mealy outputs — a common hybrid.</strong> You don't have to
+      choose purely Moore or purely Mealy. A frequent real-world pattern: compute the output combinationally
+      (Mealy-style, reacting the same cycle) but then register it one more time before it leaves the block —
+      getting Mealy's faster reaction to the FSM's own internal state changes while still presenting a clean,
+      glitch-free, fully registered signal to whatever's downstream. More registers, but often the best of both.</p>
+      <p style="margin-bottom:0;"><strong>What happens if the state register lands somewhere invalid?</strong> A
+      one-hot-encoded FSM has states that are supposed to have exactly one bit set — but a glitch, an uninitialized
+      power-up state, or (in space/high-reliability applications) a radiation-induced single-event upset could
+      leave it with zero bits set, or more than one. A <strong>safe state machine</strong> explicitly adds a default
+      "invalid combination" case (VHDL's <code>when others =></code> already gives you this for free in a
+      <code>case</code> statement) that forces a return to a known-good state rather than leaving next-state logic
+      undefined for combinations that "shouldn't" occur. Cheap insurance, and standard practice in
+      safety-/reliability-conscious designs.</p>`,
     },
-    { kind: "heading", level: 2, text: "5.14 — Saturation vs wraparound" },
-    { kind: "prose", html: `<p>Recall Module 2's callout about <code>count_i + 1</code> silently wrapping on overflow — fine for a
-    free-running counter, but genuinely dangerous for a signal you're going to listen to or actuate: an unsaturated
-    overflow in audio, for instance, doesn't gently clip, it wraps from a large positive value straight to a large
-    negative one — an audible, ugly glitch. <strong>Saturation</strong> clamps to the maximum or minimum
-    representable value instead, which degrades far more gracefully. This module's coursework builds exactly this.</p>` },
-    {
-      kind: "viz",
-      viz: "saturation",
-      config: {},
-      title: "INTERACTIVE — WATCH AN OVERFLOW WRAP",
-      caption: "5-bit signed, range −16…15. Push a and b until their sum won't fit. Saturation clamps to the rail; wraparound flips to completely the wrong sign — silently, with no error. That difference is the whole reason saturating adders exist.",
-    },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "A REAL, WELL-KNOWN GOTCHA",
-      html: `This module's Example 2 (rounding multiplier) deliberately does <em>not</em> saturate, and calls out a specific
-      corner case where that bites: multiplying the most negative representable value by itself
-      (-1.0 × -1.0 in Q1.7) produces a true result of exactly +1.0 — which doesn't exist in Q1.7's range. Real
-      production multiply blocks handle this with saturation logic, same idea as this module's coursework. Worth
-      reading that example's code comments once you get there.`,
-    },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "GOING FURTHER — HOW MANY BITS DO YOU ACTUALLY NEED?",
-      html: `<p style="margin-bottom:10px;"><strong>The SNR-vs-bit-width formula.</strong> Fixed-point word width isn't
-      an arbitrary choice — it directly sets your signal's achievable dynamic range. For a signal quantized to N
-      bits, the theoretical maximum signal-to-noise ratio from quantization alone is:</p>`,
-    },
-    {
-      kind: "code",
-      name: "snr_formula.txt",
-      lang: "vhdl",
-      source: `SNR (dB) = 6.02*N + 1.76`,
-    },
-    { kind: "prose", html: `<p style="margin-bottom:10px;">Each additional bit buys roughly 6 dB of dynamic range — this is precisely why
-      16-bit CD audio (SNR ≈ 98 dB) sounds meaningfully cleaner than 8-bit audio (SNR ≈ 50 dB), and why
-      professional audio work often uses 24-bit (SNR ≈ 146 dB) internally even though the final release is 16-bit —
-      extra headroom during processing (especially through many cascaded filter stages, exactly the kind you've
-      been building since Module 7) avoids quantization noise compounding across every operation. This formula is
-      the actual engineering justification behind "how many bits should my accumulator/filter/DAC be" — not
-      guesswork.</p>
-
-<p style="margin-bottom:0;"><strong>Where <code>ieee.fixed_pkg</code> earns its keep.</strong> This course
-      used plain <code>numeric_std</code> throughout (matching most real production RTL), manually tracking the
-      binary point in comments and variable names. VHDL-2008's <code>ieee.fixed_pkg</code> package offers
-      <code>sfixed</code>/<code>ufixed</code> types that track the binary point automatically through arithmetic —
-      genuinely useful once a design has many chained operations at different Q formats, where manual bit-counting
-      becomes error-prone. The trade-off is a less universally-recognized style (plenty of production codebases
-      still default to plain <code>numeric_std</code>, which is why this course does too) — worth knowing it exists
-      and reaching for it once a design's fixed-point bookkeeping gets genuinely hard to track by hand.</p>
-
-    </div>` },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Fixed-point addition, handled by widening" },
-    { kind: "prose", html: `<p>Adds two Q2.6 signed values, widening the output by one bit so overflow is structurally impossible.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — Moore traffic light controller" },
+    { kind: "prose", html: `<p>A minimal Moore FSM: three states, cycling every clock edge (deliberately simplified — a real controller
+    would gate each transition behind a timer, which you now have everything you need to add yourself using Module
+    2's counter). The point here is purely the two-process structure and the concurrent Moore outputs.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/05-fixed-point/examples/ex1_fixed_add_widen.vhd", note: "On disk at" },
+        { path: "modules/05-finite-state-machines/examples/ex1_traffic_light_moore.vhd", note: "On disk at" },
       ],
     },
-    { kind: "code", file: "modules/05-fixed-point/examples/ex1_fixed_add_widen.vhd", lang: "vhdl" },
-    { kind: "heading", level: 2, text: "Example 2 — Fixed-point multiplication, with round-half-up" },
-    { kind: "prose", html: `<p>Multiplies two Q1.7 values and rounds the full-precision Q2.14 product back down to Q1.7 — see the code
-    comments (and section 5.7 above) for the deliberately-unhandled saturation corner case.</p>` },
+    { kind: "code", file: "modules/05-finite-state-machines/examples/ex1_traffic_light_moore.vhd", lang: "vhdl" },
+    { kind: "heading", level: 2, text: "Example 2 — Mealy overlapping \"101\" detector" },
+    { kind: "prose", html: `<p>Watches a serial bit stream and asserts <code>detected</code> the same cycle it sees a bit complete the
+    pattern "101" — including overlapping matches (e.g. the stream "10101" matches twice: bits 1-3 and bits 3-5).</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/05-fixed-point/examples/ex2_fixed_mult_round.vhd", note: "On disk at" },
+        { path: "modules/05-finite-state-machines/examples/ex2_mealy_101_detector.vhd", note: "On disk at" },
       ],
     },
-    { kind: "code", file: "modules/05-fixed-point/examples/ex2_fixed_mult_round.vhd", lang: "vhdl" },
-    { kind: "run", exercise: "ex2_fixed_mult_round", label: "Simulate this example" },
+    { kind: "code", file: "modules/05-finite-state-machines/examples/ex2_mealy_101_detector.vhd", lang: "vhdl" },
+    { kind: "run", exercise: "ex2_mealy_101", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "WORTH WATCHING",
-      html: `Run this one with the GUI/waveform option and look at the exact-half-way test case (raw 64 × 65) — you should
-      see the rounded result land on 33, not 32, which is the round-half-up behaviour from section 5.6 actually
-      doing something, not just a theoretical claim.`,
-    },
-    { kind: "heading", level: 2, text: "Example 3 — Three rounding modes, and their measured bias" },
-    { kind: "prose", html: `<p>One entity, one 16-bit input, three 8-bit outputs: truncated, round-half-up, and convergent. Purely
-    combinational, which is what makes the next part possible.</p>` },
-    { kind: "code", file: "modules/05-fixed-point/examples/ex3_rounding_modes.vhd" },
-    { kind: "prose", html: `<p>The testbench does something the others in this course don't. It doesn't check individual results against a
-    table — it sweeps <strong>every</strong> input across two whole output codes and accumulates each mode's total
-    error, because bias is a property of a distribution and cannot be seen in any single sample. No rounding is ever
-    wrong by more than an LSB; the question is whether the errors cancel, and only the sum answers it.</p>` },
-    { kind: "code", file: "modules/05-fixed-point/examples/ex3_rounding_modes_tb.vhd" },
-    { kind: "run", exercise: "ex3_rounding_modes", label: "Simulate this example" },
-    {
-      kind: "callout",
-      tone: "foundation",
-      label: "Derive the three numbers before you run it",
-      html: `<p>Errors are counted in input units — 256ths of an output LSB — summed over <code>x = 0…511</code>.</p>
-      <ul>
-        <li><strong>Truncation: −65280.</strong> Every input rounds down by its own remainder, so per output code
-        the total is <code>−(0+1+…+255) = −32640</code>, twice over. That is a mean of <code>−0.498</code> LSB.</li>
-        <li><strong>Round half up: +256.</strong> Everything cancels in pairs except the exact midpoint, which
-        always goes up: <code>+128</code> per code.</li>
-        <li><strong>Convergent: 0.</strong> The midpoint goes down for the even code and up for the odd one, so
-        even that residue cancels. Exactly zero, which is why the testbench asserts it rather than allowing a
-        tolerance.</li>
-      </ul>
-      <p>Doing this on paper first is the point of the example. If the simulator disagrees with your arithmetic,
-      one of you is wrong and it is worth finding out which.</p>`,
+      label: "WHY ONLY 3 STATES",
+      html: `Notice this Mealy version needs no dedicated "matched" state — the moment of detection is just an output
+      asserted while still transitioning out of S2. The Moore version you'll build in the coursework needs a fourth
+      state purely to hold that output steady for a cycle. That extra state is the concrete cost of Moore's
+      glitch-free, fully-registered output.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Q1.7 Saturating Adder" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Example 1 solved bit growth by widening the output. This exercise
-    solves the same underlying problem the opposite way: keep the output the same width, and saturate instead of
-    overflowing.</p>` },
+    { kind: "heading", level: 2, text: "Coursework — Moore-style Overlapping \"101\" Detector" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Same functional detector as this module's Mealy example, built
+    Moore-style — the point isn't the detector itself (you've effectively already designed it), it's translating a
+    given state-transition table into the two-process structure and getting comfortable with a 4-state Moore machine.</p>` },
     { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Build <code>fixed_add_saturate</code>: two Q1.7 signed inputs, one Q1.7 signed output (same width as the
-    inputs, unlike Example 1). The 9-bit widened sum (identical setup to Example 1 — given to you) is used only to
-    <em>detect</em> whether the true sum fits in 8 bits:</p>
+    { kind: "prose", html: `<p>Build <code>moore_101_detector</code>, with a 4-state machine: <code>S_IDLE, S_GOT1, S_GOT10, S_MATCH</code>.
+    Transition table:</p>
 
 <ul>
-      <li>If the widened sum exceeds <strong>127</strong> (Q1.7's max), output should saturate to <strong>127</strong>.</li>
-      <li>If it's below <strong>-128</strong> (Q1.7's min), output should saturate to <strong>-128</strong>.</li>
-      <li>Otherwise, output is just the lower 8 bits of the widened sum, unchanged.</li>
-    </ul>` },
+      <li><code>S_IDLE</code>: bit=1 → <code>S_GOT1</code>; bit=0 → <code>S_IDLE</code></li>
+      <li><code>S_GOT1</code>: bit=1 → <code>S_GOT1</code>; bit=0 → <code>S_GOT10</code></li>
+      <li><code>S_GOT10</code>: bit=1 → <code>S_MATCH</code>; bit=0 → <code>S_IDLE</code></li>
+      <li><code>S_MATCH</code>: bit=1 → <code>S_GOT1</code>; bit=0 → <code>S_GOT10</code></li>
+    </ul>
+
+<p>Output: <code>detected = '1'</code> exactly when <code>state = S_MATCH</code>, otherwise <code>'0'</code> —
+    a pure function of state (Moore), so it belongs as a single concurrent assignment, not inside either process.
+    Reset is synchronous, active-high, returning to <code>S_IDLE</code>.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "TIMING REMINDER",
+      html: `Because this is Moore, <code>detected</code> will read high starting the cycle <em>after</em> the third
+      matching bit is clocked in — not the same cycle, like the Mealy example. The testbench checks it at exactly
+      that point; if your simulation is one cycle "late" compared to what you expected, that's very likely why —
+      it's not a bug, it's the defining behaviour of Moore output timing from section 5.3.`,
+    },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/05-fixed-point/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/05-fixed-point/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/05-finite-state-machines/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/05-finite-state-machines/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/05-fixed-point/coursework/coursework_skeleton.vhd",
+      file: "modules/05-finite-state-machines/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -489,18 +249,16 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
     {
       kind: "checklist",
       items: [
-        { id: "normal", label: "in-range sums pass through unchanged" },
-        { id: "posboundary", label: "exactly 127 does NOT incorrectly saturate" },
-        { id: "possaturate", label: "sums above 127 correctly saturate to 127" },
-        { id: "negsaturate", label: "sums below -128 correctly saturate to -128" },
-        { id: "floor", label: "I know that truncation is floor, not chop-toward-zero, and why that makes the bias systematic" },
-        { id: "bias", label: "I derived Example 3's three totals on paper before running it" },
+        { id: "reg", label: "state register process: resets to S_IDLE, otherwise advances to next_state" },
+        { id: "next", label: "next-state process implements all 4 states x 2 input branches correctly" },
+        { id: "output", label: "Moore output is a concurrent assignment, not inside a process" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean — all vectors report PASS" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/05-fixed-point/solutions/coursework_solution.vhd",
+        "modules/05-finite-state-machines/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
@@ -508,103 +266,73 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Widen the design to Q1.15 (16-bit) instead of Q1.7, updating the saturation constants accordingly (the
-      solution's generic-based <code>2**(DATA_WIDTH-1)</code> approach makes this a one-line generic-map change,
-      not a rewrite — worth confirming that's actually true by trying it). Using the SNR formula from the theory
-      tab, what dynamic range does Q1.15 buy you over Q1.7, in dB?`,
+      html: `Add a <code>when others =></code> branch to the next-state case statement that forces a return to
+      <code>S_IDLE</code> for any state value not explicitly handled — this is the "safe state machine" pattern
+      from the theory tab. With only 4 declared states in a <code>type</code> enumeration there's no way to
+      accidentally trigger it via simulation, but it's worth writing the habit into your fingers now, since it
+      becomes genuinely protective once state encoding is chosen by the synthesis tool rather than guaranteed
+      one-to-one with your enumeration.`,
     },
   ],
 
   quiz: [
     {
-      q: "In this course's Qm.n convention, what does Q1.7 mean?",
+      q: "In the two-process FSM style this course uses, what is process 1 (the state register) responsible for?",
       options: [
-        "1 fractional bit, 7 integer bits, 8 bits total",
-        "1 integer bit (doubling as sign) and 7 fractional bits, 8 bits total, range roughly -1.0 to +0.992",
-        "17 bits total, matching the number in the name",
-        "A floating-point format with 1 exponent bit and 7 mantissa bits",
+        "Deciding what the next state should be based on inputs",
+        "Only ever assigning `state` itself, on the clock edge, from `next_state` (or resetting it)",
+        "Computing all of the FSM's outputs",
+        "Both computing next_state and driving outputs",
       ],
       correct: 1,
     },
     {
-      q: "What does VHDL's numeric_std actually store for a fixed-point signal — is the binary point represented in hardware?",
+      q: "A Moore machine's outputs are a function of:",
       options: [
-        "Yes, numeric_std has a dedicated binary-point bit that tracks it in hardware",
-        "No — it's a plain two's complement integer; the binary point is bookkeeping that exists only in your code comments/documentation, not the silicon",
-        "Only ieee.fixed_pkg supports fixed-point at all; numeric_std can't be used for it",
-        "The binary point is stored as metadata in the .vhd file but not in the simulation",
+        "The current state only",
+        "The current inputs only",
+        "Both the current state and the current inputs",
+        "The previous state's outputs, delayed by two cycles",
+      ],
+      correct: 0,
+    },
+    {
+      q: "Compared to an equivalent Moore machine, a Mealy machine's output typically:",
+      options: [
+        "Appears one clock cycle later",
+        "Can appear in the same cycle as the input that triggers it, and often needs fewer states",
+        "Is always slower and needs more states",
+        "Cannot be implemented using a case statement",
       ],
       correct: 1,
     },
     {
-      q: "Multiplying a Q1.7 value by another Q1.7 value produces a full-precision result in what format?",
+      q: "Why does a combinational process need a default assignment (e.g. `output <= '0';`) before a case statement that doesn't cover every output on every branch?",
       options: [
-        "Q1.7 — multiplication never changes the format",
-        "Q2.14 — widths add: (1+1) integer bits, (7+7) fractional bits",
-        "Q1.14 — only the fractional bits add",
-        "It depends on the specific values being multiplied",
+        "Purely a style preference with no functional effect",
+        "Without it, VHDL infers a latch to hold the signal's previous value on unhandled paths — usually not what's intended for control logic",
+        "It's required syntax and the code won't compile otherwise",
+        "It only matters for testbenches, never synthesizable RTL",
       ],
       correct: 1,
     },
     {
-      q: "Why does truncation (versus round-half-up) matter more as you chain more fixed-point operations together (e.g. many filter taps)?",
+      q: "Why use an enumerated type (`type state_t is (S_A, S_B, ...)`) for FSM states instead of manually chosen std_logic_vector constants?",
       options: [
-        "It doesn't — truncation and rounding are numerically identical over many operations",
-        "Truncation introduces a small systematic downward bias that accumulates across many operations, while rounding is roughly unbiased",
-        "Truncation only affects the sign bit, never the magnitude",
-        "This only matters for floating-point, never fixed-point",
+        "Enumerated types are required by the IEEE std_logic_1164 standard",
+        "It's more readable, and lets Vivado choose the bit encoding (binary/one-hot/gray) at synthesis rather than committing to one by hand",
+        "std_logic_vector constants can't be used inside a case statement",
+        "There's no real difference — it's purely cosmetic",
       ],
       correct: 1,
     },
     {
-      q: "In two's complement, dropping the low bits of a value rounds it which way?",
+      q: "(Stretch) What's the key trade-off between binary and one-hot state encoding?",
       options: [
-        "Toward zero, like C's integer division",
-        "Toward minus infinity — it's floor, so EVERY value moves down regardless of sign, which is exactly why the bias is a DC offset rather than noise that cancels",
-        "To the nearest representable value",
-        "Toward zero for positives and away from zero for negatives",
-      ],
-      correct: 1,
-      explain:
-        "If it chopped toward zero, positive and negative errors would largely cancel over a signal that swings both ways. Floor gives them no chance to.",
-    },
-    {
-      q: "Round-half-up still leaves a tiny positive bias. Where does it come from?",
-      options: [
-        "From the adder overflowing on large values",
-        "From the exact midpoint, which has no partner on the other side to cancel against and always rounds up — about 1/512 LSB with 8 bits dropped",
-        "From negative values being handled differently",
-        "It doesn't; round-half-up is exactly unbiased",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What does convergent (round-half-to-even) rounding do differently, and what does it buy?",
-      options: [
-        "It rounds everything toward even numbers, halving the output resolution",
-        "Only ties change: they go to whichever neighbour is even, so ties round up half the time and down half the time and the residual bias becomes exactly zero",
-        "It converges iteratively on the nearest value, taking several cycles",
-        "It rounds toward zero, which is cheaper in hardware",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why is saturation generally preferred over silent wraparound for a real signal (e.g. audio), even though both are just different ways of handling overflow?",
-      options: [
-        "Wraparound is actually always preferred in production DSP designs",
-        "Saturation clamps to the nearest representable value on overflow, degrading gracefully; wraparound can flip a large positive value to a large negative one, producing an audible/visible glitch",
-        "There's no real difference — both produce identical output for in-range values",
-        "Saturation is required by the IEEE numeric_std standard for all signed arithmetic",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) Using SNR(dB) = 6.02*N + 1.76, roughly how much does one additional bit of word width improve dynamic range?",
-      options: [
-        "About 1 dB",
-        "About 6 dB",
-        "About 20 dB",
-        "It has no measurable effect on dynamic range",
+        "One-hot is always strictly better and binary should never be used",
+        "Binary uses fewer flip-flops (ceil(log2(N)) for N states) but often needs wider comparisons; one-hot uses one flip-flop per state (more registers) but each 'am I in state X?' check is a single bit — often faster on FPGAs, which have relatively abundant flip-flops",
+        "Binary encoding is only legal for Moore machines; one-hot only for Mealy machines",
+        "The two encodings always produce identical synthesized hardware, so the choice never matters",
       ],
       correct: 1,
     },

@@ -15,7 +15,7 @@ built around: **untested is not the same as unlikely.**
 ### ~~U1. The 34 reference solutions~~ — DONE, 37/37 on 26 Aug 2026
 
 Found two bugs, both in coursework *testbenches* rather than solutions:
-M08 drove `to_signed(-200, 8)` (wraps silently to +56) and M18 read the
+M12 drove `to_signed(-200, 8)` (wraps silently to +56) and M28 read the
 slave's byte four cycles after the slave had reloaded. Both were failing
 a correct answer. Fixed; check `[13]` now catches the first class at
 lint time. Re-run any time with:
@@ -94,12 +94,12 @@ covered. Priority order, worst consequence first:
 
 | module | diagram | claim that is currently unchecked |
 |---|---|---|
-| M05 | `roundingModes` | truncation bias vs round-half-up vs convergent |
-| M09 | CIC decimation | the gain is R^N, and where the bits go |
-| M28 | `dftCorrelation`, `twiddleWheel` | the DFT-as-correlation sums |
-| M29 | `butterflyStep`, `twiddleRom` | Q1.15 twiddles, the ±1 LSB story |
-| M30 | `windowCompare` | ENBW, scalloping loss, peak sidelobe |
-| M31 | `filterDesign` | the windowed-sinc response |
+| M09 | `roundingModes` | truncation bias vs round-half-up vs convergent |
+| M13 | CIC decimation | the gain is R^N, and where the bits go |
+| M16 | `dftCorrelation`, `twiddleWheel` | the DFT-as-correlation sums |
+| M17 | `butterflyStep`, `twiddleRom` | Q1.15 twiddles, the ±1 LSB story |
+| M18 | `windowCompare` | ENBW, scalloping loss, peak sidelobe |
+| M19 | `filterDesign` | the windowed-sinc response |
 
 ### U4. Quiz answers
 
@@ -126,8 +126,8 @@ Start the app with `npm run dev`, then:
 
 ### U5. Layout and legibility (~10 min)
 
-Open **M26 → Theory** (the largest diagram in the app), **M30 → Theory**
-(six windows, dense numbers), and **M28 → Theory** (six diagrams, two
+Open **M01 → Theory** (the largest diagram in the app), **M18 → Theory**
+(six windows, dense numbers), and **M16 → Theory** (six diagrams, two
 with players). On each, look only for: text overlapping other text, a
 diagram running past its panel edge, a control whose label does not
 match what it changes, unreadable contrast.
@@ -140,10 +140,10 @@ result at any width.
 
 Neither has been seen in a browser at all.
 
-- **M32 → Theory → 32.3** — set input frequency above 0.25 with the
+- **M20 → Theory → 32.3** — set input frequency above 0.25 with the
   filter OFF; the kept samples should trace a *lower* frequency than the
   input. Switch the filter ON: they should go nearly flat.
-- **M33 → Theory → 33.3** — drag "code position": the peak follows it,
+- **M21 → Theory → 33.3** — drag "code position": the peak follows it,
   always 7, nothing else above 1. Drag "corrupted chips" to 2 and a
   sidelobe should overtake the peak.
 
@@ -181,15 +181,15 @@ nothing has tested is the ordinary path through the actual editor.
 
 Not gaps — decisions, recorded so they are not rediscovered as bugs.
 
-- **No synthesis or timing numbers.** M27 teaches the concepts; the app
+- **No synthesis or timing numbers.** M02 teaches the concepts; the app
   cannot run `synth_design`, and pretending otherwise would be worse
   than the honest gap.
-- **M21, M24, M25 have no diagram.** Three of the original five; M32 and
-  M33 now have one.
-- **M14 and M21 have no generated stimulus.** Reasons in
+- **M33, M31, M15 have no diagram.** Three of the original five; M20 and
+  M21 now have one.
+- **M25 and M33 have no generated stimulus.** Reasons in
   `SYLLABUS_REVIEW.md` §9.
 - **Three analysis blocks cannot be checked until the coursework is
-  written** — `coursework_m09`, `stim_m09`, `stim_m15` run a skeleton.
+  written** — `coursework_m13`, `stim_m13`, `stim_m32` run a skeleton.
   `npm run verify:analysis` says so rather than reporting a mismatch.
 
 ---
@@ -203,7 +203,7 @@ gitignored.
 ```
 python tools\waveform_server.py --journal          # last 25 runs
 python tools\waveform_server.py --journal 0        # everything
-python tools\waveform_server.py --journal --journal-transcript coursework_m09
+python tools\waveform_server.py --journal --journal-transcript coursework_m13
 ```
 
 It also flags anything you have run three or more times without passing.

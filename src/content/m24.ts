@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 24 — Source-Synchronous & High-Speed I/O
+   Module 24 — Stimulus Generation & Signal Sources
 
-   Deliberately scoped to the LOGIC around a fast link rather than the
-   primitives inside it. OSERDES, ISERDES and ODDR are device-specific,
-   need vendor libraries to simulate, and pin a design to one part. What
-   they are wired to is ordinary RTL, and it is where the bugs are.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,145 +12,201 @@ import type { ModuleInput } from "../schema.ts";
 const M24: ModuleInput = {
   id: "m24",
   index: 24,
-  group: "EMBEDDED INTERFACES",
-  title: "Source-Synchronous & High-Speed I/O",
-  tagline:
-    "Bits arrive with no punctuation. Finding where one word ends and the next begins is the whole problem.",
+  group: "INTEGRATION",
+  title: "Stimulus Generation & Signal Sources",
+  tagline: "The last Systems & Integration module — building the realistic test signals your Module 11-9 filters actually deserve to be tested against.",
 
   theory: [
-    { kind: "heading", level: 2, text: "24.1 — Why fast links stop looking like M16–M20" },
+    { kind: "heading", level: 2, text: "24.1 — Why synthetic signal sources matter" },
+    { kind: "prose", html: `<p>Every filter testbench so far (Modules 7-9) used impulses, steps, or small hand-picked sequences — perfect
+    for verifying exact correctness, but not very representative of what a filter actually has to handle in the
+    real world. Feeding a filter a realistic signal — a sine wave, ideally with some noise mixed in — lets you
+    directly observe (on a waveform) whether it's doing its actual job: passing what it should, rejecting what it
+    shouldn't. Generating such signals in hardware is its own small, genuinely useful skill area.</p>` },
+    { kind: "heading", level: 2, text: "24.2 — Direct Digital Synthesis (DDS)" },
+    { kind: "prose", html: `<p>The standard technique for generating a sine wave in hardware: a free-running <strong>phase accumulator</strong>
+    (just another counter — Module 4 and Module 12's familiar pattern) increments every cycle and wraps around; its
+    upper bits index into a precomputed <strong>sine lookup table</strong> (a ROM). Frequency is controlled purely
+    by how much the accumulator increments each cycle — a bigger increment wraps around faster, producing a higher
+    frequency, with zero change to the hardware itself. This is precisely how most real digital sine-wave generators
+    work, from simple test benches to actual RF synthesis hardware.</p>` },
     {
-      kind: "prose",
-      html: `<p>UART, SPI and I2C all share a comfort: the clock and the data travel together, slowly enough that the
-      receiver can sample in the middle of a bit and be confident. At a few hundred megabits that stops working. A
-      bit is a nanosecond wide, the trace delay between clock and data is a meaningful fraction of that, and there is
-      no "middle" you can rely on without measuring.</p>
-      <p>The answers come in layers: <strong>source-synchronous</strong> clocking, where the transmitter forwards a
-      clock alongside the data so both suffer the same trace delay; hard <strong>SERDES</strong> blocks that shift
-      at rates the fabric cannot reach; and, above both, framing and alignment logic. This module is about that top
-      layer — because it is the part that is portable, the part you write yourself, and the part that goes wrong.</p>`,
+      kind: "callout",
+      tone: "foundation",
+      label: "FOUNDATIONS: THE DDS FREQUENCY FORMULA",
+      html: `Put a number on section 24.2's description: for an <code>N</code>-bit phase accumulator running at clock
+      frequency <code>Fclk</code> with increment <code>M</code> added every cycle, the output frequency is
+      <code>Fout = (M · Fclk) / 2^N</code>. Intuitively: the accumulator takes <code>2^N / M</code> clock cycles to
+      wrap all the way around once (one full sine cycle), and dividing the clock rate by "cycles per wrap" gives the
+      output frequency directly. A wider accumulator (<code>N</code>) gives finer frequency resolution (smaller
+      steps between selectable output frequencies) without needing a faster clock — the main reason real DDS
+      designs often use accumulators considerably wider than the sine table's own address width.`,
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "THE MODULE 10 CONNECTION",
+      html: `CORDIC (Module 14) is genuinely an <em>alternative</em> way to produce sin/cos values — computed iteratively
+      via shift-add rather than looked up from a table. DDS+LUT trades table memory for simplicity and speed;
+      CORDIC trades a few cycles of latency for needing no memory at all. Which one a real design uses is a genuine
+      resource trade-off, not a right-or-wrong choice.`,
+    },
+    {
+      kind: "viz",
+      viz: "dds",
+      config: {},
+      title: "ANIMATED — THE PHASE WHEEL DRIVING A SINE",
+      caption: "The accumulator ticks around the wheel by a fixed increment each cycle; its upper bits index the sine lookup table, producing the trace on the right. Raise the increment and the wheel spins faster — higher output frequency, with the hardware completely unchanged.",
+    },
+    { kind: "heading", level: 2, text: "24.3 — LFSRs: pseudo-random noise with no multiplier" },
+    { kind: "prose", html: `<p>A <strong>Linear Feedback Shift Register</strong> is exactly what it sounds like: a shift register (Module 4
+    again) whose serial input is XOR feedback taken from specific bit positions ("taps"), rather than an external
+    signal. With the right tap positions, an N-bit LFSR is <strong>maximal-length</strong> — it cycles through all
+    <code>2ᴺ - 1</code> nonzero states exactly once before repeating, giving a simple, deterministic,
+    good-enough-for-testing pseudo-random bit source, using nothing but a shift register and a couple of XOR gates.</p>` },
+    {
+      kind: "viz",
+      viz: "lfsr",
+      config: {},
+      title: "ANIMATED — AN LFSR WALKING ALL 15 NONZERO STATES",
+      caption: "Press PLAY and watch the state grid fill in. It visits every one of the 15 nonzero states exactly once before repeating — and never touches 0000, which is greyed out because it's genuinely unreachable (and would be a permanent trap if you ever seeded it there).",
     },
     {
       kind: "callout",
       tone: "warn",
-      label: "What this module deliberately does not cover",
-      html: `<p><code>OSERDES</code>, <code>ISERDES</code>, <code>ODDR</code> and <code>IDELAY</code> are
-      <em>device primitives</em>. They need vendor simulation libraries, they differ between families, and they tie
-      a design to one part. Everything in this course so far has been portable VHDL that runs on any simulator, and
-      that is worth keeping.</p>
-      <p>This is the same honest limit as synthesis and timing analysis: real, important, and not something a
-      simulator-only course can teach without pretending. When you reach a real high-speed interface you will
-      instantiate those primitives from the vendor's template — and the logic around them is what you will actually
-      have to get right.</p>`,
+      label: "THE CLASSIC LFSR GOTCHA",
+      html: `A plain XOR-feedback LFSR can <strong>never escape the all-zero state</strong> — the XOR of all zeros is
+      always zero, so once there, it's stuck there forever. This is precisely why the seed (and the reset value)
+      must always be nonzero — a mistake here is a genuine, well-known, easy-to-make bug in real designs.`,
     },
-    { kind: "heading", level: 2, text: "24.2 — Bit order is a protocol, not a preference" },
-    {
-      kind: "prose",
-      html: `<p>A serialiser has to send one bit at a time, so someone has to decide which end goes first. There is
-      no correct answer — UART and Ethernet send LSB first, most SPI devices send MSB first, and 8b/10b has its own
-      convention.</p>
-      <p>What matters is that both ends agree. Get it wrong and the link locks perfectly, delivers a steady stream
-      of bytes, and every one of them is bit-reversed. That reads as data corruption and is actually a convention
-      mismatch, which is a very different thing to debug.</p>`,
-    },
-    { kind: "heading", level: 2, text: "24.3 — The receiver's real problem: no punctuation" },
-    {
-      kind: "prose",
-      html: `<p>Here is the thing that surprises people. A serial link delivers
-      <code>…1011001110…</code> and <strong>nothing in it says where one byte ends and the next begins.</strong>
-      There is no gap, no start bit, no framing at all once you are past the low-speed protocols.</p>
-      <p>Guess the boundary wrong by a single bit and every byte you produce is a blend of two real ones. The data
-      looks plausible. It is entirely wrong. And no word-level parity or checksum will explain why, because the
-      words being checked are not the words that were sent.</p>`,
-    },
-    {
-      kind: "callout",
-      tone: "foundation",
-      label: "The comma",
-      html: `<p>The standard answer is a <strong>comma</strong>: a bit pattern the transmitter sends that cannot
-      occur anywhere else in the encoded stream — including <em>across</em> a word boundary, which is the hard
-      part and the reason line codes like 8b/10b exist at all. The receiver shifts bits in continuously and
-      watches for it.</p>
-      <p>Alignment is a state you <em>enter</em>, not a thing you re-check every word. Once the boundary is known
-      it stays known until something breaks the link, at which point you re-hunt.</p>`,
-    },
-    { kind: "heading", level: 2, text: "24.4 — Why a variable, again" },
-    {
-      kind: "prose",
-      html: `<p>The comma test has to see the shift register <em>including</em> the bit arriving on this edge. Read
-      the register signal instead and you are testing the previous seven bits plus one stale one, so the match fires
-      one bit late and the receiver locks to the wrong boundary — permanently, steadily, and producing perfectly
-      consistent wrong bytes.</p>
-      <p>That is the third time in this course a signal-versus-variable choice has decided whether a design is
-      right: Module 22's FIFO count, Module 23's running total, and now this. The pattern is always the same —
-      whenever a decision made <em>this cycle</em> depends on a value computed <em>this cycle</em>, a signal is one
-      delta too slow.</p>`,
-    },
+    { kind: "heading", level: 2, text: "24.4 — What you already knew, now named" },
+    { kind: "prose", html: `<p>Worth pausing on: the counter (Module 4), the impulse and step (Modules 7-8), the ramp — every one of these
+    is itself a form of stimulus generation, already used constantly throughout this course without being named as
+    a category. This module formalizes two more, DDS and LFSR, into the same toolkit — genuinely useful whenever you
+    need to feed a design something more realistic than a single hand-picked test vector.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>Once your aligner works, add a loss-of-lock path: if no comma has been seen for, say, 64 words,
-      drop <code>aligned</code> and start hunting again. Real receivers need it, because a cable being unplugged
-      and replugged mid-stream is not a rare event. Then ask yourself what happens if a comma pattern appears in
-      the data by chance — and what a line code does about that.</p>`,
+      label: "GOING FURTHER — PHASE TRUNCATION AND SPURS",
+      html: `Real DDS designs almost always use a phase accumulator far wider than the sine table's address width (13.2's
+      "wider accumulator, finer resolution" trade-off) — which means only the accumulator's <em>upper</em> bits ever
+      reach the lookup table, and the lower bits are silently discarded every cycle. This <strong>phase
+      truncation</strong> isn't free: it introduces small, deterministic phase errors that show up in the output
+      spectrum as unwanted low-level tones called <strong>spurs</strong>, quantified by a metric called
+      <strong>Spurious-Free Dynamic Range (SFDR)</strong> — how far below the wanted tone the strongest spur sits.
+      Techniques exist to reduce this (dithering the truncated bits, or the classic Sunderland/Nicholas error-
+      feedback architectures), but the underlying trade-off — table size vs. spectral purity — never fully goes
+      away. Worth knowing this exists if you ever see "SFDR" on a real DDS IP core's datasheet.`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — An 8:1 serialiser" },
+    { kind: "heading", level: 2, text: "Example 1 — DDS sine wave generator" },
+    { kind: "prose", html: `<p>A 16-entry lookup table and a phase accumulator — the standard hardware sine-generation technique, kept
+    deliberately small here for a clean, fully hand-verifiable example.</p>` },
     {
-      kind: "prose",
-      html: `<p>Takes a byte, emits it one bit per clock, least-significant first, with a start-of-word strobe. It
-      refuses a new word while it is still shifting — a load mid-word would corrupt the word in flight without the
-      receiver noticing anything unusual, since it would still count eight bits.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/24-stimulus-generation/examples/ex1_dds_sine_gen.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/24-high-speed-io/examples/ex1_serialiser.vhd" },
-    { kind: "code", file: "modules/24-high-speed-io/examples/ex1_serialiser_tb.vhd" },
-    { kind: "run", exercise: "ex1_serialiser", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_dds_sine_gen.vhd (core)",
+      lang: "vhdl",
+      source: `process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            phase_acc <= (others => '0');
+        else
+            phase_acc <= phase_acc + unsigned(phase_inc);
+        end if;
+    end if;
+end process;
+
+sine_out <= std_logic_vector(SINE_LUT(to_integer(phase_acc(PHASE_WIDTH-1 downto PHASE_WIDTH-4))));`,
+    },
+    { kind: "run", exercise: "ex1_dds_sine", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — 4-bit maximal-length LFSR" },
+    { kind: "prose", html: `<p>Verified by direct simulation (not assumed from memory) to correctly cycle through all 15 nonzero states —
+    see the design file's comments for the full hand-traced sequence.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/24-stimulus-generation/examples/ex2_lfsr4.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_lfsr4.vhd (core)",
+      lang: "vhdl",
+      source: `feedback <= state(3) xor state(0);  -- taps at positions 4 and 1
+
+process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            state <= "1000";  -- nonzero seed — NEVER "0000"
+        else
+            state <= feedback & state(3 downto 1);
+        end if;
+    end if;
+end process;`,
+    },
+    { kind: "run", exercise: "ex2_lfsr4", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "0x53 is 0101_0011",
-      html: `<p>So LSB-first it goes out as <code>1, 1, 0, 0, 1, 0, 1, 0</code> — worth reading off the binary
-      yourself before running it, because the reversed version looks just as reasonable on a waveform and you want
-      to know which one you are expecting.</p>`,
+      label: "WORTH WATCHING",
+      html: `Run this one with the GUI/waveform option and watch it cycle through all 15 states — and notice it genuinely
+      never touches "0000," exactly as the theory predicts.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Add a second output to Example 1 that reads the SAME lookup table but offset by a quarter of a full cycle
+      (add <code>2^(PHASE_WIDTH-2)</code> to the address before indexing) — since a cosine is just a sine shifted 90
+      degrees, this gives you a genuine quadrature (I/Q) pair, sin and cos, from one shared table and phase
+      accumulator. This is a direct preview of what Module 25's QPSK modulation needs both channels for.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — find the word boundary" },
-    {
-      kind: "prose",
-      html: `<p>Your receiver joins a stream already in progress. It gets bits, one per clock, and no help. Somewhere
-      in there is a comma — <code>0xBC</code>, which is K28.5's value in 8b/10b — and after it, data.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Spec" },
-    {
-      kind: "prose",
-      html: `<p>The shift register is given, and so is the variable holding it including this cycle's bit. Fill in
-      the rest:</p>
-      <ol>
-        <li>Default <code>valid</code> low. It is a one-cycle strobe, not a level you leave high.</li>
-        <li>While <strong>not</strong> locked: compare the register against the comma. On a match, lock and reset
-        the bit counter. <strong>Do not emit the comma as data</strong> — it is punctuation.</li>
-        <li>Once locked: count bits, and every eighth one latch the register into <code>d_out</code> and pulse
-        <code>valid</code>.</li>
-      </ol>
-      <p>The stream is 5 garbage bits, then <code>0xBC</code>, then <code>0x53</code>, then <code>0xC1</code>. Two
-      words should come out.</p>`,
-    },
+    { kind: "heading", level: 2, text: "Coursework — Noisy Sine Wave Generator" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines both examples into one realistic test signal — a clean
+    sine wave (Example 1) with pseudo-random noise (Example 2) added on top, using Module 9's addition bit-growth
+    rule to combine them safely.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<ol>
+      <li>Instantiate <code>dds_sine_gen</code>, producing <code>sine_w</code>.</li>
+      <li>Instantiate <code>lfsr4</code>, producing <code>lfsr_w</code>.</li>
+      <li>Convert the LFSR's 4-bit output into a small, roughly zero-centered noise value by subtracting 8
+      (giving a range of about -8 to +7, rather than a purely positive offset that would just shift the whole sine
+      wave upward).</li>
+      <li>Widen the sine sample by one bit and add the noise (identical bit-growth reasoning to Module 9's
+      addition example).</li>
+    </ol>` },
     {
       kind: "callout",
       tone: "note",
-      label: "The garbage is chosen, not random",
-      html: `<p>No eight-bit window before the real comma matches <code>0xBC</code>. A false lock would be a far
-      more confusing failure than no lock — and fixing it would mean redesigning the stream, not the receiver. That
-      is exactly the problem a line code solves properly, by making the comma unrepresentable in data.</p>`,
+      label: "WHY THIS IS A REALISTIC EXERCISE, NOT JUST A TOY",
+      html: `This is genuinely the kind of test signal you'd want for actually exercising one of Module 11-9's filters —
+      feed this into your Module 11 FIR and you should be able to watch it smooth the noise while preserving the
+      underlying sine shape, in a waveform, rather than just trusting pass/fail text.`,
+    },
+    {
+      kind: "fileRef",
+      label: "Also needed: both example files (compile all four together)",
+      files: [
+        { path: "modules/24-stimulus-generation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/24-stimulus-generation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/24-high-speed-io/coursework/coursework_skeleton.vhd",
+      file: "modules/24-stimulus-generation/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -159,90 +215,88 @@ const M24: ModuleInput = {
     {
       kind: "checklist",
       items: [
-        { id: "why_align", label: "I can explain why a serial stream has no inherent word boundary" },
-        { id: "bitorder", label: "I understand that bit order is an agreement, and what a mismatch looks like" },
-        { id: "comma", label: "I can say why a comma must be impossible in data, including across word boundaries" },
-        { id: "variable", label: "I can explain why the comma test needs a variable rather than the register signal" },
-        { id: "works", label: "My aligner passes all four checks, including not locking early" },
+        { id: "dds", label: "DDS instantiated and wired correctly" },
+        { id: "lfsr", label: "LFSR instantiated and wired correctly" },
+        { id: "noise", label: "LFSR output correctly converted to a zero-centered noise value" },
+        { id: "combine", label: "sine and noise correctly combined with proper bit growth" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>Note what is <em>absent</em>: the comma is never emitted as data, and <code>valid</code> is defaulted
-      low at the top of the branch rather than cleared in an else. Both are the kind of thing that works by accident
-      until the one cycle where it doesn't.</p>`,
-      files: ["modules/24-high-speed-io/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/24-stimulus-generation/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "Where this goes next",
-      html: `<p>Put Module 22's FIFO after the aligner and you have an elastic buffer, which is how a receiver
-      copes with its recovered clock being a few parts per million away from its own. That combination — align,
-      then absorb the rate difference — is the shape of essentially every high-speed receiver.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Extend your noisy generator to produce a second, independent noise source (a differently-tapped or
+      differently-seeded LFSR) added to a quadrature (cosine) DDS output, so you end up with a noisy I channel AND a
+      noisy Q channel from the same design. Beyond just doubling the exercise, this is genuinely the shape of test
+      stimulus Module 25's QPSK coursework will actually need.`,
     },
   ],
 
   quiz: [
     {
-      q: "Why does a high-speed serial receiver need comma detection at all?",
+      q: "In Direct Digital Synthesis, what controls the output sine wave's frequency?",
       options: [
-        "To detect transmission errors",
-        "Because the bit stream contains nothing that marks where one word ends and the next begins — guess wrong by one bit and every byte is a blend of two real ones",
-        "To recover the clock from the data",
-        "To decide the bit order",
+        "The size of the lookup table",
+        "How much the phase accumulator increments each cycle — a bigger increment wraps around faster, producing a higher frequency",
+        "The clock frequency alone, with no other control needed",
+        "The amplitude values stored in the lookup table",
       ],
       correct: 1,
     },
     {
-      q: "What must be true of a comma pattern?",
+      q: "What makes an LFSR 'maximal-length'?",
       options: [
-        "It must be all ones, for maximum transition density",
-        "It must be impossible in encoded data — including across a word boundary, which is a large part of why line codes like 8b/10b exist",
-        "It must appear at least once per byte",
-        "It must be the same on every link in the system",
+        "It uses the maximum possible register width supported by the FPGA",
+        "With the right tap positions, it cycles through all 2^N - 1 nonzero states exactly once before repeating",
+        "It generates truly random (not pseudo-random) values",
+        "It requires a multiplier to compute the feedback",
       ],
       correct: 1,
     },
     {
-      q: "The transmitter sends LSB-first and the receiver assumes MSB-first. What do you see?",
+      q: "Why must an LFSR's seed (and reset value) always be nonzero?",
       options: [
-        "The link never achieves alignment",
-        "A perfectly stable link delivering a steady stream of bit-reversed bytes — which reads as corruption but is a convention mismatch",
-        "Intermittent errors that increase with cable length",
-        "A CRC failure on every frame",
+        "It's just a style convention with no functional effect",
+        "A plain XOR-feedback LFSR can never escape the all-zero state — XOR of all zeros is always zero, so it would lock up there forever",
+        "Nonzero seeds simulate faster than zero seeds",
+        "VHDL doesn't allow signals to be initialized to all zeros",
       ],
       correct: 1,
     },
     {
-      q: "Why must the comma comparison use a variable holding this cycle's shift register?",
+      q: "What's the relationship between CORDIC (Module 14) and DDS+LUT (this module) for generating sin/cos values?",
       options: [
-        "For simulation speed",
-        "Reading the register signal tests the previous seven bits plus one stale one, so the match fires a bit late and the receiver locks to the wrong boundary — steadily and consistently wrong",
-        "Because signals cannot be compared to constants",
-        "It doesn't matter; either works",
-      ],
-      correct: 1,
-      explain:
-        "Same shape as M22's FIFO count and M23's running total: a decision made this cycle that depends on a value computed this cycle.",
-    },
-    {
-      q: "Why does this module avoid OSERDES, ISERDES and ODDR?",
-      options: [
-        "They are obsolete on modern parts",
-        "They are device primitives needing vendor libraries and a specific family, which would end the course's portability — the same honest limit as synthesis and timing analysis",
-        "They cannot be used in VHDL, only Verilog",
-        "They are covered in Module 20",
+        "They are unrelated techniques used for completely different purposes",
+        "They're alternative ways to solve the same problem — DDS+LUT trades table memory for simplicity; CORDIC trades a little latency for needing no memory at all",
+        "CORDIC is strictly better in every case and DDS+LUT should never be used",
+        "DDS+LUT can only generate cosine, while CORDIC can only generate sine",
       ],
       correct: 1,
     },
     {
-      q: "Why does the serialiser refuse a load while it is still shifting?",
+      q: "Why does the coursework subtract 8 from the LFSR's 4-bit output before adding it to the sine sample?",
       options: [
-        "To save power",
-        "A mid-word load would corrupt the word in flight without the receiver noticing anything unusual — it still counts eight bits and still produces a byte",
-        "Because the shift register is read-only during shifting",
-        "To keep the start-of-word strobe aligned to the clock",
+        "To make the noise value roughly zero-centered (about -8 to +7) rather than a purely positive offset that would just shift the whole sine wave upward",
+        "8 is a required constant for all LFSR outputs, by convention",
+        "To convert the value from binary to decimal",
+        "It has no real purpose and could be removed with no effect",
+      ],
+      correct: 0,
+    },
+    {
+      q: "(Stretch) Why do real DDS designs use a phase accumulator considerably wider than the sine lookup table's own address width?",
+      options: [
+        "It's required by VHDL syntax rules for lookup tables",
+        "A wider accumulator gives finer frequency resolution (smaller steps between selectable output frequencies) without needing a faster clock, at the cost of phase truncation spurs in the output spectrum",
+        "It has no benefit and is purely a legacy convention",
+        "It makes the sine table itself smaller",
       ],
       correct: 1,
     },

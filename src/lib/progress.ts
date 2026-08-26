@@ -6,7 +6,7 @@
    1. `coursework` is no longer a stored boolean that some other bit of
       code decides how to set. It's computed from the module's own
       declared checklist items. That's what makes the v1 bug — where a
-      hardcoded list of Module 1's items was applied to all 20 modules,
+      hardcoded list of Module 3's items was applied to all 20 modules,
       leaving 19 permanently incomplete — impossible to write here.
 
    2. Progress is exportable. v1 kept everything in localStorage with no

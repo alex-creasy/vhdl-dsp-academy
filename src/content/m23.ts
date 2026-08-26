@@ -1,10 +1,10 @@
 /* ============================================================
-   Module 23 — Datapath Control & Handshaking
+   Module 23 — AXI4-Stream Interfacing
 
-   The step up from one FSM (M03) to a controller sequencing a datapath
-   with back-pressure. M12 teaches the AXI-Stream handshake from the
-   interface side; this teaches it from the control side, which is where
-   it actually goes wrong.
+   Generated from the legacy app.js by tools/migrate_module.py,
+   then verified against the original by tools/verify_migration.py.
+   Safe to hand-edit from here on; re-running the converter would
+   overwrite it.
    ============================================================ */
 
 import type { ModuleInput } from "../schema.ts";
@@ -12,163 +12,178 @@ import type { ModuleInput } from "../schema.ts";
 const M23: ModuleInput = {
   id: "m23",
   index: 23,
-  group: "BUILDING BLOCKS",
-  title: "Datapath Control & Handshaking",
-  tagline:
-    "Two wires, one contract, and every way it breaks: dropped data, withdrawn valids, combinational loops and deadlock.",
+  group: "INTEGRATION",
+  title: "AXI4-Stream Interfacing",
+  tagline: "The standard convention behind almost every Xilinx IP core and custom RTL block talking to each other — largely the valid signal you already know, plus one genuinely new piece.",
 
   theory: [
-    { kind: "heading", level: 2, text: "23.1 — The whole contract, in one sentence" },
-    {
-      kind: "prose",
-      html: `<p>A transfer happens on any clock edge where <code>valid</code> and <code>ready</code> are both high.
-      That's it. Everything else in this module is a consequence of that sentence, and every bug in it comes from
-      one side believing a transfer happened when the other side didn't.</p>
-      <p>Two rules follow immediately, and both are routinely broken:</p>
-      <ul>
-        <li><strong>Only assert ready when you can genuinely take the data this cycle.</strong> Asserting it while
-        busy loses a sample — the producer saw a handshake and has moved on. There is no retry.</li>
-        <li><strong>Once valid goes high it must stay high, with the data unchanged, until ready is seen.</strong>
-        Withdrawing a valid because you changed your mind corrupts the stream downstream of you, not in you, which
-        is why it takes so long to find.</li>
-      </ul>`,
-    },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "ready must not depend combinationally on valid",
-      html: `<p>This is the deadlock. If you wait to see <code>valid</code> before asserting <code>ready</code>, and
-      the block upstream waits to see <code>ready</code> before asserting <code>valid</code>, neither ever moves —
-      and both are individually reasonable-looking designs that pass their own testbenches. The rule is one-way:
-      <em>valid may not depend on ready</em>. Ready is allowed to depend on valid, but if you can avoid it,
-      avoid it.</p>`,
-    },
-    { kind: "heading", level: 2, text: "23.2 — Why the obvious back-pressure costs you the clock" },
-    {
-      kind: "prose",
-      html: `<p>The first thing everyone writes to pass back-pressure upstream is this:</p>`,
-    },
-    {
-      kind: "code",
-      name: "the obvious version",
-      lang: "vhdl",
-      source: `in_ready <= out_ready;   -- correct, and quietly expensive`,
-      caption:
-        "Functionally right. It also creates a combinational path from the far end of the pipeline back to the start.",
-    },
-    {
-      kind: "prose",
-      html: `<p>It works. It also means the last stage's <code>ready</code> has to travel combinationally all the
-      way back to the first stage within one clock period. Chain five stages and that path is your critical path —
-      the design fails timing not because any stage is slow but because the <em>stall signal</em> is.</p>
-      <p>The fix is a <strong>skid buffer</strong>: register both directions, and keep one spare slot for the item
-      that was already in flight when the downstream stopped taking. That spare slot is the "skid" — the room
-      needed to come to a stop without losing what you were carrying.</p>`,
-    },
+    { kind: "heading", level: 2, text: "23.1 — What AXI4-Stream is" },
+    { kind: "prose", html: `<p><strong>AXI4-Stream</strong> is the simplest member of the AXI4 interface family — no addresses, just a
+    continuous flow of data from one point to another. It's the standard way custom RTL blocks talk to each other
+    and to Xilinx's own IP inside a Vivado design (DMA engines, the FFT and CORDIC IP mentioned in Module 14, and
+    anything you connect together in IP Integrator).</p>` },
+    { kind: "heading", level: 2, text: "23.2 — The signals, and what's actually new" },
+    { kind: "prose", html: `<p>Three signals matter for this module: <strong>TDATA</strong> (the payload), <strong>TVALID</strong>
+    (source asserts: "TDATA is valid this cycle" — this is exactly Module 10 and Module 13's <code>valid_out</code>,
+    now with a standardized name), and <strong>TREADY</strong> (destination asserts: "I can accept data this
+    cycle"). TVALID you already understand. TREADY is the genuinely new piece: <strong>backpressure</strong> — a
+    way for the consumer to say "not yet," something Module 10 and Module 13's designs never needed because nothing
+    downstream of them could ever refuse data.</p>` },
+    { kind: "heading", level: 2, text: "23.3 — The core rule" },
+    { kind: "prose", html: `<p>A transfer happens on any clock cycle where <strong>both TVALID and TREADY are high, simultaneously</strong>.
+    That's the entire protocol, stated precisely. Everything else is consequences of that one rule.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "Why one extra slot is exactly enough",
-      html: `<p>When the consumer deasserts <code>ready</code>, at most one item can already have been accepted and
-      be in flight. One slot catches it, and <code>ready</code> then drops on the following cycle before anything
-      else arrives. Two slots would work too; they'd just be idle. Zero slots means either losing that item or
-      keeping the combinational path.</p>`,
-    },
-    { kind: "heading", level: 2, text: "23.3 — Controller and datapath" },
-    {
-      kind: "prose",
-      html: `<p>Module 3 built FSMs that produced outputs. Module 15 used one to sequence a shared multiplier. The
-      general pattern is worth naming: a <strong>datapath</strong> that can do things, and a
-      <strong>controller</strong> that decides when.</p>
-      <p>The controller's job is almost entirely about the two handshakes at the edges. It must know when it can
-      accept, when it has a result, and — the part people skip — that those two questions are independent. A
-      controller that can only accept while it is not emitting will stall a stream that a slightly better one
-      would keep flowing, and a controller that accepts while emitting without somewhere to put the data will
-      corrupt it.</p>`,
-    },
-    { kind: "heading", level: 2, text: "23.4 — Throughput, and the word 'stall'" },
-    {
-      kind: "prose",
-      html: `<p>A design that produces one result every four inputs is not slow — it is decimating. A design that
-      produces one result every four inputs and then <em>waits three more cycles</em> before accepting again has a
-      throughput bug, and nothing about the values it produces will tell you. They are all correct. Only the
-      timing is wrong.</p>
-      <p>This is the reason the coursework's consumer stalls in bursts rather than always being ready. Against a
-      permanently-ready consumer almost any controller looks fine.</p>`,
+      label: "FOUNDATIONS: BACKPRESSURE, AS A PHYSICAL ANALOGY",
+      html: `Picture a conveyor belt handing boxes to a worker who packs them into a truck. The belt raising TVALID is it
+      saying "here's a box, ready for you." The worker's own equivalent of TREADY is only saying "yes, hand it over"
+      once they've actually got a free hand — if the truck is momentarily full, they simply don't reach out, and the
+      belt has to hold that box in place rather than shove it off the end regardless. Nothing is lost, nothing is
+      duplicated — the handoff just waits for both sides to be ready at the same instant. That is the entire AXI4-
+      Stream protocol, translated out of signal names.`,
     },
     {
       kind: "viz",
       viz: "axiHandshake",
       config: {},
-      title: "Transfers happen where both lines are high",
-      caption:
-        "Toggle valid and ready and count the transfers. The rule is one-way: ready may look at valid, but valid must never wait on ready — that is the loop that deadlocks.",
+      title: "INTERACTIVE — CLICK CYCLES, SEE WHICH ONES TRANSFER",
+      caption: "Toggle TVALID and TREADY on any cycle. A transfer only occurs where both are high at once — try making one high while the other is low and confirm nothing moves. Notice TDATA holds steady through the stalls: backpressure delays data, it never drops or duplicates it.",
     },
+    { kind: "heading", level: 2, text: "23.4 — Backpressure: what must happen when TREADY is low" },
+    { kind: "prose", html: `<p>If TREADY is low, the source must <strong>hold TDATA and TVALID stable</strong> — never drop the data,
+    never advance to the next value, never lower TVALID — until TREADY eventually goes high and the transfer
+    completes. This module's Example 1 (a counter source) implements exactly this: it only advances to the next
+    count value the cycle after a transfer was actually accepted (<code>valid AND ready</code>), otherwise it holds.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "A REAL PROTOCOL RULE WORTH KNOWING",
+      html: `TVALID must never depend combinationally on TREADY — a source shouldn't wait to see whether the destination
+      is ready before deciding whether it even has valid data; those are logically independent facts. TREADY MAY
+      depend combinationally on TVALID (a destination can reasonably decide its own readiness partly based on
+      whether there's anything to receive) — the asymmetry is deliberate, and violating it is a genuine, well-known
+      source of protocol bugs in real designs.`,
+    },
+    { kind: "heading", level: 2, text: "23.5 — Naming convention: \"s_\" and \"m_\"" },
+    { kind: "prose", html: `<p>Standard AXI-Stream naming prefixes ports by which side of the interface they belong to:
+    <strong>"m_"</strong> for a <strong>master</strong> interface (this entity is driving data outward,
+    downstream — Example 1's source), and <strong>"s_"</strong> for a <strong>slave</strong> interface (this
+    entity is receiving data from upstream — Example 2's sink). This convention is universal across Xilinx IP —
+    recognizing it on sight is genuinely useful the first time you open an unfamiliar IP core's datasheet.</p>` },
+    { kind: "heading", level: 2, text: "23.6 — Wiring two interfaces together" },
+    { kind: "prose", html: `<p>Connecting a master to a slave always follows the same pattern: TVALID and TDATA flow from master to slave
+    (the data direction), and TREADY flows the <em>opposite</em> way, from slave back to master — the only signal
+    in the connection that flows "upstream." This module's coursework is exactly this wiring exercise, connecting
+    Example 1 directly into Example 2.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "Try this yourself",
-      html: `<p>After the coursework passes, change the skeleton so it can accept the first sample of the NEXT
-      group while still waiting for the current result to be taken. The sums must not change. That one improvement
-      is the difference between a block that stalls its producer every fourth sample and one that doesn't.</p>`,
+      label: "GOING FURTHER — THE REST OF THE AXI4-STREAM SIGNAL SET",
+      html: `This module deliberately covers only TDATA/TVALID/TREADY — enough for a genuinely continuous, unframed stream.
+      Real designs commonly add: <strong>TLAST</strong> (marks the final beat of a packet — turns an endless stream
+      into discrete, framed transfers, e.g. one video line or one Ethernet frame at a time), <strong>TKEEP/TSTRB</strong>
+      (byte-lane qualifiers — which bytes within a wide TDATA word are actually valid/meaningful on a given beat,
+      needed once your data width no longer divides evenly into your packet sizes), and <strong>TID/TDEST</strong>
+      (routing information, used when a single physical stream carries interleaved data from/to multiple logical
+      sources or destinations, as inside an AXI-Stream interconnect or switch). Vivado's IP Integrator will show you
+      exactly which of these a given IP core's stream interface actually implements — worth checking before
+      assuming a core only needs the three signals this module covers.`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A skid buffer" },
+    { kind: "heading", level: 2, text: "Example 1 — AXI-Stream source (master)" },
+    { kind: "prose", html: `<p>A free-running counter offered as a stream — advances only when a transfer is actually accepted.</p>` },
     {
-      kind: "prose",
-      html: `<p>Registers both directions and holds one spare item, so <code>in_ready</code> never depends on
-      <code>out_ready</code> combinationally. Notice that <code>in_ready</code> is derived from the skid slot
-      alone.</p>`,
+      kind: "fileRef",
+      files: [
+        { path: "modules/23-axi4-stream/examples/ex1_axis_counter_source.vhd", note: "On disk at" },
+      ],
     },
-    { kind: "code", file: "modules/23-datapath-control/examples/ex1_skid_buffer.vhd" },
-    { kind: "code", file: "modules/23-datapath-control/examples/ex1_skid_buffer_tb.vhd" },
-    { kind: "run", exercise: "ex1_skid_buffer", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex1_axis_counter_source.vhd (core)",
+      lang: "vhdl",
+      source: `valid_reg <= '1';  -- always has a next value ready to offer
+
+if valid_reg = '1' and m_tready = '1' then
+    count <= count + 1;  -- ONLY advance once actually accepted
+end if;
+-- if m_tready='0': count and valid_reg both hold — correct backpressure`,
+    },
+    { kind: "run", exercise: "ex1_axis_source", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — AXI-Stream sink (slave)" },
+    { kind: "prose", html: `<p>Accumulates every value it accepts, deliberately not ready 1 cycle out of every 4 — reusing Module 4's
+    counter wraparound as a genuine feature (periodic backpressure) rather than a bug.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/23-axi4-stream/examples/ex2_axis_sink_accumulate.vhd", note: "On disk at" },
+      ],
+    },
+    {
+      kind: "code",
+      name: "ex2_axis_sink_accumulate.vhd (core)",
+      lang: "vhdl",
+      source: `ready_reg <= '0' when pause_count = 3 else '1';
+s_tready  <= ready_reg;
+
+if s_tvalid = '1' and ready_reg = '1' then
+    acc <= acc + resize(unsigned(s_tdata), ACC_WIDTH);
+end if;`,
+    },
     {
       kind: "callout",
       tone: "note",
-      label: "Read the producer in that testbench",
-      html: `<p>It holds each value and spins until it sees <code>in_ready</code> at a clock edge, rather than
-      assuming the item was taken. Assuming is the classic testbench bug for handshakes: the testbench and the DUT
-      end up disagreeing about what happened, and only the testbench is counting — so a design that silently drops
-      data reports a clean pass.</p>`,
+      label: "NOT TESTED IN ISOLATION",
+      html: `Example 2 doesn't have its own standalone testbench — the meaningful test is Example 1 and Example 2 actually
+      connected, which is exactly this module's coursework.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "STRETCH — TRY THIS YOURSELF",
+      html: `Change Example 2's pause pattern from a fixed "1 cycle in 4" to something irregular — e.g. not-ready whenever
+      an internal free-running counter's bit 1 XOR bit 3 is set — and re-run the coursework's connected testbench
+      unmodified. The handshake rule doesn't care how irregular the sink's readiness pattern is; every value the
+      source produces should still be accepted exactly once, regardless of the exact stall pattern used to prove it.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — sum every four samples" },
-    {
-      kind: "prose",
-      html: `<p>Accept samples on one handshake, emit the sum of each group of four on another. Both ends can stall
-      you, and neither will be polite about it.</p>`,
-    },
-    { kind: "heading", level: 3, text: "Spec" },
-    {
-      kind: "prose",
-      html: `<p>The state machine and the flag logic are given. Fill in the two states:</p>
-      <ol>
-        <li><strong>COLLECT</strong> — <code>in_ready</code> is already high here, so <code>in_valid</code> alone
-        means a sample transferred. Add it to the accumulator and count it. On the <em>fourth</em>, latch the total
-        into <code>res</code>, raise <code>out_valid</code>, reset the accumulator and counter, and go to EMIT.</li>
-        <li><strong>EMIT</strong> — hold everything steady until <code>out_ready</code> is seen at a clock edge.
-        Then drop the valid and go back to COLLECT.</li>
-      </ol>
-      <p>Expected output for inputs 1..12: <strong>10, 26, 42</strong>.</p>`,
-    },
+    { kind: "heading", level: 2, text: "Coursework — Connect the Source to the Sink" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Wire Example 1 directly into Example 2 — a genuine point-to-point
+    AXI-Stream connection.</p>` },
+    { kind: "heading", level: 2, text: "Spec" },
+    { kind: "prose", html: `<p>Declare three internal signals (tvalid, tready, tdata), then:</p>
+
+<ol>
+      <li>Instantiate <code>axis_counter_source</code>, with its <code>m_tvalid</code>/<code>m_tdata</code> driving
+      your internal signals, and its <code>m_tready</code> driven BY your internal tready signal.</li>
+      <li>Instantiate <code>axis_sink_accumulate</code>, with its <code>s_tvalid</code>/<code>s_tdata</code>
+      driven FROM the same internal signals, and its <code>s_tready</code> output driving your internal tready
+      signal (this is the "flows backward" connection from section 23.6).</li>
+    </ol>` },
     {
       kind: "callout",
-      tone: "warn",
-      label: "The signal-versus-variable trap, doing real damage",
-      html: `<p><code>acc</code> is a <em>signal</em>, so <code>acc + in_data</code> reads the value from the start
-      of this clock edge. On the fourth sample you need the total <em>including</em> that sample — and if you latch
-      <code>acc</code> instead of the running total, every sum comes out short by its last element. The skeleton
-      declares a <code>total</code> variable for exactly this. It is Module 2's lesson, and here it silently
-      changes your answer rather than your style.</p>`,
+      tone: "note",
+      label: "WHAT SHOULD HAPPEN",
+      html: `Despite the sink stalling 1 cycle in 4, every value the source produces should still be accepted exactly
+      once — none skipped, none doubled. That's the entire point of the handshake rule: backpressure causes delay,
+      never data loss or duplication.`,
+    },
+    {
+      kind: "fileRef",
+      label: "Also needed: both example files (compile all four together)",
+      files: [
+        { path: "modules/23-axi4-stream/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/23-axi4-stream/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+      ],
     },
     {
       kind: "code",
-      file: "modules/23-datapath-control/coursework/coursework_skeleton.vhd",
+      file: "modules/23-axi4-stream/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -177,92 +192,90 @@ const M23: ModuleInput = {
     {
       kind: "checklist",
       items: [
-        { id: "contract", label: "I can state the transfer rule in one sentence, and both rules that follow from it" },
-        { id: "deadlock", label: "I can explain why valid must never depend combinationally on ready" },
-        { id: "skid", label: "I understand what a skid buffer buys and why one spare slot is exactly enough" },
-        { id: "hold", label: "My design holds out_valid and out_data steady until out_ready is seen" },
-        { id: "sums", label: "My sum4 passes all three checks against the stalling consumer" },
+        { id: "source", label: "source instantiated and wired correctly" },
+        { id: "sink", label: "sink instantiated and wired correctly" },
+        { id: "tready", label: "tready correctly flows backward (sink to source)" },
+        { id: "testbench", label: "coursework_tb.vhd reports acc_out=15 after the check window" },
       ],
     },
     {
       kind: "solution",
-      html: `<p>The EMIT state has no <code>else</code> branch, and that absence is the design: nothing moves until
-      the consumer takes it. The COLLECT state uses the <code>total</code> variable so the fourth sample is included
-      in the very edge that latches the result.</p>`,
-      files: ["modules/23-datapath-control/solutions/coursework_solution.vhd"],
+      files: [
+        "modules/23-axi4-stream/solutions/coursework_solution.vhd",
+      ],
+      html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
     {
       kind: "callout",
-      tone: "note",
-      label: "Where this goes next",
-      html: `<p>Put Module 22's FIFO between two of these and you have elastic buffering — the producer and consumer
-      no longer have to agree cycle by cycle, only on average. That combination is what makes streaming image
-      processing tractable, which is the next module.</p>`,
+      tone: "stretch",
+      label: "STRETCH GOAL — OPTIONAL",
+      html: `Add a <code>TLAST</code> signal to both source and sink: have the source assert it on every 4th accepted
+      transfer (marking a 4-beat "packet"), and have the sink use it to reset its accumulator back to zero the cycle
+      after a TLAST-marked transfer is accepted — turning the running total into a per-packet sum instead of one
+      ever-growing accumulation. This is the theory tab's TLAST concept, made into an actual working piece of RTL.`,
     },
   ],
 
   quiz: [
     {
-      q: "When exactly does a transfer occur on a valid/ready handshake?",
+      q: "What is the core AXI4-Stream transfer rule?",
       options: [
-        "When valid rises",
-        "On any clock edge where valid AND ready are both high",
-        "When ready rises, regardless of valid",
-        "One cycle after valid and ready are both high",
+        "A transfer happens whenever TVALID is high, regardless of TREADY",
+        "A transfer happens on any clock cycle where BOTH TVALID and TREADY are high simultaneously",
+        "A transfer happens whenever TDATA changes value",
+        "A transfer happens once per clock cycle unconditionally",
       ],
       correct: 1,
     },
     {
-      q: "Why must valid never depend combinationally on ready?",
+      q: "What must a source do when TREADY is low?",
       options: [
-        "It creates a long combinational path, which is slow but works",
-        "If one side waits for ready before asserting valid while the other waits for valid before asserting ready, neither ever moves — and both designs look reasonable on their own",
-        "The synthesiser rejects it",
-        "It causes metastability",
-      ],
-      correct: 1,
-      explain:
-        "The dependency rule is one-way. Ready may look at valid; valid may never look at ready.",
-    },
-    {
-      q: "What does `in_ready <= out_ready;` actually cost you?",
-      options: [
-        "Nothing — it's the standard way to pass back-pressure",
-        "A combinational path from the far end of the pipeline back to the start, which becomes the critical path once a few stages are chained",
-        "One cycle of latency per stage",
-        "It drops data whenever the consumer stalls",
+        "Drop the current data and wait for new data to arrive",
+        "Hold TDATA and TVALID stable — never advance or lower TVALID — until TREADY goes high and the transfer completes",
+        "Immediately lower TVALID until it's ready to try again",
+        "Nothing specific — TREADY has no effect on the source's behavior",
       ],
       correct: 1,
     },
     {
-      q: "Why does a skid buffer need exactly one spare slot?",
+      q: "Why must TVALID never depend combinationally on TREADY?",
       options: [
-        "To double the throughput",
-        "Because at most one item can already be in flight when the consumer deasserts ready; one slot catches it, and ready then drops before anything else arrives",
-        "To allow out-of-order delivery",
-        "It doesn't — two are always required",
+        "It's purely a style convention with no real consequence",
+        "Whether a source HAS valid data and whether the destination happens to be ready are logically independent facts — conflating them is a well-known source of real protocol bugs",
+        "VHDL syntax doesn't allow TVALID to be combinational at all",
+        "TREADY is always allowed to depend on TVALID, so the reverse must also always be true",
       ],
       correct: 1,
     },
     {
-      q: "A design asserts out_valid, then withdraws it two cycles later because no one took the data. What happens?",
+      q: "In AXI-Stream naming convention, what does the 's_' prefix mean?",
       options: [
-        "Nothing; the consumer simply waits for the next valid",
-        "It breaks the contract — the data may already have been counted downstream, and the corruption appears in another block entirely, which is why it is hard to find",
-        "The simulator flags it as an error",
-        "It only matters if the consumer is in another clock domain",
+        "'Slave' — an interface receiving data from upstream",
+        "'Source' — an interface sending data downstream",
+        "'Synchronous' — as opposed to an asynchronous interface",
+        "'Signed' — indicating the data is signed rather than unsigned",
       ],
-      correct: 1,
+      correct: 0,
     },
     {
-      q: "Why does the coursework's consumer stall for 3 cycles in every 5 instead of always being ready?",
+      q: "When wiring a master interface to a slave interface, which signal flows in the OPPOSITE direction from the data itself?",
       options: [
-        "To make the simulation run faster",
-        "Because against a permanently-ready consumer almost any controller passes — stalling is what exposes a withdrawn valid, a mistimed ready, and lost data",
-        "To model a slow clock domain",
-        "To test the reset logic",
+        "TDATA",
+        "TVALID",
+        "TREADY",
+        "TLAST",
       ],
-      correct: 1,
+      correct: 2,
+    },
+    {
+      q: "(Stretch) What does the TLAST signal add to a plain AXI4-Stream connection?",
+      options: [
+        "It marks the final beat of a packet, turning an otherwise endless stream into discrete, framed transfers",
+        "It replaces the need for TREADY entirely",
+        "It indicates which byte lanes of TDATA are valid on a given beat",
+        "It specifies the clock frequency of the interface",
+      ],
+      correct: 0,
     },
   ],
 };

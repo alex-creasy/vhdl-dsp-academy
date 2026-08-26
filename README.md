@@ -155,7 +155,7 @@ Worth running after any batch of new modules.
 
 Double-click `run_test.bat` for a numbered menu of all 36 exercises; pick one
 and it compiles, elaborates and runs it in a console window. Or pass a key
-directly: `run_test.bat coursework_m07`. Useful if you'd rather not have a
+directly: `run_test.bat coursework_m11`. Useful if you'd rather not have a
 helper running, or if Python isn't available.
 
 ### Option A — Inside Vivado's GUI, Project Mode (recommended — this is your main workflow)
@@ -204,7 +204,7 @@ relative paths resolve):
 vivado -mode batch -source tools/new_vivado_project.tcl -tclargs 7
 ```
 
-That creates `vivado_projects/m07_coursework/` with Module 7's coursework skeleton and testbench already added.
+That creates `vivado_projects/m07_coursework/` with Module 11's coursework skeleton and testbench already added.
 Add a second argument for a specific example instead of the coursework (`ex1`, `ex2`, ...):
 
 ```
@@ -212,7 +212,7 @@ vivado -mode batch -source tools/new_vivado_project.tcl -tclargs 7 ex2
 ```
 
 For the handful of modules whose coursework pulls in another file (documented in the app's own "Also needed"
-notes — e.g. Module 14's coursework needs Module 7's generic FIR too), the script adds those automatically. Open
+notes — e.g. Module 25's coursework needs Module 11's generic FIR too), the script adds those automatically. Open
 the resulting project in the Vivado GUI, confirm the right testbench is set as top under `sim_1` (right-click →
 Set as Top if Vivado guessed differently), then Run Behavioral Simulation as usual.
 
@@ -301,7 +301,7 @@ as hand-written inline SVG with no libraries or image files, so the app stays a 
 
 Modules 1–15 are fully built — the entire core syllabus, start to finish: Foundations, DSP Core, Systems &
 Integration, Communications, and the Capstone (a resource-shared, FSM-controlled filter that deliberately pulls
-together Modules 3, 5, 6, and 7). Only the optional Module 16 (2D Convolution / Image Processing) remains. The
+together Modules 3, 5, 6, and 7). Only the optional Module 26 (2D Convolution / Image Processing) remains. The
 app's sidebar shows the full planned syllabus with the rest marked as not-yet-built. To add a module, ask Claude
 (in this chat) something like:
 
@@ -309,7 +309,7 @@ app's sidebar shows the full planned syllabus with the rest marked as not-yet-bu
 > ~30 min coursework with a self-checking testbench, and a 5-question quiz."
 
 Claude will write the new `.vhd` files and a `src/content/mNN.ts` alongside them, keeping the same structure as
-Module 1. Content is typed data validated by a schema, so a module that references a file that doesn't exist, or
+Module 3. Content is typed data validated by a schema, so a module that references a file that doesn't exist, or
 declares no checklist items, fails `npm run check` rather than rendering oddly at runtime.
 
 ---
@@ -319,12 +319,12 @@ declares no checklist items, fails `npm run check` rather than rendering oddly a
 A few `bonus/` folders exist alongside some modules' usual `examples/coursework/solutions`, holding extensions
 suggested by that module's own stretch-goal content:
 
-- `modules/15-resource-shared-filter/bonus/` — the generalized NUM_TAPS version of the capstone filter (counter-
+- `modules/32-resource-shared-filter/bonus/` — the generalized NUM_TAPS version of the capstone filter (counter-
   driven FSM instead of fixed named states), tested against a 5-tap kernel.
-- `modules/10-cordic-fft/bonus/` — a small, fixed 4-point radix-2 FFT (`fft4_radix2.vhd`), the honest middle ground
-  between Module 10's FFT theory and a full production core.
-- `modules/14-qpsk-modulation/bonus/` — `qpsk_carrier_mixer.vhd`, the final `tx[n] = I*cos - Q*sin` carrier-mixing
-  stage Module 14's theory (section 14.4) explicitly scoped out.
+- `modules/14-cordic-fft/bonus/` — a small, fixed 4-point radix-2 FFT (`fft4_radix2.vhd`), the honest middle ground
+  between Module 14's FFT theory and a full production core.
+- `modules/25-qpsk-modulation/bonus/` — `qpsk_carrier_mixer.vhd`, the final `tx[n] = I*cos - Q*sin` carrier-mixing
+  stage Module 25's theory (section 25.4) explicitly scoped out.
 
 **These are different from every other file in this course in one important way:** the original 15 modules'
 content was verified by actually running it through Vivado's simulator. These bonus files, and **all of Modules
@@ -357,9 +357,9 @@ FSMs, and DSP together).
 SPI communication, I2C communication, PWM generation. Each follows the
 same pattern as every other module (theory, worked examples, coursework,
 quiz, interactive visuals) and reuses ideas from earlier modules directly
-— UART/GPIO reuse Module 11's synchronizer, SPI/UART both reuse Module 2's
-shift register, GPIO's debounce+edge-detect reuses FSM ideas from Module 3,
+— UART/GPIO reuse Module 22's synchronizer, SPI/UART both reuse Module 4's
+shift register, GPIO's debounce+edge-detect reuses FSM ideas from Module 5,
 and PWM's double-buffering is the same "control exactly when a value takes
-effect" idea as Module 17's GPIO sync and Module 18's SPI mode-matching.
+effect" idea as Module 27's GPIO sync and Module 28's SPI mode-matching.
 
 **Roadmap** — optional 2D convolution / image processing.

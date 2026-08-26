@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 10 — CORDIC
+   Module 10 — MAC Units & Pipelining
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -13,214 +13,262 @@ const M10: ModuleInput = {
   id: "m10",
   index: 10,
   group: "DSP CORE",
-  title: "CORDIC: Trigonometry Without a Multiplier",
-  tagline: "Sines, cosines, magnitudes and angles from nothing but shifts, adds and a small table of constants \u2014 the algorithm that makes trigonometry free in hardware.",
+  title: "MAC Units & Pipelining",
+  tagline: "The single building block behind every FIR tap, correlator, and matrix multiply — plus the throughput/latency trade-off that shapes how fast any of it can actually run.",
 
   theory: [
-    { kind: "heading", level: 2, text: "10.1 — CORDIC: trigonometry with no multiplier" },
-    { kind: "prose", html: `<p><strong>CORDIC</strong> (COordinate Rotation DIgital Computer) computes rotations, sin/cos, magnitude, and
-    phase — using only shifts and adds, continuing the "no multiplier" theme from Module 8's leaky integrator and
-    Module 9's CIC filters. The core idea: rotating a vector by a large angle is hard, but rotating it by a
-    <em>known, small</em> angle is easy if that angle is chosen so the rotation only needs a shift and an add.
-    CORDIC decomposes any target rotation into a sequence of these easy micro-rotations.</p>` },
-    { kind: "heading", level: 2, text: "10.2 — The iteration" },
-    { kind: "prose", html: `<p>Each CORDIC stage rotates a vector <code>(x, y)</code> by <code>arctan(2⁻ⁱ)</code>, where <code>i</code> is
-    the iteration index:</p>` },
+    { kind: "heading", level: 2, text: "10.1 — What a MAC is, and why it's everywhere" },
+    { kind: "prose", html: `<p>A <strong>multiply-accumulate</strong> unit does exactly what it says: <code>acc &lt;= acc + (a * b)</code>,
+    a running sum of products. It sounds almost too simple to name — but it's the literal foundation of FIR filters
+    (this module leads directly into Module 11), correlators, matrix multiplication, and most of digital signal
+    processing generally. It matters enough to FPGA design specifically that AMD/Xilinx devices — including your
+    Zynq UltraScale+ — dedicate hard silicon blocks (<strong>DSP48 slices</strong>) purely to fast multiply-accumulate,
+    rather than making you build one from general logic fabric every time.</p>` },
+    { kind: "heading", level: 2, text: "10.2 — A basic MAC, and generics" },
+    { kind: "prose", html: `<p>This module introduces <code>generic</code> — a way to parameterize an entity's port widths (and other
+    values) at instantiation time, rather than hardcoding them:</p>` },
     {
       kind: "code",
-      name: "cordic_iteration.txt",
+      name: "generic_syntax.vhd",
       lang: "vhdl",
-      source: `x[i+1] = x[i] - d[i]·y[i]·2⁻ⁱ
-y[i+1] = y[i] + d[i]·x[i]·2⁻ⁱ
+      source: `entity mac_unit is
+    generic (
+        DATA_WIDTH : integer := 8;   -- default value, can be overridden
+        ACC_WIDTH  : integer := 24
+    );
+    port (
+        a, b : in  std_logic_vector(DATA_WIDTH-1 downto 0);  -- ports can reference generics
+        acc  : out std_logic_vector(ACC_WIDTH-1 downto 0)
+    );
+end entity mac_unit;`,
+    },
+    { kind: "prose", html: `<p>This is the realistic way to write reusable DSP building blocks — a real design might need an 8-bit MAC in
+    one place and a 16-bit MAC elsewhere; generics let one entity serve both without duplicating code.</p>
 
-where d[i] = +1 or -1 (which direction to rotate this step)`,
-    },
-    { kind: "prose", html: `<p><code>2⁻ⁱ</code> is exactly a right-shift by <code>i</code> bits — no multiplier needed, ever. Chain enough
-    of these stages together (each with a smaller angle than the last: 45°, 26.57°, 14.04°, 7.13°, 3.58°...) and you
-    can converge on essentially any target angle, to whatever precision you have stages for. This module's Example 1
-    is exactly the <code>i=0</code> stage (45°); Example 2 chains it with <code>i=1</code>; the coursework adds a
-    third.</p>` },
-    {
-      kind: "viz",
-      viz: "cordic",
-      config: {},
-      title: "INTERACTIVE — WATCH CORDIC CONVERGE ON AN ANGLE",
-      caption: "Pick a target angle, then press STEP repeatedly. Each iteration rotates by a smaller fixed angle (45°, 26.57°, 14.04°…), choosing direction by the sign of the remaining error — and every one is just a shift and an add. Notice the vector also getting longer: that's the CORDIC gain accumulating.",
-    },
-    { kind: "heading", level: 2, text: "10.3 — Two modes: rotation and vectoring" },
-    { kind: "prose", html: `<p>In <strong>rotation mode</strong>, you supply a target angle (as an accumulating angle register that starts
-    at the target and is driven toward zero — <code>d[i]</code> is chosen each step based on that register's sign),
-    and CORDIC rotates your input vector by that angle — useful for directly computing <code>sin(θ)</code> and
-    <code>cos(θ)</code> from a starting vector of <code>(1, 0)</code>. In <strong>vectoring mode</strong>, you
-    instead drive the vector's own <code>y</code> component toward zero, and read off the accumulated rotation
-    angle at the end — useful for computing magnitude and phase of a vector (equivalently: converting rectangular
-    I/Q data to polar form), a genuinely common DSP task. This module's examples all use fixed, pre-chosen
-    <code>d[i]</code> sequences (simpler to verify by hand) rather than a live angle-driven rotation-mode register —
-    worth knowing that's the simplification being made here.</p>` },
-    { kind: "heading", level: 2, text: "10.4 — The gain factor" },
-    { kind: "prose", html: `<p>Each stage doesn't just rotate — it also scales the vector's magnitude up slightly (by
-    <code>1/cos(arctan(2⁻ⁱ))</code> per stage), since the pure shift-and-add operation isn't a perfect
-    magnitude-preserving rotation on its own. Across many stages this converges to a constant
-    <strong>CORDIC gain</strong> <code>K ≈ 1.647</code>. Real implementations either pre-scale the input by
-    <code>1/K</code> before rotating, or post-scale the final output — this module's examples deliberately don't
-    correct for it, so you can see the gain accumulating directly in the testbench's expected magnitudes.</p>` },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "TRUNCATION IN A NEW CONTEXT",
-      html: `Because <code>arctan(2⁻ⁱ)</code> is irrational, exact bit-for-bit verification against "ideal" trigonometry
-      is only possible when a stage's shift happens to divide evenly (true for this module's first two stages, not
-      the third) — otherwise you get the same small truncation bias from Module 5, now visible in a trigonometric
-      context rather than a simple multiply. Worth reading the coursework's comments on this once you get there.`,
-    },
+<p>Accumulator width deserves its own comment: rather than saturating every single cycle (like Module 9's
+    adder), the standard MAC approach is to just make the accumulator <strong>generously wide</strong> — wide enough
+    that overflow essentially can't happen for however many terms you realistically expect to sum. This is exactly
+    why real DSP48 accumulators are commonly 48 bits: massive headroom, overflow handling becomes a non-issue by
+    design rather than something to actively manage every cycle.</p>` },
+    { kind: "heading", level: 2, text: "10.3 — Why pipeline at all: the timing motivation" },
+    { kind: "prose", html: `<p>A combinational chain — multiply, then add, all within one clock cycle — has a propagation delay: the time
+    it takes a change at the inputs to settle at the output. The clock period must be at least that long, or the
+    circuit won't work reliably (this is exactly what Vivado's timing reports are checking). A longer combinational
+    chain forces a longer clock period, i.e. a lower maximum clock frequency. <strong>Pipelining</strong> breaks a
+    long combinational chain into shorter stages, each separated by a register — each stage now only needs to settle
+    within a (shorter) single clock period, which lets you clock the whole design faster.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: WHAT e^(-j·2π·k·n/N) ACTUALLY MEANS",
-      html: `If complex exponentials feel rusty: <strong>Euler's formula</strong> says <code>e^(jθ) = cos(θ) + j·sin(θ)</code>
-      — a complex exponential is just a compact way of writing "a point on the unit circle at angle θ." So
-      <code>e^(-j·2π·k·n/N)</code> is nothing more exotic than a specific cosine/sine pair (a "twiddle factor") whose
-      angle depends on which frequency bin <code>k</code> and which sample <code>n</code> you're looking at.
-      Multiplying a sample by one of these and summing across all <code>n</code> is, mechanically, just correlating
-      your signal against a cosine and sine wave of a candidate frequency and seeing how well they line up — the
-      same underlying idea as sweeping a lock-in amplifier, just computed for every frequency bin at once. CORDIC
-      (10.1–10.4) is directly relevant here too: it's a genuine hardware technique for generating exactly these
-      sin/cos values without a multiplier.`,
+      label: "FOUNDATIONS: WHERE \"PROPAGATION DELAY\" ACTUALLY COMES FROM",
+      html: `Every gate — an AND, a multiplier, an adder's carry chain — is built from transistors that take a small but
+      nonzero amount of time to switch state once their inputs change. Chain enough gates together (a multiplier
+      feeding an adder feeding another adder, say) and those small delays add up along the longest path the signal
+      travels, called the <strong>critical path</strong>. A clock edge can only safely capture a new result once
+      every gate on that path has finished switching — ask for a faster clock than the critical path allows, and a
+      register can latch a value that hasn't finished settling yet, exactly the kind of failure Vivado's static
+      timing analysis is checking for before you ever touch real hardware. Pipelining doesn't make the transistors
+      switch faster; it just shortens how many of them sit on the path between one register and the next.`,
+    },
+    { kind: "heading", level: 2, text: "10.4 — The trade-off: throughput vs latency" },
+    { kind: "prose", html: `<p>Pipelining is not free. Splitting multiply-then-add into two registered stages means a given input's result
+    doesn't appear until 2 clock edges later, not 1 — <strong>latency</strong> (time from input to that specific
+    result) goes up. What you gain is <strong>throughput</strong>: once the pipeline is full, a NEW result still
+    emerges every single clock cycle, regardless of how many stages deep the pipeline is. Latency and throughput are
+    genuinely different things, and this is the concrete case where that distinction stops being abstract:</p>` },
+    {
+      kind: "viz",
+      viz: "pipeline",
+      config: {},
+      title: "ANIMATED — LATENCY vs THROUGHPUT, SIDE BY SIDE",
+      caption: "Both rows are fed the same inputs A, B, C… every cycle. Watch how the pipelined version's results appear 2 cycles later than the unpipelined one (that's latency) — but once running, both still produce one new result per cycle (that's throughput, unchanged).",
     },
     {
       kind: "callout",
       tone: "note",
-      label: "The FFT used to live here",
-      html: `<p>This module was called "CORDIC &amp; FFT Concepts" and covered both, which meant covering neither
-      properly \u2014 CORDIC got four sections and a full coursework, the FFT got two sections and an apology. They
-      are now separate, and the FFT has the worked example, the coursework and the butterfly diagram that were
-      always missing.</p>
-      <p>The connection is worth keeping in mind while you work through this one, though. A CORDIC cascade and an
-      FFT are the same shape of idea: a small structure, repeated, converging on a result no single stage could
-      produce. And CORDIC is a genuine way to generate the sines and cosines an FFT's twiddle factors are made
-      of.</p>`,
+      label: "CONCRETE EXAMPLE",
+      html: `A 2-stage pipelined MAC: input presented at cycle N produces its result at cycle N+2 (latency = 2 cycles).
+      But if you feed it a NEW input every single cycle, you still get one NEW result every single cycle once the
+      pipeline fills — the throughput is 1 result/cycle, identical to the unpipelined version's throughput, just
+      shifted later in time. This module's Example 2 testbench makes this literally observable.`,
     },
-    { kind: "heading", level: 2, text: "10.5 — Where CORDIC actually gets used" },
-    { kind: "prose", html: `<p>Anywhere you need sin, cos, magnitude or phase without spending a multiplier on it — direct digital
-    synthesis (Module 13's sine generator), demodulators, polar-to-rectangular conversion, and the magnitude
-    calculation in almost every receiver. Module 25 builds a square root the direct way; CORDIC gets
-    <code>sqrt(i² + q²)</code> without squaring or rooting anything, by rotating a vector onto an axis. Same
-    answer, completely different structure, different cost.</p>
+    { kind: "heading", level: 2, text: "10.5 — Control signals must travel WITH the data" },
+    { kind: "prose", html: `<p>Once you split a MAC into stages, a subtlety appears: if <code>enable</code> should gate whether a given
+    product gets accumulated, you can't just check the CURRENT value of <code>enable</code> at the accumulate
+    stage — by the time a product reaches that stage, the enable that mattered was whatever it was back when THAT
+    product entered the pipeline, cycles ago. The fix is to pipeline the control signal alongside the data,
+    registering it at every stage the data itself passes through:</p>` },
+    {
+      kind: "code",
+      name: "control_pipelining.vhd",
+      lang: "vhdl",
+      source: `-- stage 1
+product_reg   <= product_comb;
+enable_stage1 <= enable;   -- travels WITH product_comb, not independently
 
-<p>It is also exactly the kind of thing you'd reach for <strong>Vivado's IP catalog</strong> for in a real
-    project — dedicated, verified, timing-optimised CORDIC cores exist for precisely this reason. Understanding
-    what is inside them is what lets you use them well rather than as a black box: which mode you need, how many
-    stages buys how much accuracy, and why the output is scaled by 1.647 and not 1.</p>` },
+-- stage 2 (later cycle) — checks the PIPELINED copy, not the raw input
+if enable_stage1 = '1' then
+    acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
+end if;`,
+    },
+    { kind: "prose", html: `<p>This exact idea — a control signal delayed in lockstep with the data it describes — reappears, formalized,
+    as this module's coursework (<code>valid_in</code>/<code>valid_out</code>), and again later as AXI4-Stream's
+    <code>tvalid</code> in Module 23. It's one of the most reused patterns in real streaming hardware design.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — CORDIC BEYOND CIRCULAR ROTATION",
-      html: `This module only covers CORDIC's <strong>circular</strong> mode (ordinary sin/cos rotation). The same
-      shift-and-add iteration, with a small change to the recurrence and the angle table, also computes
-      <strong>hyperbolic</strong> functions (sinh, cosh, and — via a follow-up division-free trick — natural log and
-      square root) and even plain <strong>linear</strong> multiply/divide. This is why CORDIC shows up in
-      surprisingly unrelated-looking corners of a DSP toolchain: the same core hardware structure, with one
-      parameter changed, computes trigonometry, hyperbolic functions, or basic arithmetic. Worth knowing the family
-      exists if you ever see "CORDIC" mentioned somewhere that isn't obviously about angles.`,
+      label: "GOING FURTHER — WHAT A REAL DSP48 SLICE ADDS",
+      html: `<p style="margin-bottom:10px;">This module's MAC is deliberately generic RTL — Vivado's synthesis will map it
+      onto DSP48 slices automatically when the widths and structure look right, but a real DSP48E2 (on your Zynq
+      UltraScale+) is considerably richer than "multiplier + adder":</p>
+      <p style="margin-bottom:10px;"><strong>A built-in pre-adder.</strong> Many DSP48 use cases (FIR filters with
+      symmetric coefficients being the classic one — see Module 11 and its Module 32 follow-up) add two samples
+      together <em>before</em> multiplying by a shared coefficient. The DSP48 has a dedicated adder ahead of the
+      multiplier silicon specifically for this, at effectively no extra resource cost over a plain multiply.</p>
+      <p style="margin-bottom:10px;"><strong>Internal pipeline registers.</strong> The slice itself has several
+      optional register stages built in (input, multiply, and output stages) — inferring them correctly, rather than
+      adding your own external registers that duplicate them, is what lets a design actually hit the DSP48's rated
+      maximum clock frequency instead of silently falling back to slower general fabric plus a separate register.</p>
+      <p style="margin-bottom:0;"><strong>Cascade paths.</strong> Adjacent DSP48 slices can chain their accumulators
+      directly, slice-to-slice, without routing back through general fabric — the mechanism behind how a long FIR
+      filter's summing chain (Module 11) stays fast even with dozens of taps. Vivado's synthesis report (or the
+      Schematic view, post-synthesis) will tell you whether your design actually inferred DSP48 primitives or fell
+      back to LUT-based logic — worth checking once you're past the "does it simulate correctly" stage.</p>`,
+    },
+    { kind: "heading", level: 2, text: "10.9 \u2014 Where you round, and what it costs" },
+    {
+      kind: "prose",
+      html: `<p>A MAC chain gives you a choice nobody makes deliberately: round each product back to the data
+      width as you go, or accumulate everything at full width and round once at the end.</p>
+      <p>The second is free and the first is not, and the difference is larger than it sounds. Each rounding adds
+      an independent error of the same size, and independent errors add in <em>power</em> \u2014 so
+      <code>N</code> roundings is <code>N</code> times the noise power, which is
+      <code>10&middot;log10(N)</code> dB of dynamic range gone.</p>`,
+    },
+    {
+      kind: "viz",
+      viz: "noiseBudget",
+      config: {},
+      title: "INTERACTIVE \u2014 THE DYNAMIC RANGE BUDGET",
+      caption:
+        "Toggle 'round every product' and watch the usable range fall. At 32 taps it is 15 dB \u2014 two and a " +
+        "half bits, given away for nothing, because the wide accumulator that would have avoided it was already " +
+        "inside the DSP block.",
+    },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "The cheapest dB in DSP",
+      html: `<p>32 taps costs <strong>15.1 dB</strong> if you round every product. 128 taps costs
+      <strong>21.1 dB</strong>, which is three and a half bits. And the fix is not an optimisation, it is simply
+      declining to do something: keep the accumulator wide, round at the end.</p>
+      <p style="margin-bottom:0">A DSP48 has a 48-bit accumulator precisely so this is free. Rounding early is
+      paying for a feature and then choosing not to use it.</p>`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — A single CORDIC stage" },
-    { kind: "prose", html: `<p>The <code>i=0</code> rotation — 45 degrees, and the only stage simple enough to verify with pure integer
-    arithmetic and zero rounding.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — A basic, unpipelined MAC" },
+    { kind: "prose", html: `<p>Multiply and accumulate both happen within one clock cycle. Generic-parameterized data and accumulator
+    widths; full precision kept in the accumulator (no rounding of intermediate products — accumulate exact, round
+    once at the end if you ever need to).</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd", note: "On disk at" },
+        { path: "modules/10-mac-pipelining/examples/ex1_mac_unit.vhd", note: "On disk at" },
+      ],
+    },
+    { kind: "code", file: "modules/10-mac-pipelining/examples/ex1_mac_unit.vhd", lang: "vhdl" },
+    { kind: "heading", level: 2, text: "Example 2 — The same MAC, pipelined into 2 stages" },
+    { kind: "prose", html: `<p>Identical interface and eventual result — multiply and accumulate now happen in separate registered stages.
+    See the code's comments for the known simplification around how <code>clear</code> interacts with a value
+    already "in flight."</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/10-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex1_cordic_stage.vhd (core)",
+      name: "ex2_mac_unit_pipelined.vhd (structure)",
       lang: "vhdl",
-      source: `x_shifted <= shift_right(x_s, SHIFT);
-y_shifted <= shift_right(y_s, SHIFT);
-
-process (clk)
+      source: `stage1: process (clk)
 begin
     if rising_edge(clk) then
-        if d = '1' then
-            x_next <= resize(x_s, WIDTH+1) - resize(y_shifted, WIDTH+1);
-            y_next <= resize(y_s, WIDTH+1) + resize(x_shifted, WIDTH+1);
-        else
-            x_next <= resize(x_s, WIDTH+1) + resize(y_shifted, WIDTH+1);
-            y_next <= resize(y_s, WIDTH+1) - resize(x_shifted, WIDTH+1);
+        product_reg   <= product_comb;
+        enable_stage1 <= enable;   -- control signal travels with the data
+    end if;
+end process stage1;
+
+stage2: process (clk)
+begin
+    if rising_edge(clk) then
+        if clear = '1' then
+            acc_i <= (others => '0');
+        elsif enable_stage1 = '1' then
+            acc_i <= acc_i + resize(product_reg, ACC_WIDTH);
         end if;
     end if;
-end process;`,
+end process stage2;`,
     },
-    { kind: "run", exercise: "ex1_cordic_stage", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — Two stages cascaded" },
-    { kind: "prose", html: `<p>Structural instantiation of the same reusable <code>cordic_stage</code> entity, twice — exactly Module 1's
-    half_adder/full_adder composition pattern, applied here.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/10-cordic-fft/examples/ex2_cordic_2stage.vhd", note: "On disk at" },
-      ],
-    },
-    {
-      kind: "code",
-      name: "ex2_cordic_2stage.vhd (core)",
-      lang: "vhdl",
-      source: `stage0: cordic_stage
-    generic map (WIDTH => 8, SHIFT => 0)
-    port map (clk => clk, d => d, x_in => x_in, y_in => y_in, x_out => x1, y_out => y1);
-
-stage1: cordic_stage
-    generic map (WIDTH => 9, SHIFT => 1)
-    port map (clk => clk, d => d, x_in => x1, y_in => y1, x_out => x_out, y_out => y_out);`,
-    },
-    { kind: "run", exercise: "ex2_cordic_2stage", label: "Simulate this example" },
+    { kind: "run", exercise: "ex2_mac_pipelined", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "NOTICE THE LATENCY",
-      html: `This is a 2-stage pipeline — same structure, same reasoning, as Module 6's MAC cascade. The result genuinely
-      needs 2 clock edges to fully propagate before it's meaningful, exactly like before.`,
+      label: "WHAT THE TESTBENCH ACTUALLY PROVES",
+      html: `This example's testbench doesn't just check the final total — it checks that <code>acc</code> is still 0
+      immediately after the first real input is presented (the result hasn't arrived yet), and only reflects that
+      input 2 clock edges later. That's the throughput/latency distinction from the theory, made into something you
+      can watch pass or fail.`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Feed Example 2 the opposite <code>d</code> sequence (flip every '1' to '0' and vice versa) and predict, by
-      hand, which quadrant the output vector should land in before you simulate. Since each stage's direction
-      literally just flips the sign of the shift-and-add in section 10.2's equations, this is a good way to build
-      real intuition for what "d[i] = +1 or -1" is actually steering, rather than just accepting the equation.`,
+      html: `Extend Example 2 into a 3-stage pipeline (split multiply, then a partial add, then a final accumulate) and
+      re-derive the latency by hand before you simulate — if 2 stages meant results arrive 2 cycles after their
+      input, how many cycles should 3 stages take? Update the testbench's expected timing to match your prediction,
+      then confirm the simulation agrees. Throughput, notably, should be completely unchanged at 1 result/cycle no
+      matter how many stages you add — that invariant is the whole point of pipelining.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — 3-Stage CORDIC Cascade" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> One more stage than Example 2, same pattern — instantiate
-    <code>cordic_stage</code> a third time, wired to the previous stage's output, width growing again to match.</p>` },
+    { kind: "heading", level: 2, text: "Coursework — Pipelined MAC with a valid_in / valid_out Handshake" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Extends Example 2's control-signal-pipelining idea one step
+    further: instead of just gating accumulation with a pipelined <code>enable</code>, expose a proper
+    <code>valid_out</code> — a registered signal telling downstream logic exactly when <code>acc</code> reflects a
+    fresh accumulation.</p>` },
     { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Inside the given entity, instantiate three <code>cordic_stage</code> components in sequence:</p>
+    { kind: "prose", html: `<p>Stage 1 is given, complete, and identical in shape to Example 2. Fill in Stage 2:</p>
 
-<ol>
-      <li><code>stage0</code>: <code>WIDTH=>8, SHIFT=>0</code>, from <code>x_in</code>/<code>y_in</code> to <code>x1</code>/<code>y1</code></li>
-      <li><code>stage1</code>: <code>WIDTH=>9, SHIFT=>1</code>, from <code>x1</code>/<code>y1</code> to <code>x2</code>/<code>y2</code></li>
-      <li><code>stage2</code>: <code>WIDTH=>10, SHIFT=>2</code>, from <code>x2</code>/<code>y2</code> to <code>x_out</code>/<code>y_out</code></li>
-    </ol>
-
-<p>Exactly Example 2's pattern, extended by one more identical instantiation.</p>` },
+<ul>
+      <li>On <code>clear = '1'</code>: reset both the accumulator AND <code>valid_out</code> to their zero states.</li>
+      <li>Otherwise, if <code>valid_stage1 = '1'</code>: accumulate the pipelined product, same as Example 2's <code>enable_stage1</code>.</li>
+      <li><code>valid_out</code> should <strong>always</strong> be updated to mirror <code>valid_stage1</code>'s
+      value — regardless of whether it's '1' or '0' — every single cycle. This unconditional propagation is exactly
+      what makes it a correctly pipelined, 2-cycle-delayed copy of <code>valid_in</code>, rather than something that
+      only sometimes updates.</li>
+    </ul>` },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WHY THIS MATTERS BEYOND THIS EXERCISE",
+      html: `A valid signal pipelined in lockstep with its data is precisely the convention AXI4-Stream's
+      <code>tvalid</code> uses (Module 23). Getting comfortable with it here, on a design small enough to trace by
+      hand, pays off directly later.`,
+    },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/10-cordic-fft/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/10-cordic-fft/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-        { path: "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd", note: "Also needed: (the reusable component — compile this too)" },
+        { path: "modules/10-mac-pipelining/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/10-mac-pipelining/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/10-cordic-fft/coursework/coursework_skeleton.vhd",
+      file: "modules/10-mac-pipelining/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -229,16 +277,16 @@ stage1: cordic_stage
     {
       kind: "checklist",
       items: [
-        { id: "stage0", label: "stage0 correctly wired (WIDTH=8, SHIFT=0)" },
-        { id: "stage1", label: "stage1 correctly wired (WIDTH=9, SHIFT=1), fed from stage0's output" },
-        { id: "stage2", label: "stage2 correctly wired (WIDTH=10, SHIFT=2), fed from stage1's output" },
-        { id: "testbench", label: "coursework_tb.vhd reports (13,162) after 3 clock edges" },
+        { id: "clear", label: "clear resets both acc and valid_out" },
+        { id: "accumulate", label: "accumulation correctly gated by valid_stage1" },
+        { id: "propagate", label: "valid_out unconditionally mirrors valid_stage1 every cycle" },
+        { id: "testbench", label: "coursework_tb.vhd runs clean — all vectors report PASS" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/10-cordic-fft/solutions/coursework_solution.vhd",
+        "modules/10-mac-pipelining/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
@@ -246,55 +294,86 @@ stage1: cordic_stage
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Add a 4th stage (<code>WIDTH=>11, SHIFT=>3</code>), continuing the same pattern one step further, and update
-      the checklist's expected final coordinate accordingly (re-derive it by hand from section 10.2's iteration
-      equations, or by simulating stage-by-stage). A good check on whether you actually understand the recurrence,
-      rather than just pattern-matching the existing three instantiations.`,
+      html: `Add a <code>saturate</code> generic (boolean, default false) that, when true, clamps the accumulator to its
+      max/min representable value instead of silently wrapping on overflow — the same saturating-vs-wrapping
+      distinction from Module 9's adder, now applied to a pipelined accumulator with a control signal already
+      travelling alongside the data. Worth noticing that this generic changes the DUT's behaviour without changing
+      its port list at all — exactly the kind of parameterization real reusable IP relies on.`,
     },
   ],
 
   quiz: [
     {
-      q: "What makes each CORDIC iteration avoid needing a multiplier?",
+      q: "What does pipelining actually trade off against what?",
       options: [
-        "It approximates the rotation instead of computing it properly",
-        "Rotating by arctan(2^-i) means the scaling factor 2^-i is exactly a right-shift by i bits, not a general multiply",
-        "CORDIC uses a lookup table instead of any arithmetic",
-        "It only works for 45-degree rotations, which need no scaling at all",
+        "It reduces both latency and resource usage simultaneously, with no downside",
+        "It typically increases latency (results take more cycles to appear) in exchange for allowing a higher clock frequency and unchanged (or better) throughput",
+        "It only affects simulation speed, not real hardware behaviour",
+        "It reduces throughput in exchange for lower power consumption",
       ],
       correct: 1,
     },
     {
-      q: "What is the CORDIC 'gain factor', and why does it exist?",
+      q: "Once a pipeline is full, what is its throughput compared to an equivalent unpipelined design?",
       options: [
-        "A configuration error that should always be corrected to exactly 1",
-        "Each shift-and-add stage doesn't perfectly preserve magnitude — it scales the vector up slightly (~1.647 total across many stages), which real implementations compensate for by pre- or post-scaling",
-        "It only applies in vectoring mode, never rotation mode",
-        "It's a property of the input vector's own magnitude, not the algorithm",
+        "Always slower, regardless of pipeline depth",
+        "Can be the same — one new result per cycle — even though any individual result now takes longer (more cycles) to appear",
+        "Throughput and latency are always identical in a pipelined design",
+        "Pipelining always doubles throughput regardless of depth",
       ],
       correct: 1,
     },
     {
-      q: "Module 25 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
+      q: "Why does a control signal like `enable` need to be pipelined alongside the data, rather than just checked directly at the final stage?",
       options: [
-        "It uses the same restoring algorithm internally",
-        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
-        "It looks the answer up in a table of squares",
-        "It approximates it as max(i,q) + min(i,q)/2",
+        "It doesn't — checking the current value of enable at the final stage is always correct",
+        "By the time a value reaches a later stage, the enable that should apply to it is whatever it was when that value ENTERED the pipeline, not the current cycle's value",
+        "VHDL requires all control signals to be registered, as a language rule",
+        "This only matters for testbenches, never synthesizable RTL",
+      ],
+      correct: 1,
+    },
+    {
+      q: "In `entity mac_unit is generic (DATA_WIDTH : integer := 8; ...)`, what does `:= 8` mean?",
+      options: [
+        "DATA_WIDTH is fixed at 8 and cannot be changed",
+        "8 is the default value, used unless a different value is supplied when the entity is instantiated",
+        "This is a syntax error — generics can't have default values",
+        "It means DATA_WIDTH must always be a multiple of 8",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is a MAC's accumulator typically made very wide (e.g. real DSP48 accumulators are commonly 48 bits) rather than saturated every cycle like Module 9's adder?",
+      options: [
+        "Wide accumulators are actually slower and should be avoided",
+        "Making the accumulator generously wide means overflow essentially can't happen for realistic tap/term counts, avoiding the need to manage it every single cycle",
+        "Saturating logic is illegal to use on an accumulator by VHDL language rules",
+        "There's no real reason — it's purely a historical convention with no technical basis",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) What does a DSP48 slice's built-in pre-adder let you do, at effectively no extra resource cost over a plain multiply?",
+      options: [
+        "Add two samples together before multiplying by a shared coefficient — the mechanism symmetric-coefficient FIR filters exploit",
+        "Automatically pipeline any design without writing register stages",
+        "Perform floating-point instead of fixed-point arithmetic",
+        "Replace the need for an accumulator entirely",
+      ],
+      correct: 0,
+    },
+    {
+      q: "You round each product back to the data width instead of accumulating at full width. What does a 32-tap filter lose?",
+      options: [
+        "Nothing measurable — rounding error is negligible",
+        "About 15 dB. Thirty-two independent roundings instead of one means 32x the noise power, and 10*log10(32) is 15.1 dB — two and a half bits given away",
+        "Exactly one bit, regardless of tap count",
+        "It depends on the coefficient values",
       ],
       correct: 1,
       explain:
-        "Same answer, completely different structure, different cost. Worth comparing the two designs side by side.",
-    },
-    {
-      q: "(Stretch) Beyond ordinary sin/cos rotation, what else can a CORDIC-style shift-and-add iteration compute (with a modified recurrence and angle table)?",
-      options: [
-        "Nothing — CORDIC only ever computes circular rotations",
-        "Hyperbolic functions (sinh/cosh, and via a follow-up trick, log and square root) and plain linear multiply/divide",
-        "Only FFT butterflies, nothing else",
-        "Floating-point conversion exclusively",
-      ],
-      correct: 1,
+        "And the fix isn't an optimisation, it's declining to do something. A DSP48 has a 48-bit accumulator precisely so this is free.",
     },
   ],
 };

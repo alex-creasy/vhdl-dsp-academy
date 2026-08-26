@@ -3,18 +3,18 @@
     "module": "01",
     "label": "ex2 mux4to1",
     "files": [
-      "modules/01-combinational-logic/examples/ex2_mux4to1.vhd",
-      "modules/01-combinational-logic/examples/ex2_mux4to1_tb.vhd"
+      "modules/03-combinational-logic/examples/ex2_mux4to1.vhd",
+      "modules/03-combinational-logic/examples/ex2_mux4to1_tb.vhd"
     ],
     "top": "mux4to1_tb",
     "snapshot": "mux4to1_sim"
   },
-  "coursework_m01": {
+  "coursework_m03": {
     "module": "01",
-    "label": "Module 1 coursework",
+    "label": "Module 3 coursework",
     "files": [
-      "modules/01-combinational-logic/coursework/coursework_skeleton.vhd",
-      "modules/01-combinational-logic/coursework/coursework_tb.vhd"
+      "modules/03-combinational-logic/coursework/coursework_skeleton.vhd",
+      "modules/03-combinational-logic/coursework/coursework_tb.vhd"
     ],
     "top": "ripple_adder4_tb",
     "snapshot": "ripple_sim"
@@ -23,18 +23,18 @@
     "module": "02",
     "label": "ex2 counter4bit",
     "files": [
-      "modules/02-sequential-logic/examples/ex2_counter4bit.vhd",
-      "modules/02-sequential-logic/examples/ex2_counter4bit_tb.vhd"
+      "modules/04-sequential-logic/examples/ex2_counter4bit.vhd",
+      "modules/04-sequential-logic/examples/ex2_counter4bit_tb.vhd"
     ],
     "top": "counter4bit_tb",
     "snapshot": "counter4bit_sim"
   },
-  "coursework_m02": {
+  "coursework_m04": {
     "module": "02",
-    "label": "Module 2 coursework",
+    "label": "Module 4 coursework",
     "files": [
-      "modules/02-sequential-logic/coursework/coursework_skeleton.vhd",
-      "modules/02-sequential-logic/coursework/coursework_tb.vhd"
+      "modules/04-sequential-logic/coursework/coursework_skeleton.vhd",
+      "modules/04-sequential-logic/coursework/coursework_tb.vhd"
     ],
     "top": "universal_shift_reg4_tb",
     "snapshot": "shiftreg_sim"
@@ -43,18 +43,18 @@
     "module": "03",
     "label": "ex2 mealy 101",
     "files": [
-      "modules/03-finite-state-machines/examples/ex2_mealy_101_detector.vhd",
-      "modules/03-finite-state-machines/examples/ex2_mealy_101_detector_tb.vhd"
+      "modules/05-finite-state-machines/examples/ex2_mealy_101_detector.vhd",
+      "modules/05-finite-state-machines/examples/ex2_mealy_101_detector_tb.vhd"
     ],
     "top": "mealy_101_detector_tb",
     "snapshot": "mealy_sim"
   },
-  "coursework_m03": {
+  "coursework_m05": {
     "module": "03",
-    "label": "Module 3 coursework",
+    "label": "Module 5 coursework",
     "files": [
-      "modules/03-finite-state-machines/coursework/coursework_skeleton.vhd",
-      "modules/03-finite-state-machines/coursework/coursework_tb.vhd"
+      "modules/05-finite-state-machines/coursework/coursework_skeleton.vhd",
+      "modules/05-finite-state-machines/coursework/coursework_tb.vhd"
     ],
     "top": "moore_101_detector_tb",
     "snapshot": "moore_sim"
@@ -63,8 +63,8 @@
     "module": "04",
     "label": "ex1 comparator exhaustive",
     "files": [
-      "modules/04-testbenches-verification/examples/comparator2.vhd",
-      "modules/04-testbenches-verification/examples/ex1_comparator2_exhaustive_tb.vhd"
+      "modules/06-testbenches-verification/examples/comparator2.vhd",
+      "modules/06-testbenches-verification/examples/ex1_comparator2_exhaustive_tb.vhd"
     ],
     "top": "comparator2_exhaustive_tb",
     "snapshot": "comp_exhaustive_sim"
@@ -73,18 +73,18 @@
     "module": "04",
     "label": "ex2 comparator function",
     "files": [
-      "modules/04-testbenches-verification/examples/comparator2.vhd",
-      "modules/04-testbenches-verification/examples/ex2_comparator2_function_tb.vhd"
+      "modules/06-testbenches-verification/examples/comparator2.vhd",
+      "modules/06-testbenches-verification/examples/ex2_comparator2_function_tb.vhd"
     ],
     "top": "comparator2_function_tb",
     "snapshot": "comp_function_sim"
   },
-  "coursework_m04": {
+  "coursework_m06": {
     "module": "04",
-    "label": "Module 4 coursework",
+    "label": "Module 6 coursework",
     "files": [
-      "modules/04-testbenches-verification/coursework/priority_encoder4.vhd",
-      "modules/04-testbenches-verification/coursework/coursework_tb_skeleton.vhd"
+      "modules/06-testbenches-verification/coursework/priority_encoder4.vhd",
+      "modules/06-testbenches-verification/coursework/coursework_tb_skeleton.vhd"
     ],
     "top": "priority_encoder4_tb",
     "snapshot": "priority_enc_sim"
@@ -93,8 +93,8 @@
     "module": "05",
     "label": "ex2 fixed mult round",
     "files": [
-      "modules/05-fixed-point/examples/ex2_fixed_mult_round.vhd",
-      "modules/05-fixed-point/examples/ex2_fixed_mult_round_tb.vhd"
+      "modules/09-fixed-point/examples/ex2_fixed_mult_round.vhd",
+      "modules/09-fixed-point/examples/ex2_fixed_mult_round_tb.vhd"
     ],
     "top": "fixed_mult_round_tb",
     "snapshot": "mult_round_sim"
@@ -103,18 +103,18 @@
     "module": "05",
     "label": "ex3 rounding modes",
     "files": [
-      "modules/05-fixed-point/examples/ex3_rounding_modes.vhd",
-      "modules/05-fixed-point/examples/ex3_rounding_modes_tb.vhd"
+      "modules/09-fixed-point/examples/ex3_rounding_modes.vhd",
+      "modules/09-fixed-point/examples/ex3_rounding_modes_tb.vhd"
     ],
     "top": "rounding_modes_tb",
     "snapshot": "round_sim"
   },
-  "coursework_m05": {
+  "coursework_m09": {
     "module": "05",
-    "label": "Module 5 coursework",
+    "label": "Module 9 coursework",
     "files": [
-      "modules/05-fixed-point/coursework/coursework_skeleton.vhd",
-      "modules/05-fixed-point/coursework/coursework_tb.vhd"
+      "modules/09-fixed-point/coursework/coursework_skeleton.vhd",
+      "modules/09-fixed-point/coursework/coursework_tb.vhd"
     ],
     "top": "fixed_add_saturate_tb",
     "snapshot": "sat_add_sim"
@@ -123,18 +123,18 @@
     "module": "06",
     "label": "ex2 mac pipelined",
     "files": [
-      "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd",
-      "modules/06-mac-pipelining/examples/ex2_mac_unit_pipelined_tb.vhd"
+      "modules/10-mac-pipelining/examples/ex2_mac_unit_pipelined.vhd",
+      "modules/10-mac-pipelining/examples/ex2_mac_unit_pipelined_tb.vhd"
     ],
     "top": "mac_unit_pipelined_tb",
     "snapshot": "mac_pipe_sim"
   },
-  "coursework_m06": {
+  "coursework_m10": {
     "module": "06",
-    "label": "Module 6 coursework",
+    "label": "Module 10 coursework",
     "files": [
-      "modules/06-mac-pipelining/coursework/coursework_skeleton.vhd",
-      "modules/06-mac-pipelining/coursework/coursework_tb.vhd"
+      "modules/10-mac-pipelining/coursework/coursework_skeleton.vhd",
+      "modules/10-mac-pipelining/coursework/coursework_tb.vhd"
     ],
     "top": "mac_pipelined_valid_tb",
     "snapshot": "mac_valid_sim"
@@ -143,8 +143,8 @@
     "module": "07",
     "label": "ex2 fir generic",
     "files": [
-      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
-      "modules/07-fir-filters/examples/ex2_fir_generic_tb.vhd"
+      "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/11-fir-filters/examples/ex2_fir_generic_tb.vhd"
     ],
     "top": "fir_generic_tb",
     "snapshot": "fir_generic_sim"
@@ -153,18 +153,18 @@
     "module": "07",
     "label": "ex2 iq pulse shape",
     "files": [
-      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
-      "modules/14-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd"
+      "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/25-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd"
     ],
     "top": "iq_pulse_shape_tb",
     "snapshot": "iq_shape_sim"
   },
-  "coursework_m07": {
+  "coursework_m11": {
     "module": "07",
-    "label": "Module 7 coursework",
+    "label": "Module 11 coursework",
     "files": [
-      "modules/07-fir-filters/coursework/coursework_skeleton.vhd",
-      "modules/07-fir-filters/coursework/coursework_tb.vhd"
+      "modules/11-fir-filters/coursework/coursework_skeleton.vhd",
+      "modules/11-fir-filters/coursework/coursework_tb.vhd"
     ],
     "top": "fir5_triangular_tb",
     "snapshot": "fir5_sim"
@@ -173,8 +173,8 @@
     "module": "08",
     "label": "ex1 iir leaky",
     "files": [
-      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
-      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator_tb.vhd"
+      "modules/12-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
+      "modules/12-iir-filters/examples/ex1_iir_leaky_integrator_tb.vhd"
     ],
     "top": "iir_leaky_integrator_tb",
     "snapshot": "leaky_sim"
@@ -183,39 +183,39 @@
     "module": "08",
     "label": "ex2 iir unstable",
     "files": [
-      "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator.vhd",
-      "modules/08-iir-filters/examples/ex2_iir_unstable_accumulator_tb.vhd"
+      "modules/12-iir-filters/examples/ex2_iir_unstable_accumulator.vhd",
+      "modules/12-iir-filters/examples/ex2_iir_unstable_accumulator_tb.vhd"
     ],
     "top": "iir_unstable_accumulator_tb",
     "snapshot": "unstable_sim"
   },
-  "coursework_m08": {
+  "coursework_m12": {
     "module": "08",
-    "label": "Module 8 coursework",
+    "label": "Module 12 coursework",
     "files": [
-      "modules/08-iir-filters/coursework/coursework_skeleton.vhd",
-      "modules/08-iir-filters/coursework/coursework_tb.vhd"
+      "modules/12-iir-filters/coursework/coursework_skeleton.vhd",
+      "modules/12-iir-filters/coursework/coursework_tb.vhd"
     ],
     "top": "iir_accum_saturate_tb",
     "snapshot": "iir_sat_sim"
   },
-  "coursework_m09": {
+  "coursework_m13": {
     "module": "09",
-    "label": "Module 9 coursework",
+    "label": "Module 13 coursework",
     "files": [
-      "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
-      "modules/09-cic-filters/coursework/coursework_tb.vhd"
+      "modules/13-cic-filters/coursework/coursework_skeleton.vhd",
+      "modules/13-cic-filters/coursework/coursework_tb.vhd"
     ],
     "top": "cic_decimator_tb",
     "snapshot": "cic_sim"
   },
-  "stim_m09": {
+  "stim_m13": {
     "module": "09",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
-      "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
-      "modules/09-cic-filters/generated/cic_stim_tb.vhd"
+      "modules/13-cic-filters/coursework/coursework_skeleton.vhd",
+      "modules/13-cic-filters/generated/cic_stim_tb.vhd"
     ],
     "top": "cic_stim_tb",
     "snapshot": "cic_stim_sim"
@@ -224,8 +224,8 @@
     "module": "10",
     "label": "ex1 cordic stage",
     "files": [
-      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
-      "modules/10-cordic-fft/examples/ex1_cordic_stage_tb.vhd"
+      "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/14-cordic-fft/examples/ex1_cordic_stage_tb.vhd"
     ],
     "top": "cordic_stage_tb",
     "snapshot": "cordic1_sim"
@@ -234,20 +234,20 @@
     "module": "10",
     "label": "ex2 cordic 2stage",
     "files": [
-      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
-      "modules/10-cordic-fft/examples/ex2_cordic_2stage.vhd",
-      "modules/10-cordic-fft/examples/ex2_cordic_2stage_tb.vhd"
+      "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/14-cordic-fft/examples/ex2_cordic_2stage.vhd",
+      "modules/14-cordic-fft/examples/ex2_cordic_2stage_tb.vhd"
     ],
     "top": "cordic_2stage_tb",
     "snapshot": "cordic2_sim"
   },
-  "coursework_m10": {
+  "coursework_m14": {
     "module": "10",
-    "label": "Module 10 coursework",
+    "label": "Module 14 coursework",
     "files": [
-      "modules/10-cordic-fft/examples/ex1_cordic_stage.vhd",
-      "modules/10-cordic-fft/coursework/coursework_skeleton.vhd",
-      "modules/10-cordic-fft/coursework/coursework_tb.vhd"
+      "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd",
+      "modules/14-cordic-fft/coursework/coursework_skeleton.vhd",
+      "modules/14-cordic-fft/coursework/coursework_tb.vhd"
     ],
     "top": "cordic_3stage_tb",
     "snapshot": "cordic3_sim"
@@ -256,8 +256,8 @@
     "module": "11",
     "label": "ex1 sync 2ff",
     "files": [
-      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
-      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff_tb.vhd"
+      "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
+      "modules/22-clock-domain-crossing/examples/ex1_sync_2ff_tb.vhd"
     ],
     "top": "sync_2ff_tb",
     "snapshot": "sync2ff_sim"
@@ -266,19 +266,19 @@
     "module": "11",
     "label": "ex2 pulse sync",
     "files": [
-      "modules/11-clock-domain-crossing/examples/ex2_pulse_sync.vhd",
-      "modules/11-clock-domain-crossing/examples/ex2_pulse_sync_tb.vhd"
+      "modules/22-clock-domain-crossing/examples/ex2_pulse_sync.vhd",
+      "modules/22-clock-domain-crossing/examples/ex2_pulse_sync_tb.vhd"
     ],
     "top": "pulse_sync_tb",
     "snapshot": "pulsesync_sim"
   },
-  "coursework_m11": {
+  "coursework_m22": {
     "module": "11",
-    "label": "Module 11 coursework",
+    "label": "Module 22 coursework",
     "files": [
-      "modules/11-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
-      "modules/11-clock-domain-crossing/coursework/coursework_skeleton.vhd",
-      "modules/11-clock-domain-crossing/coursework/coursework_tb.vhd"
+      "modules/22-clock-domain-crossing/examples/ex1_sync_2ff.vhd",
+      "modules/22-clock-domain-crossing/coursework/coursework_skeleton.vhd",
+      "modules/22-clock-domain-crossing/coursework/coursework_tb.vhd"
     ],
     "top": "req_ack_handshake_tb",
     "snapshot": "reqack_sim"
@@ -287,20 +287,20 @@
     "module": "12",
     "label": "ex1 axis source",
     "files": [
-      "modules/12-axi4-stream/examples/ex1_axis_counter_source.vhd",
-      "modules/12-axi4-stream/examples/ex1_axis_counter_source_tb.vhd"
+      "modules/23-axi4-stream/examples/ex1_axis_counter_source.vhd",
+      "modules/23-axi4-stream/examples/ex1_axis_counter_source_tb.vhd"
     ],
     "top": "axis_counter_source_tb",
     "snapshot": "axis_source_sim"
   },
-  "coursework_m12": {
+  "coursework_m23": {
     "module": "12",
-    "label": "Module 12 coursework",
+    "label": "Module 23 coursework",
     "files": [
-      "modules/12-axi4-stream/examples/ex1_axis_counter_source.vhd",
-      "modules/12-axi4-stream/examples/ex2_axis_sink_accumulate.vhd",
-      "modules/12-axi4-stream/coursework/coursework_skeleton.vhd",
-      "modules/12-axi4-stream/coursework/coursework_tb.vhd"
+      "modules/23-axi4-stream/examples/ex1_axis_counter_source.vhd",
+      "modules/23-axi4-stream/examples/ex2_axis_sink_accumulate.vhd",
+      "modules/23-axi4-stream/coursework/coursework_skeleton.vhd",
+      "modules/23-axi4-stream/coursework/coursework_tb.vhd"
     ],
     "top": "axis_pipeline_coursework_tb",
     "snapshot": "axis_pipeline_sim"
@@ -309,8 +309,8 @@
     "module": "13",
     "label": "ex1 dds sine",
     "files": [
-      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
-      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen_tb.vhd"
+      "modules/24-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
+      "modules/24-stimulus-generation/examples/ex1_dds_sine_gen_tb.vhd"
     ],
     "top": "dds_sine_gen_tb",
     "snapshot": "dds_sim"
@@ -319,20 +319,20 @@
     "module": "13",
     "label": "ex2 lfsr4",
     "files": [
-      "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd",
-      "modules/13-stimulus-generation/examples/ex2_lfsr4_tb.vhd"
+      "modules/24-stimulus-generation/examples/ex2_lfsr4.vhd",
+      "modules/24-stimulus-generation/examples/ex2_lfsr4_tb.vhd"
     ],
     "top": "lfsr4_tb",
     "snapshot": "lfsr_sim"
   },
-  "coursework_m13": {
+  "coursework_m24": {
     "module": "13",
-    "label": "Module 13 coursework",
+    "label": "Module 24 coursework",
     "files": [
-      "modules/13-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
-      "modules/13-stimulus-generation/examples/ex2_lfsr4.vhd",
-      "modules/13-stimulus-generation/coursework/coursework_skeleton.vhd",
-      "modules/13-stimulus-generation/coursework/coursework_tb.vhd"
+      "modules/24-stimulus-generation/examples/ex1_dds_sine_gen.vhd",
+      "modules/24-stimulus-generation/examples/ex2_lfsr4.vhd",
+      "modules/24-stimulus-generation/coursework/coursework_skeleton.vhd",
+      "modules/24-stimulus-generation/coursework/coursework_tb.vhd"
     ],
     "top": "noisy_sine_gen_tb",
     "snapshot": "noisy_sine_sim"
@@ -341,20 +341,20 @@
     "module": "14",
     "label": "ex1 qpsk mapper",
     "files": [
-      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
-      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper_tb.vhd"
+      "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
+      "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper_tb.vhd"
     ],
     "top": "qpsk_symbol_mapper_tb",
     "snapshot": "qpsk_mapper_sim"
   },
-  "coursework_m14": {
+  "coursework_m25": {
     "module": "14",
-    "label": "Module 14 coursework",
+    "label": "Module 25 coursework",
     "files": [
-      "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
-      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
-      "modules/14-qpsk-modulation/coursework/coursework_skeleton.vhd",
-      "modules/14-qpsk-modulation/coursework/coursework_tb.vhd"
+      "modules/25-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd",
+      "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/25-qpsk-modulation/coursework/coursework_skeleton.vhd",
+      "modules/25-qpsk-modulation/coursework/coursework_tb.vhd"
     ],
     "top": "qpsk_baseband_tb",
     "snapshot": "qpsk_baseband_sim"
@@ -363,8 +363,8 @@
     "module": "15",
     "label": "ex1 shared mult",
     "files": [
-      "modules/15-resource-shared-filter/examples/ex1_shared_multiplier.vhd",
-      "modules/15-resource-shared-filter/examples/ex1_shared_multiplier_tb.vhd"
+      "modules/32-resource-shared-filter/examples/ex1_shared_multiplier.vhd",
+      "modules/32-resource-shared-filter/examples/ex1_shared_multiplier_tb.vhd"
     ],
     "top": "shared_multiplier_tb",
     "snapshot": "shared_mult_sim"
@@ -373,18 +373,18 @@
     "module": "15",
     "label": "ex2 step sequencer",
     "files": [
-      "modules/15-resource-shared-filter/examples/ex2_step_sequencer.vhd",
-      "modules/15-resource-shared-filter/examples/ex2_step_sequencer_tb.vhd"
+      "modules/32-resource-shared-filter/examples/ex2_step_sequencer.vhd",
+      "modules/32-resource-shared-filter/examples/ex2_step_sequencer_tb.vhd"
     ],
     "top": "step_sequencer_tb",
     "snapshot": "sequencer_sim"
   },
-  "coursework_m15": {
+  "coursework_m32": {
     "module": "15",
-    "label": "Module 15 coursework",
+    "label": "Module 32 coursework",
     "files": [
-      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
-      "modules/15-resource-shared-filter/coursework/coursework_tb.vhd"
+      "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/32-resource-shared-filter/coursework/coursework_tb.vhd"
     ],
     "top": "fsm_shared_mac_filter_tb",
     "snapshot": "shared_filter_sim"
@@ -393,21 +393,21 @@
     "module": "15",
     "label": "ex3 streaming wrapper",
     "files": [
-      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
-      "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd",
-      "modules/15-resource-shared-filter/bonus/shared_fir_stream_tb.vhd"
+      "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/32-resource-shared-filter/bonus/shared_fir_stream.vhd",
+      "modules/32-resource-shared-filter/bonus/shared_fir_stream_tb.vhd"
     ],
     "top": "shared_fir_stream_tb",
     "snapshot": "shared_stream_sim"
   },
-  "stim_m15": {
+  "stim_m32": {
     "module": "15",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
-      "modules/15-resource-shared-filter/coursework/coursework_skeleton.vhd",
-      "modules/15-resource-shared-filter/bonus/shared_fir_stream.vhd",
-      "modules/15-resource-shared-filter/generated/shared_stim_tb.vhd"
+      "modules/32-resource-shared-filter/coursework/coursework_skeleton.vhd",
+      "modules/32-resource-shared-filter/bonus/shared_fir_stream.vhd",
+      "modules/32-resource-shared-filter/generated/shared_stim_tb.vhd"
     ],
     "top": "shared_stim_tb",
     "snapshot": "shared_stim_sim"
@@ -416,8 +416,8 @@
     "module": "16",
     "label": "ex1 uart tx",
     "files": [
-      "modules/16-uart-communication/examples/ex1_uart_tx.vhd",
-      "modules/16-uart-communication/examples/ex1_uart_tx_tb.vhd"
+      "modules/26-uart-communication/examples/ex1_uart_tx.vhd",
+      "modules/26-uart-communication/examples/ex1_uart_tx_tb.vhd"
     ],
     "top": "uart_tx_tb",
     "snapshot": "uart_tx_sim"
@@ -426,20 +426,20 @@
     "module": "16",
     "label": "ex2 uart rx",
     "files": [
-      "modules/16-uart-communication/examples/ex2_uart_rx.vhd",
-      "modules/16-uart-communication/examples/ex2_uart_rx_tb.vhd"
+      "modules/26-uart-communication/examples/ex2_uart_rx.vhd",
+      "modules/26-uart-communication/examples/ex2_uart_rx_tb.vhd"
     ],
     "top": "uart_rx_tb",
     "snapshot": "uart_rx_sim"
   },
-  "coursework_m16": {
+  "coursework_m26": {
     "module": "16",
-    "label": "Module 16 coursework",
+    "label": "Module 26 coursework",
     "files": [
-      "modules/16-uart-communication/examples/ex1_uart_tx.vhd",
-      "modules/16-uart-communication/examples/ex2_uart_rx.vhd",
-      "modules/16-uart-communication/coursework/coursework_skeleton.vhd",
-      "modules/16-uart-communication/coursework/coursework_tb.vhd"
+      "modules/26-uart-communication/examples/ex1_uart_tx.vhd",
+      "modules/26-uart-communication/examples/ex2_uart_rx.vhd",
+      "modules/26-uart-communication/coursework/coursework_skeleton.vhd",
+      "modules/26-uart-communication/coursework/coursework_tb.vhd"
     ],
     "top": "uart_loopback_coursework_tb",
     "snapshot": "uart_loopback_sim"
@@ -448,8 +448,8 @@
     "module": "17",
     "label": "ex1 gpio port",
     "files": [
-      "modules/17-gpio-interfacing/examples/ex1_gpio_port.vhd",
-      "modules/17-gpio-interfacing/examples/ex1_gpio_port_tb.vhd"
+      "modules/27-gpio-interfacing/examples/ex1_gpio_port.vhd",
+      "modules/27-gpio-interfacing/examples/ex1_gpio_port_tb.vhd"
     ],
     "top": "gpio_port_tb",
     "snapshot": "gpio_port_sim"
@@ -458,19 +458,19 @@
     "module": "17",
     "label": "ex2 debounce",
     "files": [
-      "modules/17-gpio-interfacing/examples/ex2_debounce.vhd",
-      "modules/17-gpio-interfacing/examples/ex2_debounce_tb.vhd"
+      "modules/27-gpio-interfacing/examples/ex2_debounce.vhd",
+      "modules/27-gpio-interfacing/examples/ex2_debounce_tb.vhd"
     ],
     "top": "debounce_tb",
     "snapshot": "debounce_sim"
   },
-  "coursework_m17": {
+  "coursework_m27": {
     "module": "17",
-    "label": "Module 17 coursework",
+    "label": "Module 27 coursework",
     "files": [
-      "modules/17-gpio-interfacing/examples/ex2_debounce.vhd",
-      "modules/17-gpio-interfacing/coursework/coursework_skeleton.vhd",
-      "modules/17-gpio-interfacing/coursework/coursework_tb.vhd"
+      "modules/27-gpio-interfacing/examples/ex2_debounce.vhd",
+      "modules/27-gpio-interfacing/coursework/coursework_skeleton.vhd",
+      "modules/27-gpio-interfacing/coursework/coursework_tb.vhd"
     ],
     "top": "button_toggle_coursework_tb",
     "snapshot": "button_toggle_sim"
@@ -479,8 +479,8 @@
     "module": "18",
     "label": "ex1 spi master",
     "files": [
-      "modules/18-spi-communication/examples/ex1_spi_master.vhd",
-      "modules/18-spi-communication/examples/ex1_spi_master_tb.vhd"
+      "modules/28-spi-communication/examples/ex1_spi_master.vhd",
+      "modules/28-spi-communication/examples/ex1_spi_master_tb.vhd"
     ],
     "top": "spi_master_tb",
     "snapshot": "spi_master_sim"
@@ -489,20 +489,20 @@
     "module": "18",
     "label": "ex2 spi slave loopback",
     "files": [
-      "modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd",
-      "modules/18-spi-communication/examples/ex2_spi_slave_loopback_tb.vhd"
+      "modules/28-spi-communication/examples/ex2_spi_slave_loopback.vhd",
+      "modules/28-spi-communication/examples/ex2_spi_slave_loopback_tb.vhd"
     ],
     "top": "spi_slave_loopback_tb",
     "snapshot": "spi_slave_sim"
   },
-  "coursework_m18": {
+  "coursework_m28": {
     "module": "18",
-    "label": "Module 18 coursework",
+    "label": "Module 28 coursework",
     "files": [
-      "modules/18-spi-communication/examples/ex1_spi_master.vhd",
-      "modules/18-spi-communication/examples/ex2_spi_slave_loopback.vhd",
-      "modules/18-spi-communication/coursework/coursework_skeleton.vhd",
-      "modules/18-spi-communication/coursework/coursework_tb.vhd"
+      "modules/28-spi-communication/examples/ex1_spi_master.vhd",
+      "modules/28-spi-communication/examples/ex2_spi_slave_loopback.vhd",
+      "modules/28-spi-communication/coursework/coursework_skeleton.vhd",
+      "modules/28-spi-communication/coursework/coursework_tb.vhd"
     ],
     "top": "spi_loopback_coursework_tb",
     "snapshot": "spi_loopback_sim"
@@ -511,8 +511,8 @@
     "module": "19",
     "label": "ex1 i2c start stop gen",
     "files": [
-      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
-      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen_tb.vhd"
+      "modules/29-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
+      "modules/29-i2c-communication/examples/ex1_i2c_start_stop_gen_tb.vhd"
     ],
     "top": "i2c_start_stop_gen_tb",
     "snapshot": "i2c_ss_sim"
@@ -521,20 +521,20 @@
     "module": "19",
     "label": "ex2 i2c byte shift",
     "files": [
-      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
-      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift_tb.vhd"
+      "modules/29-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
+      "modules/29-i2c-communication/examples/ex2_i2c_byte_shift_tb.vhd"
     ],
     "top": "i2c_byte_shift_tb",
     "snapshot": "i2c_byte_sim"
   },
-  "coursework_m19": {
+  "coursework_m29": {
     "module": "19",
-    "label": "Module 19 coursework",
+    "label": "Module 29 coursework",
     "files": [
-      "modules/19-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
-      "modules/19-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
-      "modules/19-i2c-communication/coursework/coursework_skeleton.vhd",
-      "modules/19-i2c-communication/coursework/coursework_tb.vhd"
+      "modules/29-i2c-communication/examples/ex1_i2c_start_stop_gen.vhd",
+      "modules/29-i2c-communication/examples/ex2_i2c_byte_shift.vhd",
+      "modules/29-i2c-communication/coursework/coursework_skeleton.vhd",
+      "modules/29-i2c-communication/coursework/coursework_tb.vhd"
     ],
     "top": "i2c_transaction_coursework_tb",
     "snapshot": "i2c_transaction_sim"
@@ -543,8 +543,8 @@
     "module": "20",
     "label": "ex1 pwm basic",
     "files": [
-      "modules/20-pwm-generation/examples/ex1_pwm_basic.vhd",
-      "modules/20-pwm-generation/examples/ex1_pwm_basic_tb.vhd"
+      "modules/30-pwm-generation/examples/ex1_pwm_basic.vhd",
+      "modules/30-pwm-generation/examples/ex1_pwm_basic_tb.vhd"
     ],
     "top": "pwm_basic_tb",
     "snapshot": "pwm_basic_sim"
@@ -553,41 +553,41 @@
     "module": "20",
     "label": "ex2 pwm glitchless",
     "files": [
-      "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd",
-      "modules/20-pwm-generation/examples/ex2_pwm_glitchless_tb.vhd"
+      "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd",
+      "modules/30-pwm-generation/examples/ex2_pwm_glitchless_tb.vhd"
     ],
     "top": "pwm_glitchless_tb",
     "snapshot": "pwm_glitchless_sim"
   },
-  "coursework_m20": {
+  "coursework_m30": {
     "module": "20",
-    "label": "Module 20 coursework",
+    "label": "Module 30 coursework",
     "files": [
-      "modules/20-pwm-generation/examples/ex2_pwm_glitchless.vhd",
-      "modules/20-pwm-generation/coursework/coursework_skeleton.vhd",
-      "modules/20-pwm-generation/coursework/coursework_tb.vhd"
+      "modules/30-pwm-generation/examples/ex2_pwm_glitchless.vhd",
+      "modules/30-pwm-generation/coursework/coursework_skeleton.vhd",
+      "modules/30-pwm-generation/coursework/coursework_tb.vhd"
     ],
     "top": "pwm_breathe_coursework_tb",
     "snapshot": "pwm_breathe_sim"
   },
-  "stim_m07": {
+  "stim_m11": {
     "module": "07",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
-      "modules/07-fir-filters/examples/ex2_fir_generic.vhd",
-      "modules/07-fir-filters/generated/fir_stim_tb.vhd"
+      "modules/11-fir-filters/examples/ex2_fir_generic.vhd",
+      "modules/11-fir-filters/generated/fir_stim_tb.vhd"
     ],
     "top": "fir_stim_tb",
     "snapshot": "fir_stim_sim"
   },
-  "stim_m08": {
+  "stim_m12": {
     "module": "08",
     "label": "stimulus sweep (generated)",
     "kind": "stimulus",
     "files": [
-      "modules/08-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
-      "modules/08-iir-filters/generated/iir_stim_tb.vhd"
+      "modules/12-iir-filters/examples/ex1_iir_leaky_integrator.vhd",
+      "modules/12-iir-filters/generated/iir_stim_tb.vhd"
     ],
     "top": "iir_stim_tb",
     "snapshot": "iir_stim_sim"
@@ -596,8 +596,8 @@
     "module": "22",
     "label": "ex1 sync ram",
     "files": [
-      "modules/22-memory-fifos/examples/ex1_sync_ram.vhd",
-      "modules/22-memory-fifos/examples/ex1_sync_ram_tb.vhd"
+      "modules/07-memory-fifos/examples/ex1_sync_ram.vhd",
+      "modules/07-memory-fifos/examples/ex1_sync_ram_tb.vhd"
     ],
     "top": "sync_ram_tb",
     "snapshot": "sync_ram_sim"
@@ -606,18 +606,18 @@
     "module": "22",
     "label": "ex2 sine rom",
     "files": [
-      "modules/22-memory-fifos/examples/ex2_sine_rom.vhd",
-      "modules/22-memory-fifos/examples/ex2_sine_rom_tb.vhd"
+      "modules/07-memory-fifos/examples/ex2_sine_rom.vhd",
+      "modules/07-memory-fifos/examples/ex2_sine_rom_tb.vhd"
     ],
     "top": "sine_rom_tb",
     "snapshot": "sine_rom_sim"
   },
-  "coursework_m22": {
+  "coursework_m07": {
     "module": "22",
     "label": "coursework m22",
     "files": [
-      "modules/22-memory-fifos/coursework/coursework_skeleton.vhd",
-      "modules/22-memory-fifos/coursework/coursework_tb.vhd"
+      "modules/07-memory-fifos/coursework/coursework_skeleton.vhd",
+      "modules/07-memory-fifos/coursework/coursework_tb.vhd"
     ],
     "top": "fifo_tb",
     "snapshot": "fifo_sim"
@@ -626,18 +626,18 @@
     "module": "23",
     "label": "ex1 skid buffer",
     "files": [
-      "modules/23-datapath-control/examples/ex1_skid_buffer.vhd",
-      "modules/23-datapath-control/examples/ex1_skid_buffer_tb.vhd"
+      "modules/08-datapath-control/examples/ex1_skid_buffer.vhd",
+      "modules/08-datapath-control/examples/ex1_skid_buffer_tb.vhd"
     ],
     "top": "skid_buffer_tb",
     "snapshot": "skid_sim"
   },
-  "coursework_m23": {
+  "coursework_m08": {
     "module": "23",
     "label": "coursework m23",
     "files": [
-      "modules/23-datapath-control/coursework/coursework_skeleton.vhd",
-      "modules/23-datapath-control/coursework/coursework_tb.vhd"
+      "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
+      "modules/08-datapath-control/coursework/coursework_tb.vhd"
     ],
     "top": "sum4_tb",
     "snapshot": "sum4_sim"
@@ -646,19 +646,19 @@
     "module": "21",
     "label": "ex1 line buffer",
     "files": [
-      "modules/21-image-processing/examples/ex1_line_buffer.vhd",
-      "modules/21-image-processing/examples/ex1_line_buffer_tb.vhd"
+      "modules/33-image-processing/examples/ex1_line_buffer.vhd",
+      "modules/33-image-processing/examples/ex1_line_buffer_tb.vhd"
     ],
     "top": "line_buffer_tb",
     "snapshot": "linebuf_sim"
   },
-  "coursework_m21": {
+  "coursework_m33": {
     "module": "21",
     "label": "coursework m21",
     "files": [
-      "modules/21-image-processing/examples/ex1_line_buffer.vhd",
-      "modules/21-image-processing/coursework/coursework_skeleton.vhd",
-      "modules/21-image-processing/coursework/coursework_tb.vhd"
+      "modules/33-image-processing/examples/ex1_line_buffer.vhd",
+      "modules/33-image-processing/coursework/coursework_skeleton.vhd",
+      "modules/33-image-processing/coursework/coursework_tb.vhd"
     ],
     "top": "conv3x3_tb",
     "snapshot": "conv3x3_sim"
@@ -667,18 +667,18 @@
     "module": "24",
     "label": "ex1 serialiser",
     "files": [
-      "modules/24-high-speed-io/examples/ex1_serialiser.vhd",
-      "modules/24-high-speed-io/examples/ex1_serialiser_tb.vhd"
+      "modules/31-high-speed-io/examples/ex1_serialiser.vhd",
+      "modules/31-high-speed-io/examples/ex1_serialiser_tb.vhd"
     ],
     "top": "serialiser_tb",
     "snapshot": "ser_sim"
   },
-  "coursework_m24": {
+  "coursework_m31": {
     "module": "24",
     "label": "coursework m24",
     "files": [
-      "modules/24-high-speed-io/coursework/coursework_skeleton.vhd",
-      "modules/24-high-speed-io/coursework/coursework_tb.vhd"
+      "modules/31-high-speed-io/coursework/coursework_skeleton.vhd",
+      "modules/31-high-speed-io/coursework/coursework_tb.vhd"
     ],
     "top": "word_aligner_tb",
     "snapshot": "aligner_sim"
@@ -687,18 +687,18 @@
     "module": "25",
     "label": "ex1 divider",
     "files": [
-      "modules/25-division-sqrt/examples/ex1_divider.vhd",
-      "modules/25-division-sqrt/examples/ex1_divider_tb.vhd"
+      "modules/15-division-sqrt/examples/ex1_divider.vhd",
+      "modules/15-division-sqrt/examples/ex1_divider_tb.vhd"
     ],
     "top": "divider_tb",
     "snapshot": "div_sim"
   },
-  "coursework_m25": {
+  "coursework_m15": {
     "module": "25",
     "label": "coursework m25",
     "files": [
-      "modules/25-division-sqrt/coursework/coursework_skeleton.vhd",
-      "modules/25-division-sqrt/coursework/coursework_tb.vhd"
+      "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
+      "modules/15-division-sqrt/coursework/coursework_tb.vhd"
     ],
     "top": "isqrt_tb",
     "snapshot": "isqrt_sim"
@@ -707,19 +707,19 @@
     "module": "26",
     "label": "ex1 lut4",
     "files": [
-      "modules/26-fpga-architecture/examples/ex1_lut4.vhd",
-      "modules/26-fpga-architecture/examples/ex1_lut4_tb.vhd"
+      "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
+      "modules/01-fpga-architecture/examples/ex1_lut4_tb.vhd"
     ],
     "top": "lut4_tb",
     "snapshot": "lut4_sim"
   },
-  "coursework_m26": {
+  "coursework_m01": {
     "module": "26",
     "label": "coursework m26",
     "files": [
-      "modules/26-fpga-architecture/examples/ex1_lut4.vhd",
-      "modules/26-fpga-architecture/coursework/coursework_skeleton.vhd",
-      "modules/26-fpga-architecture/coursework/coursework_tb.vhd"
+      "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
+      "modules/01-fpga-architecture/coursework/coursework_skeleton.vhd",
+      "modules/01-fpga-architecture/coursework/coursework_tb.vhd"
     ],
     "top": "full_adder_lut_tb",
     "snapshot": "fa_lut_sim"
@@ -728,18 +728,18 @@
     "module": "27",
     "label": "ex1 enabled counter",
     "files": [
-      "modules/27-build-flow/examples/ex1_enabled_counter.vhd",
-      "modules/27-build-flow/examples/ex1_enabled_counter_tb.vhd"
+      "modules/02-build-flow/examples/ex1_enabled_counter.vhd",
+      "modules/02-build-flow/examples/ex1_enabled_counter_tb.vhd"
     ],
     "top": "enabled_counter_tb",
     "snapshot": "enctr_sim"
   },
-  "coursework_m27": {
+  "coursework_m02": {
     "module": "27",
     "label": "coursework m27",
     "files": [
-      "modules/27-build-flow/coursework/coursework_skeleton.vhd",
-      "modules/27-build-flow/coursework/coursework_tb.vhd"
+      "modules/02-build-flow/coursework/coursework_skeleton.vhd",
+      "modules/02-build-flow/coursework/coursework_tb.vhd"
     ],
     "top": "tick_gen_tb",
     "snapshot": "tick_sim"
@@ -748,28 +748,28 @@
     "module": "28",
     "label": "ex1 fft4",
     "files": [
-      "modules/28-fft/examples/ex1_fft4.vhd",
-      "modules/28-fft/examples/ex1_fft4_tb.vhd"
+      "modules/16-fft/examples/ex1_fft4.vhd",
+      "modules/16-fft/examples/ex1_fft4_tb.vhd"
     ],
     "top": "fft4_radix2_tb",
     "snapshot": "fft4_sim"
   },
-  "coursework_m28": {
+  "coursework_m16": {
     "module": "28",
     "label": "coursework m28",
     "files": [
-      "modules/28-fft/coursework/coursework_skeleton.vhd",
-      "modules/28-fft/coursework/coursework_tb.vhd"
+      "modules/16-fft/coursework/coursework_skeleton.vhd",
+      "modules/16-fft/coursework/coursework_tb.vhd"
     ],
     "top": "fft4_stage2_tb",
     "snapshot": "fft4_s2_sim"
   },
-  "coursework2_m28": {
+  "coursework2_m16": {
     "module": "28",
     "label": "coursework2 m28 (bit reversal)",
     "files": [
-      "modules/28-fft/coursework/coursework2_skeleton.vhd",
-      "modules/28-fft/coursework/coursework2_tb.vhd"
+      "modules/16-fft/coursework/coursework2_skeleton.vhd",
+      "modules/16-fft/coursework/coursework2_tb.vhd"
     ],
     "top": "bitrev_addr_tb",
     "snapshot": "bitrev_sim"
@@ -778,58 +778,58 @@
     "module": "29",
     "label": "ex1 twiddle rom",
     "files": [
-      "modules/29-fft-architecture/examples/ex1_twiddle_rom.vhd",
-      "modules/29-fft-architecture/examples/ex1_twiddle_rom_tb.vhd"
+      "modules/17-fft-architecture/examples/ex1_twiddle_rom.vhd",
+      "modules/17-fft-architecture/examples/ex1_twiddle_rom_tb.vhd"
     ],
     "top": "twiddle_rom_tb",
     "snapshot": "twrom_sim"
   },
-  "coursework_m29": {
+  "coursework_m17": {
     "module": "29",
     "label": "coursework m29",
     "files": [
-      "modules/29-fft-architecture/coursework/coursework_skeleton.vhd",
-      "modules/29-fft-architecture/coursework/coursework_tb.vhd"
+      "modules/17-fft-architecture/coursework/coursework_skeleton.vhd",
+      "modules/17-fft-architecture/coursework/coursework_tb.vhd"
     ],
     "top": "cmult3_tb",
     "snapshot": "cmult3_sim"
   },
-  "coursework_m30": {
+  "coursework_m18": {
     "module": "30",
     "label": "coursework m30 (windowing)",
     "files": [
-      "modules/30-fixed-point-fft/coursework/coursework_skeleton.vhd",
-      "modules/30-fixed-point-fft/coursework/coursework_tb.vhd"
+      "modules/18-fixed-point-fft/coursework/coursework_skeleton.vhd",
+      "modules/18-fixed-point-fft/coursework/coursework_tb.vhd"
     ],
     "top": "window_mult_tb",
     "snapshot": "window_sim"
   },
-  "coursework_m31": {
+  "coursework_m19": {
     "module": "31",
     "label": "coursework m31 (filter design)",
     "files": [
-      "modules/31-filter-design/coursework/coursework_skeleton.vhd",
-      "modules/31-filter-design/coursework/coursework_tb.vhd"
+      "modules/19-filter-design/coursework/coursework_skeleton.vhd",
+      "modules/19-filter-design/coursework/coursework_tb.vhd"
     ],
     "top": "lowpass9_tb",
     "snapshot": "lp9_sim"
   },
-  "coursework_m32": {
+  "coursework_m20": {
     "module": "32",
     "label": "coursework m32 (polyphase decimator)",
     "files": [
-      "modules/32-multirate/coursework/coursework_skeleton.vhd",
-      "modules/32-multirate/coursework/coursework_tb.vhd"
+      "modules/20-multirate/coursework/coursework_skeleton.vhd",
+      "modules/20-multirate/coursework/coursework_tb.vhd"
     ],
     "top": "decim2_poly_tb",
     "snapshot": "decim2_sim"
   },
-  "coursework_m33": {
+  "coursework_m21": {
     "module": "33",
     "label": "coursework m33 (Barker correlator)",
     "files": [
-      "modules/33-correlation/coursework/coursework_skeleton.vhd",
-      "modules/33-correlation/coursework/coursework_tb.vhd"
+      "modules/21-correlation/coursework/coursework_skeleton.vhd",
+      "modules/21-correlation/coursework/coursework_tb.vhd"
     ],
     "top": "barker_correlator_tb",
     "snapshot": "barker_sim"

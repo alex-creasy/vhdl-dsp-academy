@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 09 — CIC Filters (Decimation/Interpolation)
+   Module 9 — DSP Foundations & Fixed-Point Representation
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -13,414 +13,598 @@ const M09: ModuleInput = {
   id: "m09",
   index: 9,
   group: "DSP CORE",
-  title: "CIC Filters (Decimation/Interpolation)",
-  tagline: "Rate-change filtering with zero multipliers — and a direct callback to Module 8's 'unstable' accumulator, now used deliberately.",
+  title: "DSP Foundations & Fixed-Point Representation",
+  tagline: "Real DSP theory from the ground up — sampling, convolution, frequency response, the z-transform and stability, then the fixed-point technique everything after this module is built on.",
 
   theory: [
-    { kind: "heading", level: 2, text: "9.1 — What CIC filters are for" },
-    { kind: "prose", html: `<p><strong>Cascaded Integrator-Comb</strong> filters exist for one specific, very common job: changing a
-    signal's sample rate by a large factor — decimation (reducing the rate, e.g. after an oversampling ADC) or
-    interpolation (increasing it, e.g. before a DAC) — as cheaply as possible in hardware. The defining feature:
-    <strong>no multipliers at all</strong>. Just adders, subtractors, and delay registers. For large rate changes
-    (64x, 256x, or more), an equivalent multiplier-based FIR would need an impractically large number of taps — CIC
-    achieves the same job with dramatically less hardware.</p>` },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: DECIMATION AND INTERPOLATION, PLAINLY",
-      html: `<strong>Decimation</strong> just means throwing away samples to lower the sample rate — e.g. keeping only
-      every 4th sample turns a 400kHz stream into 100kHz. <strong>Interpolation</strong> is the reverse: manufacturing
-      extra samples in between existing ones to raise the sample rate. Both show up constantly in real systems: an
-      ADC is often deliberately run much faster than needed (oversampling) because it's easier to filter well at a
-      high rate and then decimate down, and a DAC often needs samples supplied faster than your processing rate, so
-      you interpolate up to it first. This module focuses on decimation; interpolation uses the same
-      integrator/comb building blocks, just in the opposite order around the rate change.`,
+      label: "FOUNDATION — TWO'S COMPLEMENT, EXPLICITLY",
+      html: `Every module since Module 4 has cast values to <code>signed</code> without ever spelling out how negative
+      numbers are actually represented — worth doing once, explicitly, since it underpins everything from here on.
+      <strong>Two's complement</strong> is the standard way binary hardware represents signed integers: for an
+      N-bit value, the most significant bit carries a <em>negative</em> weight instead of a positive one. For 4
+      bits (weights -8, 4, 2, 1 from MSB to LSB): <code>0111</code> = 0+4+2+1 = 7 (the maximum positive value),
+      while <code>1000</code> = -8+0+0+0 = -8 (the minimum, most negative value) — notice the range is asymmetric
+      (-8 to +7, not -7 to +7), a direct consequence of there being no separate "negative zero." A quick trick
+      worth internalizing: to negate a two's complement value, invert every bit and add 1 — e.g. 3 = <code>0011</code>,
+      invert to <code>1100</code>, add 1 to get <code>1101</code> = -8+4+0+1 = -3. This is exactly what
+      <code>numeric_std</code>'s <code>signed</code> type and all the arithmetic operators you've been using
+      (<code>+</code>, <code>-</code>, <code>*</code>) implement automatically — you've been relying on this
+      representation the whole course; now you know precisely what it is.`,
     },
-    { kind: "heading", level: 2, text: "9.2 — The structure: integrators, a rate change, then combs" },
-    { kind: "prose", html: `<p>A CIC filter is <code>N</code> <strong>integrator</strong> stages (running at the high/input rate), followed
-    by the rate change itself, followed by <code>N</code> matching <strong>comb</strong> (differentiator) stages
-    (running at the low/output rate, for decimation). Each integrator is exactly
-    <code>y[n] = y[n-1] + x[n]</code> — literally Module 8's "unstable" accumulator, reused deliberately here. Each
-    comb stage is <code>y[n] = x[n] - x[n-M]</code>, a simple subtraction against a delayed copy.</p>` },
+    { kind: "heading", level: 2, text: "9.1 — Signals: continuous-time vs discrete-time" },
+    { kind: "prose", html: `<p>A real-world quantity varying over time — voltage from a microphone, say — is a <strong>continuous-time
+    signal</strong>, written <code>x(t)</code>: defined at every instant. The moment an ADC samples it, you get a
+    <strong>discrete-time signal</strong>, written <code>x[n]</code>: a sequence of numbers indexed by integer
+    <code>n</code>, with no meaning "between" samples. The gap between samples is the <strong>sampling period</strong>
+    <code>T = 1/fs</code>, where <code>fs</code> is the <strong>sampling rate</strong> (samples per second).</p>
+
+<p>Everything you've built so far in this course lives entirely in the discrete-time world — a VHDL register
+    holds one sample, updated once per clock edge, and that clock edge <em>is</em> your sampling instant. The ADC/DAC
+    boundary (converting real-world continuous signals into the <code>x_in</code> port of one of your entities, or
+    back out again) is real analog hardware outside this course's scope — but everything downstream of that boundary
+    is exactly what you've been designing.</p>` },
+    { kind: "heading", level: 2, text: "9.2 — Sampling and the Nyquist-Shannon theorem" },
+    { kind: "prose", html: `<p>There's a hard mathematical limit on what you can capture by sampling: the <strong>Nyquist-Shannon
+    theorem</strong> states that to faithfully represent a signal, your sampling rate must exceed
+    <strong>twice</strong> the highest frequency present in it — <code>fs &gt; 2·fmax</code>. Below that, information
+    is destroyed permanently, not just degraded.</p>
+
+<p>Here's why: every sampled signal's frequency spectrum consists of the original content centered at 0 Hz, plus
+    exact mirror-image copies repeating every <code>fs</code> — a direct mathematical consequence of sampling, not a
+    design choice. If the signal's content extends above <code>fs/2</code> (the <strong>Nyquist frequency</strong>),
+    the original spectrum and its first copy overlap. Once overlapped, that energy is mathematically
+    indistinguishable from real lower-frequency content — this is <strong>aliasing</strong>, and no filter applied
+    afterward can undo it, because the information genuinely no longer exists separately.</p>` },
+    { kind: "figure", svg: `<div style="margin:20px 0; background:var(--bg-panel); border:1px solid var(--grid-line); border-radius:6px; padding:16px;">
+      <svg width="100%" viewBox="0 0 800 470" style="display:block;">
+        <text x="40" y="28" fill="#E6EDF0" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="600">SAMPLED ABOVE NYQUIST — spectral copies stay separated</text>
+        <line x1="40" y1="170" x2="760" y2="170" stroke="#7C8A91" stroke-width="1"/>
+        <text x="760" y="188" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="end">frequency</text>
+        <path d="M 90 170 Q 150 90 210 170" fill="none" stroke="#39FF9F" stroke-width="2"/>
+        <text x="150" y="192" fill="#39FF9F" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">signal</text>
+        <path d="M 420 170 Q 480 120 540 170" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.7"/>
+        <text x="480" y="112" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">copy at fs</text>
+        <path d="M 660 170 Q 715 130 760 170" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.4"/>
+        <line x1="315" y1="75" x2="315" y2="170" stroke="#4FB8FF" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="315" y="65" fill="#4FB8FF" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">fs/2 — clear gap</text>
+
+        <text x="40" y="250" fill="#E6EDF0" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="600">SAMPLED BELOW NYQUIST — aliasing occurs</text>
+        <line x1="40" y1="390" x2="760" y2="390" stroke="#7C8A91" stroke-width="1"/>
+        <text x="760" y="408" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="end">frequency</text>
+        <path d="M 90 390 Q 170 280 250 390" fill="none" stroke="#FFB454" stroke-width="2"/>
+        <text x="140" y="412" fill="#FFB454" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">signal</text>
+        <path d="M 200 390 Q 280 300 360 390" fill="none" stroke="#7C8A91" stroke-width="1.5" opacity="0.7"/>
+        <rect x="200" y="330" width="50" height="60" fill="#FF6B6B" opacity="0.22"/>
+        <text x="225" y="322" fill="#FF6B6B" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">overlap</text>
+        <line x1="225" y1="290" x2="225" y2="390" stroke="#4FB8FF" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="225" y="280" fill="#4FB8FF" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">fs/2</text>
+
+        <text x="400" y="440" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">Once overlapped, energy above fs/2 is mathematically indistinguishable</text>
+        <text x="400" y="458" fill="#7C8A91" font-family="'JetBrains Mono',monospace" font-size="11" text-anchor="middle">from real content below it — no filter can undo this afterward.</text>
+      </svg>
+    </div>` },
+    { kind: "prose", html: `<p>This is exactly why every real ADC sits behind an <strong>anti-aliasing filter</strong> (an analog lowpass
+    removing everything above <code>fs/2</code> before sampling even happens) — and it's the precise, practical
+    reason Module 13's CIC decimator matters: dropping the sample rate by a factor of 4 also drops the new Nyquist
+    frequency by 4, so without the comb stages filtering first, decimation itself would introduce aliasing.</p>` },
+    { kind: "heading", level: 2, text: "9.3 — LTI systems and convolution" },
+    { kind: "prose", html: `<p>Every filter in this course (and almost every filter you'll ever build) is a <strong>Linear Time-Invariant
+    (LTI)</strong> system. Both properties are worth stating precisely, since together they're what makes the whole
+    rest of this theory possible:</p>
+
+<ul>
+      <li><strong>Linearity</strong>: scaling or summing inputs scales or sums outputs the same way — if input
+      <code>x1[n]</code> produces <code>y1[n]</code> and <code>x2[n]</code> produces <code>y2[n]</code>, then
+      <code>a·x1[n] + b·x2[n]</code> produces <code>a·y1[n] + b·y2[n]</code>.</li>
+      <li><strong>Time-invariance</strong>: shifting the input in time shifts the output the same way, with no other
+      change — the system behaves identically regardless of when you apply the input.</li>
+    </ul>
+
+<p>Here's why this matters so much: any discrete-time signal can be decomposed into a sum of scaled, shifted
+    impulses — <code>x[n] = Σ x[k]·δ[n-k]</code>, where <code>δ</code> is a single unit impulse. By linearity, the
+    output is the same sum of scaled, shifted copies of the system's response to a single impulse (its
+    <strong>impulse response</strong>, <code>h[n]</code>). That sum has a name:</p>` },
     {
-      kind: "callout",
-      tone: "note",
-      label: "THE MODULE 8 CALLBACK, MADE PRECISE",
-      html: `An individual integrator stage genuinely is unbounded on its own, exactly like Module 8's cautionary example —
-      but a CIC filter always pairs every integrator with a matching comb stage after the rate change, which brings
-      the growth back down. The overall cascade is a proper, bounded, stable filter, even though its individual
-      pieces look exactly like the "don't do this alone" example from last module. Context matters: the same
-      building block is dangerous in isolation and perfectly fine as part of a complete, balanced structure.`,
+      kind: "code",
+      name: "convolution.txt",
+      lang: "vhdl",
+      source: `y[n] = Σ x[k]·h[n-k]   (equivalently:  y[n] = Σ h[k]·x[n-k])
+        k                                       k`,
     },
-    { kind: "heading", level: 2, text: "9.3 — Decimation: keeping only every R'th sample" },
-    { kind: "prose", html: `<p>Decimating by a factor <code>R</code> means discarding all but every <code>R</code>'th sample — in hardware,
-    a simple counter (Module 2's familiar pattern) that produces a single-cycle pulse every <code>R</code> cycles,
-    used to gate whether the comb stage actually updates this cycle. This is also where this module reuses Module
-    6's <code>valid</code> convention again: the comb stage's output is only meaningful on the cycles that pulse
-    fires, so a <code>valid_out</code> signal — high exactly on those cycles — tells downstream logic when to
-    actually pay attention.</p>` },
+    { kind: "prose", html: `<p>This is <strong>convolution</strong> — and it's exactly Module 11's FIR equation. It isn't a coincidence or an
+    approximation; convolution is the <em>mathematically inevitable</em> consequence of any system being linear and
+    time-invariant. This is also precisely why Module 11's testbenches could verify a filter by feeding it a single
+    impulse and reading out the coefficients directly — the impulse response <em>is</em> the coefficient sequence,
+    by definition, for a FIR filter.</p>` },
+    { kind: "heading", level: 2, text: "9.4 — Frequency response: what a filter actually does to a signal" },
+    { kind: "prose", html: `<p>LTI systems have a remarkable property: feed one a pure sinusoid at some frequency, and the output is a
+    sinusoid at <em>exactly the same frequency</em> — only scaled in amplitude and shifted in phase, never distorted
+    into a different shape or frequency. (Sinusoids are the <strong>eigenfunctions</strong> of LTI systems, if you
+    want the formal name for this — every frequency component passes through independently, unaffected by any other
+    frequency present.) This is what makes "frequency response" a meaningful, well-defined concept at all: a filter
+    can be fully characterized by how much it scales and phase-shifts every possible input frequency.</p>
+
+<p>The <strong>frequency response</strong> <code>H(e^jω)</code> — a complex-valued function of frequency
+    <code>ω</code> — captures both pieces at once: its magnitude <code>|H(e^jω)|</code> is the <strong>gain</strong>
+    at that frequency (how much bigger or smaller the output is), and its angle is the <strong>phase shift</strong>.
+    A lowpass filter has <code>|H|</code> near 1 for low frequencies and near 0 for high ones; Module 11's
+    <code>[1,2,1]</code> kernel is exactly this shape. Plotting <code>|H(e^jω)|</code> against <code>ω</code> is
+    literally "what does this filter do" made visual — this is what filter design tools show you, and it's the
+    formal object behind every "lowpass/highpass/bandpass" description you'll ever read.</p>` },
+    { kind: "heading", level: 2, text: "9.5 — The z-transform, transfer functions, poles, and zeros" },
+    { kind: "prose", html: `<p>The <strong>z-transform</strong> generalizes frequency response into a tool for actually analyzing a filter's
+    structure. For a sequence <code>x[n]</code>, its z-transform is
+    <code>X(z) = Σ x[n]·z⁻ⁿ</code>, where <code>z</code> is a complex variable. Any LTI system's difference equation
+    (its VHDL update rule, essentially) can be rewritten as a <strong>transfer function</strong>
+    <code>H(z) = Y(z)/X(z)</code> — a ratio of polynomials in <code>z</code>. For a general IIR filter (Module 12's
+    equation):</p>` },
     {
-      kind: "viz",
-      viz: "cicDecimate",
-      config: {},
-      title: "ANIMATED — DECIMATE BY 4, WITH THE BOXCAR CHECK",
-      caption: "Input arrives every cycle; valid_out only pulses once every R=4. Watch the integrator climb without bound (Module 8's 'unstable' accumulator, deliberately) while the comb stage subtracts it back down — and notice each output is just the plain sum of the last 4 inputs.",
+      kind: "code",
+      name: "transfer_function.txt",
+      lang: "vhdl",
+      source: `H(z) = (b0 + b1·z⁻¹ + b2·z⁻² + ...) / (1 + a1·z⁻¹ + a2·z⁻² + ...)`,
     },
-    { kind: "heading", level: 2, text: "9.4 — A useful shortcut for verification: the boxcar equivalence" },
-    { kind: "prose", html: `<p>A single-stage (N=1) CIC decimator is mathematically identical to a simple <code>R</code>-point "boxcar"
-    sum — each output equals the plain sum of the <code>R</code> input samples since the last output. This isn't
-    just a curiosity: it gives you (and this module's testbenches) an independent way to check a CIC decimator's
-    correctness without tracing every integrator/comb register by hand — just sum groups of <code>R</code> inputs
-    and compare.</p>` },
-    { kind: "heading", level: 2, text: "9.5 — Bit growth in a CIC filter" },
-    { kind: "prose", html: `<p>Because integrators accumulate without individually bounding themselves, CIC register widths need real
-    headroom — the standard reference (Hogenauer's classic analysis) gives an exact formula,
-    <code>N * log2(R * M)</code> extra bits beyond the input width. This module's examples use generously wide
-    accumulators rather than computing that tight bound precisely — the same "safety over tightness where exact
-    verification is hard" choice made in Module 7's FIR width formula.</p>` },
-    {
-      kind: "callout",
-      tone: "stretch",
-      label: "GOING FURTHER — PASSBAND DROOP AND COMPENSATION",
-      html: `A CIC filter's frequency response isn't flat across its passband — it has a characteristic <code>sinc^N</code>
-      shape that droops noticeably as you approach the edge of the band you actually care about, worse for higher
-      <code>N</code> (more stages) and higher decimation ratios. Real designs typically follow a CIC decimator with
-      a small compensation FIR filter — a short filter (reusing Module 7's structure directly) whose response is
-      shaped to be the inverse of the droop, flattening the combined passband back out. Worth knowing this exists as
-      a standard pairing (CIC for the heavy rate change, a short FIR for cleanup) even though this module's
-      coursework stops at the bare CIC stage itself.`,
-    },
-    { kind: "heading", level: 2, text: "9.6 \u2014 Sizing the integrators, exactly" },
-    {
-      kind: "prose",
-      html: `<p>Section 9.5 gives Hogenauer's formula and this module's examples then use "generously wide"
-      accumulators instead. Worth being precise, because the consequence of getting it wrong is unusual.</p>
-      <p>A CIC's integrators have no leak. They accumulate without bound, and the only reason the design works is
-      that the comb stages subtract off what the integrators added \u2014 <em>provided the arithmetic wraps rather
-      than saturates</em>.</p>
-      <p>Which is the most counter-intuitive thing about a CIC: overflow is not merely tolerated, it is
-      <strong>required</strong>. Two's complement wraparound is exactly the modular arithmetic that makes
-      integrator-then-comb cancel. Put a saturating adder in an integrator \u2014 Module 5's coursework, applied
-      with the best of intentions \u2014 and the filter stops working.</p>
-      <p>The width is not a guess either. An <code>N</code>-stage CIC decimating by <code>R</code> has a gain of
-      <code>R^N</code>, so it needs <code>N&middot;log2(R)</code> extra bits:</p>
-      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px">
-        <tr style="color:var(--text-dim);text-align:left">
-          <th style="padding:4px 8px">stages</th><th style="padding:4px 8px">rate</th>
-          <th style="padding:4px 8px">gain</th><th style="padding:4px 8px">extra bits</th></tr>
-        <tr><td style="padding:4px 8px">1</td><td>4</td><td>4</td><td>2</td></tr>
-        <tr><td style="padding:4px 8px">1</td><td>8</td><td>8</td><td>3</td></tr>
-        <tr><td style="padding:4px 8px">2</td><td>8</td><td>64</td><td>6</td></tr>
-        <tr><td style="padding:4px 8px">3</td><td>32</td><td>32,768</td><td>15</td></tr>
-        <tr><td style="padding:4px 8px">4</td><td>64</td><td>16,777,216</td><td>24</td></tr>
-      </table>`,
-    },
+    { kind: "prose", html: `<p>The roots of the numerator are the filter's <strong>zeros</strong> (frequencies where the output goes
+    exactly to zero); the roots of the denominator are its <strong>poles</strong>. Poles and zeros between them
+    entirely determine a filter's behavior — this is the actual mathematical object underneath every "1st-order",
+    "2nd-order (biquad)", "pole", and "zero" term you'll encounter in DSP.</p>
+
+<p>Crucially, setting <code>z = e^jω</code> (walking around the <strong>unit circle</strong> in the complex
+    plane) turns the z-transform back into the frequency response from section 9.4 — <code>H(e^jω)</code> is just
+    <code>H(z)</code> evaluated on that circle. A pole sitting close to the unit circle at some angle produces a
+    sharp peak in the frequency response near that corresponding frequency; a zero close to the unit circle produces
+    a sharp dip. This is the deep reason IIR filters can achieve sharp frequency responses with so few coefficients
+    (Module 12, section 12.2) — a pole placed precisely can do a lot of frequency-shaping work that would take many,
+    many FIR taps to approximate.</p>` },
+    { kind: "heading", level: 2, text: "9.6 — Stability: the unit circle criterion, made concrete" },
+    { kind: "prose", html: `<p>A causal, discrete-time LTI system is stable if and only if <strong>every pole lies strictly inside the unit
+    circle</strong> — that is, every pole's magnitude <code>|pole| &lt; 1</code>. This is the precise, formal version
+    of Module 12's stability discussion, and it's worth working through your own two Module 12 examples against it
+    directly:</p>
+
+<p><strong>The leaky integrator</strong> (<code>y[n] = y[n-1] + (x[n]-y[n-1])·2⁻ᴷ</code>) rearranges to
+    <code>y[n] = (1-2⁻ᴷ)·y[n-1] + 2⁻ᴷ·x[n]</code>, giving transfer function
+    <code>H(z) = 2⁻ᴷ / (1 - (1-2⁻ᴷ)·z⁻¹)</code> — a single pole at <code>z = 1-2⁻ᴷ</code>. For any
+    <code>K ≥ 1</code>, that's strictly less than 1 in magnitude: <strong>inside</strong> the unit circle. Stable,
+    exactly as the testbench demonstrated by converging.</p>
+
+<p><strong>The unstable accumulator</strong> (<code>y[n] = y[n-1] + x[n]</code>) has transfer function
+    <code>H(z) = 1/(1-z⁻¹)</code> — a single pole at <code>z = 1</code>, sitting <strong>exactly on</strong> the
+    unit circle. This is the marginal case: not technically diverging to infinity for a bounded input the way a pole
+    outside the circle would, but never settling either — precisely the unbounded growth (and eventual wraparound)
+    your Example 2 testbench observed. A pole on the unit circle is the textbook boundary between stable and
+    unstable, and this course's simplest possible example sits exactly on it.</p>` },
+    { kind: "heading", level: 2, text: "9.7 — Linear phase and symmetric coefficients" },
+    { kind: "prose", html: `<p>One more concrete payoff: a FIR filter whose coefficients are <strong>symmetric</strong>
+    (<code>h[k] = h[N-1-k]</code>, front-to-back mirror image) has exactly <strong>linear phase</strong> — its phase
+    shift grows linearly with frequency, which corresponds to every frequency component being delayed by the
+    <em>same</em> amount of time (a constant <strong>group delay</strong>), rather than different frequencies being
+    shifted by different amounts. That matters whenever a filter shouldn't distort a signal's timing relationships
+    — audio and instrumentation are common cases. Module 11's <code>[1,2,1]</code> and <code>[1,2,3,2,1]</code>
+    kernels are both symmetric — not a coincidence; it's a common, deliberate FIR design choice, and IIR filters
+    generally <em>can't</em> achieve exact linear phase at all, which is one more real trade-off behind the
+    FIR-vs-IIR decision from Module 12.</p>` },
+    { kind: "heading", level: 2, text: "9.8 — Why FPGAs do DSP in fixed-point, not floating-point" },
+    { kind: "prose", html: `<p>Floating-point hardware (dedicated exponent/mantissa handling, normalization, rounding modes) is expensive in
+    silicon and largely unnecessary for most signal-processing pipelines, where the dynamic range of a signal is
+    usually well understood in advance. FPGA fabric — including the DSP48 hard macros baked into your Zynq
+    UltraScale+ device — is fundamentally built around fast, cheap, fixed-point multiply-accumulate. Learning to
+    think in fixed-point isn't a workaround; it's the native language of FPGA DSP.</p>` },
+    { kind: "heading", level: 2, text: "9.9 — Q format notation" },
+    { kind: "prose", html: `<p>This course uses the convention <strong>Qm.n</strong>: <code>m</code> bits for the integer part (whose MSB
+    doubles as the sign bit for signed numbers) and <code>n</code> bits for the fractional part, for a total width
+    of <code>m+n</code> bits. Example: <strong>Q1.7</strong> — 1 integer bit (used entirely as sign), 7 fractional
+    bits, 8 bits total, representing real values from -1.0 up to (but not including) +1.0.</p>` },
     {
       kind: "callout",
       tone: "warn",
-      label: "One bit short is not slightly wrong",
-      html: `<p>Size the accumulator from the formula, not by experiment. One bit short and the wraparound stops
-      cancelling \u2014 and what comes out is not a slightly degraded signal but a sequence of large jumps
-      wherever an integrator crossed a boundary the comb could not undo.</p>
-      <p style="margin-bottom:0">A 4-stage decimate-by-64 needs <strong>24</strong> extra bits, which is why big
-      CICs are followed by a truncation and a compensating FIR (Module 32) rather than carrying 40-bit values
-      through the rest of the design.</p>`,
+      label: "CONVENTIONS VARY — CHECK THE SOURCE",
+      html: `Not every datasheet or paper uses Qm.n the same way — some exclude the sign bit from <code>m</code> entirely.
+      Always check how a specific source defines it before trusting a number; this course is internally consistent,
+      but "Q1.15" in one document isn't guaranteed to mean the same bit layout in another.`,
     },
-  ],
-
-  examples: [
-    { kind: "heading", level: 2, text: "Example 1 — Cascaded integrator stages" },
-    { kind: "prose", html: `<p>Two integrators chained — each one exactly Module 8's unstable accumulator, deliberately reused. On their
-    own these grow without bound; that's expected and fine, since a real CIC always pairs them with comb stages.</p>` },
     {
-      kind: "fileRef",
-      files: [
-        { path: "modules/09-cic-filters/examples/ex1_cic_integrator_cascade.vhd", note: "On disk at" },
-      ],
+      kind: "viz",
+      viz: "fixedPoint",
+      config: {},
+      title: "INTERACTIVE — CLICK BITS, MOVE THE BINARY POINT",
+      caption: "Click any bit to toggle it; drag the slider to move the binary point. The same 8 raw bits mean completely different real-world values depending on the Q format you've decided they're in — and that decision lives only in your head and your comments, never in the hardware.",
     },
+    { kind: "heading", level: 2, text: "9.10 — The scaling relationship" },
+    { kind: "prose", html: `<p>The hardware only ever stores a plain two's-complement integer. The "binary point" is a bookkeeping fiction —
+    it exists in your head and your documentation, not in the silicon. The relationship is simple:</p>` },
     {
       kind: "code",
-      name: "ex1_cic_integrator_cascade.vhd (core)",
+      name: "scaling.txt",
       lang: "vhdl",
-      source: `process (clk)
-begin
-    if rising_edge(clk) then
-        if reset = '1' then
-            integrator1 <= (others => '0');
-            integrator2 <= (others => '0');
-        else
-            integrator1 <= integrator1 + resize(x_s, ACC_WIDTH);
-            integrator2 <= integrator2 + integrator1;  -- stage 2 integrates stage 1's output
-        end if;
-    end if;
-end process;`,
+      source: `real_value = raw_two's_complement_integer * 2^(-n)
+
+-- Example, Q1.7 (n=7):
+-- raw = 64   ->  real value = 64  * 2^-7 = 0.5
+-- raw = -64  ->  real value = -64 * 2^-7 = -0.5
+-- raw = 127  ->  real value = 127 * 2^-7 = 0.9921875  (the maximum representable value)
+-- raw = -128 ->  real value = -128 * 2^-7 = -1.0        (the minimum representable value)`,
     },
-    { kind: "heading", level: 2, text: "Example 2 — A single comb (differentiator) stage" },
-    { kind: "prose", html: `<p><code>y[n] = x[n] - x[n-1]</code> — structurally just a 1-deep delay line feeding a subtraction, the same
-    delay-line pattern from Modules 2 and 7.</p>` },
-    {
-      kind: "fileRef",
-      files: [
-        { path: "modules/09-cic-filters/examples/ex2_cic_comb.vhd", note: "On disk at" },
-      ],
-    },
+    { kind: "prose", html: `<p>Every fixed-point operation you'll ever write — add, multiply, filter — is genuinely just ordinary two's
+    complement integer arithmetic. The Q format only tells you (and whoever reads your code) how to <em>interpret</em>
+    the result; VHDL itself has no idea a binary point exists unless you use the dedicated <code>ieee.fixed_pkg</code>
+    package (VHDL-2008's <code>sfixed</code>/<code>ufixed</code> types), which tracks it automatically. This course
+    sticks to plain <code>numeric_std</code> (<code>signed</code>/<code>unsigned</code>) throughout, since that's
+    what you'll see in the overwhelming majority of real production RTL — but it's worth knowing
+    <code>ieee.fixed_pkg</code> exists for when a design's arithmetic chain gets complex enough that manual
+    bit-counting becomes error-prone.</p>` },
+    { kind: "heading", level: 2, text: "9.11 — Bit growth: addition" },
+    { kind: "prose", html: `<p>Adding two Qm.n numbers can produce a result needing one more integer bit than either input — same intuition
+    as adding two 4-digit decimal numbers sometimes needing a 5th digit. The standard fix, seen in this module's
+    Example 1, is to <code>resize</code> (sign-extend) both operands by one bit before adding, so the extra headroom
+    genuinely exists:</p>` },
     {
       kind: "code",
-      name: "ex2_cic_comb.vhd (core)",
+      name: "bit_growth_add.vhd",
       lang: "vhdl",
-      source: `process (clk)
-begin
-    if rising_edge(clk) then
-        if reset = '1' then
-            x_prev <= (others => '0');
-        else
-            x_prev <= x_s;
-        end if;
-    end if;
-end process;
+      source: `signal a_s, b_s : signed(7 downto 0);   -- Q2.6 inputs
+signal sum_s    : signed(8 downto 0);   -- Q3.6 output — one bit wider
+sum_s <= resize(a_s, 9) + resize(b_s, 9);`,
+    },
+    { kind: "heading", level: 2, text: "9.12 — Bit growth: multiplication" },
+    { kind: "prose", html: `<p>Multiplying a Qm1.n1 value by a Qm2.n2 value produces a full-precision result in
+    <strong>Q(m1+m2).(n1+n2)</strong> — widths simply add. Two Q1.7 values multiply to a full Q2.14 (16-bit) result.
+    <code>numeric_std</code>'s signed multiply does this automatically:</p>` },
+    {
+      kind: "code",
+      name: "bit_growth_mult.vhd",
+      lang: "vhdl",
+      source: `signal a_s, b_s       : signed(7 downto 0);   -- Q1.7
+signal product_full  : signed(15 downto 0);   -- Q2.14 — width is 8+8, automatically
+product_full <= a_s * b_s;`,
+    },
+    { kind: "prose", html: `<p>Unlike addition, multiplication's bit growth is <em>exact</em> — no information is lost in the full-width
+    product. The precision loss happens afterward, when you round that wide result back down to a usable width,
+    which is exactly what Example 2 does.</p>` },
+    { kind: "heading", level: 2, text: "9.13 — Rounding modes, and what each one costs" },
+    { kind: "prose", html: `<p>Once you need to go from a wide result back to a narrower fixed width, you must decide what happens to the
+    extra low bits. There are three answers worth knowing, and they differ by well under one LSB on any single
+    value — which is precisely why the difference between them is easy to dismiss and expensive to ignore.</p>` },
+    { kind: "heading", level: 3, text: "Truncation — and the thing nobody tells you about it" },
+    { kind: "prose", html: `<p>Dropping the low bits is free: it is a bit-slice, no adder, no logic at all. What it does numerically is
+    less obvious. In two's complement, discarding low bits is <strong>floor</strong> — it rounds toward minus
+    infinity, <em>not</em> toward zero.</p>
 
-y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
+<p>That distinction matters more than it looks. If truncation chopped toward zero, positive values would round
+    down and negative values would round up, and over a signal that swings both ways the errors would largely
+    cancel. Floor does no such thing: <em>every</em> value moves down, by an average of half an LSB, regardless of
+    sign. That is a DC offset injected into your signal, not noise, and it does not average away no matter how
+    long you wait.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "A value a hair below zero truncates to −1",
+      html: `<p>Not to 0. A raw value of <code>-1</code> in Q9.7 is <code>-0.0078</code>, and truncating it gives
+      <code>-1</code> — a full output LSB away from where you expected. Anyone carrying intuition over from C's
+      integer division, which rounds toward zero, gets this wrong exactly once and remembers it. Example 3's
+      testbench checks it explicitly.</p>`,
+    },
+    { kind: "heading", level: 3, text: "Round half up — one adder, most of the benefit" },
+    { kind: "prose", html: `<p>Add half an output LSB before flooring. Values below the midpoint still round down, values above round up,
+    and the errors now cancel almost perfectly:</p>` },
+    {
+      kind: "code",
+      name: "round_half_up.vhd",
+      lang: "vhdl",
+      source: `rounded_full <= product_full + to_signed(64, 16);  -- 64 = 2^6, half of the 7 bits being dropped
+result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but it's already rounded`,
+    },
+    { kind: "prose", html: `<p>"Almost" is doing real work in that sentence. Every value except an exact midpoint has a partner on the
+    other side whose error is equal and opposite. The midpoint has no partner — it is equidistant from both
+    neighbours, and this rule always sends it up. So a small positive bias survives, about <code>1/512</code> of an
+    LSB with 8 bits dropped: roughly 250 times smaller than truncation's, and for most designs the end of the
+    story.</p>` },
+    { kind: "heading", level: 3, text: "Convergent rounding — for when it isn't" },
+    { kind: "prose", html: `<p>Also called round-half-to-even, and it is what IEEE-754 floating point does by default. Same as round-half-up
+    except at an exact midpoint, where it goes to whichever neighbour is <strong>even</strong>. Ties then go up
+    half the time and down half the time, and the last of the bias disappears — exactly zero, not approximately.</p>
+
+<p>The implementation is one gate more than round-half-up: add <em>one less</em> than half, then add 1 again only
+    when the code below the midpoint is odd. Example 3 has it in three lines.</p>` },
+    {
+      kind: "viz",
+      viz: "roundingModes",
+      config: {},
+      title: "INTERACTIVE — SLIDE TO A MIDPOINT AND WATCH THEM DISAGREE",
+      caption:
+        "Away from a tie all three modes that round at all agree; land exactly on a .5 and they split. The three means underneath are swept over every representable input rather than sampled, so they are exact — and truncation's is nearly half an LSB, downward, always.",
     },
     {
       kind: "callout",
       tone: "note",
-      label: "HOW THESE COMBINE",
-      html: `Neither example alone is a complete, meaningful filter — Example 1 grows forever, Example 2 needs something
-      meaningful feeding it. The coursework combines both, through an actual rate change, into a genuinely complete
-      CIC decimator.`,
+      label: "You can measure this, not just believe it",
+      html: `<p>Example 3 below sweeps every input and accumulates each mode's total error, so the bias arrives as
+      three integers you can derive by hand: <code>-65280</code>, <code>+256</code>, <code>0</code>.</p>
+      <p>And Module 12's leaky integrator truncates on every sample. Run it with waveforms and the analysis panel
+      reports a bias of about <strong>-0.9</strong> over six samples — negative, every time, never positive. That
+      is this section's claim as a measurement, in a design you already built. Then drive it with 512 samples of
+      noise from the stimulus generator and watch what the bias does once the error is fed back through the
+      filter's own state rather than landing once.</p>`,
     },
     {
       kind: "callout",
       tone: "stretch",
-      label: "STRETCH — TRY THIS YOURSELF",
-      html: `Chain a third integrator stage onto Example 1 (integrator3, fed from integrator2's output, same pattern) and
-      watch how much faster it grows for the same input compared to the 2-stage version — each additional stage
-      makes the required register headroom (section 9.5's formula) grow accordingly. This is the concrete hardware
-      cost behind choosing a higher CIC order N for better attenuation.`,
+      label: "So which should you use?",
+      html: `<p>Truncate when the signal never crosses zero and a constant offset is harmless, or when you genuinely
+      cannot spare the adder — a decision, not a default. Round half up almost everywhere else. Reach for
+      convergent when errors accumulate over very many operations and the residual matters: long filter chains,
+      integrators, anything summing thousands of samples where <code>1/512</code> LSB per operation stops being
+      negligible.</p>
+      <p>The honest summary is that most FPGA DSP uses round-half-up and is fine. The reason to know all three is
+      to recognise the day the bias in your output is not a bug in your filter.</p>`,
+    },
+    { kind: "heading", level: 2, text: "9.14 — Saturation vs wraparound" },
+    { kind: "prose", html: `<p>Recall Module 4's callout about <code>count_i + 1</code> silently wrapping on overflow — fine for a
+    free-running counter, but genuinely dangerous for a signal you're going to listen to or actuate: an unsaturated
+    overflow in audio, for instance, doesn't gently clip, it wraps from a large positive value straight to a large
+    negative one — an audible, ugly glitch. <strong>Saturation</strong> clamps to the maximum or minimum
+    representable value instead, which degrades far more gracefully. This module's coursework builds exactly this.</p>` },
+    {
+      kind: "viz",
+      viz: "saturation",
+      config: {},
+      title: "INTERACTIVE — WATCH AN OVERFLOW WRAP",
+      caption: "5-bit signed, range −16…15. Push a and b until their sum won't fit. Saturation clamps to the rail; wraparound flips to completely the wrong sign — silently, with no error. That difference is the whole reason saturating adders exist.",
+    },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "A REAL, WELL-KNOWN GOTCHA",
+      html: `This module's Example 2 (rounding multiplier) deliberately does <em>not</em> saturate, and calls out a specific
+      corner case where that bites: multiplying the most negative representable value by itself
+      (-1.0 × -1.0 in Q1.7) produces a true result of exactly +1.0 — which doesn't exist in Q1.7's range. Real
+      production multiply blocks handle this with saturation logic, same idea as this module's coursework. Worth
+      reading that example's code comments once you get there.`,
+    },
+    {
+      kind: "callout",
+      tone: "stretch",
+      label: "GOING FURTHER — HOW MANY BITS DO YOU ACTUALLY NEED?",
+      html: `<p style="margin-bottom:10px;"><strong>The SNR-vs-bit-width formula.</strong> Fixed-point word width isn't
+      an arbitrary choice — it directly sets your signal's achievable dynamic range. For a signal quantized to N
+      bits, the theoretical maximum signal-to-noise ratio from quantization alone is:</p>`,
+    },
+    {
+      kind: "code",
+      name: "snr_formula.txt",
+      lang: "vhdl",
+      source: `SNR (dB) = 6.02*N + 1.76`,
+    },
+    { kind: "prose", html: `<p style="margin-bottom:10px;">Each additional bit buys roughly 6 dB of dynamic range — this is precisely why
+      16-bit CD audio (SNR ≈ 98 dB) sounds meaningfully cleaner than 8-bit audio (SNR ≈ 50 dB), and why
+      professional audio work often uses 24-bit (SNR ≈ 146 dB) internally even though the final release is 16-bit —
+      extra headroom during processing (especially through many cascaded filter stages, exactly the kind you've
+      been building since Module 11) avoids quantization noise compounding across every operation. This formula is
+      the actual engineering justification behind "how many bits should my accumulator/filter/DAC be" — not
+      guesswork.</p>
+
+<p style="margin-bottom:0;"><strong>Where <code>ieee.fixed_pkg</code> earns its keep.</strong> This course
+      used plain <code>numeric_std</code> throughout (matching most real production RTL), manually tracking the
+      binary point in comments and variable names. VHDL-2008's <code>ieee.fixed_pkg</code> package offers
+      <code>sfixed</code>/<code>ufixed</code> types that track the binary point automatically through arithmetic —
+      genuinely useful once a design has many chained operations at different Q formats, where manual bit-counting
+      becomes error-prone. The trade-off is a less universally-recognized style (plenty of production codebases
+      still default to plain <code>numeric_std</code>, which is why this course does too) — worth knowing it exists
+      and reaching for it once a design's fixed-point bookkeeping gets genuinely hard to track by hand.</p>
+
+    </div>` },
+  ],
+
+  examples: [
+    { kind: "heading", level: 2, text: "Example 1 — Fixed-point addition, handled by widening" },
+    { kind: "prose", html: `<p>Adds two Q2.6 signed values, widening the output by one bit so overflow is structurally impossible.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/09-fixed-point/examples/ex1_fixed_add_widen.vhd", note: "On disk at" },
+      ],
+    },
+    { kind: "code", file: "modules/09-fixed-point/examples/ex1_fixed_add_widen.vhd", lang: "vhdl" },
+    { kind: "heading", level: 2, text: "Example 2 — Fixed-point multiplication, with round-half-up" },
+    { kind: "prose", html: `<p>Multiplies two Q1.7 values and rounds the full-precision Q2.14 product back down to Q1.7 — see the code
+    comments (and section 9.7 above) for the deliberately-unhandled saturation corner case.</p>` },
+    {
+      kind: "fileRef",
+      files: [
+        { path: "modules/09-fixed-point/examples/ex2_fixed_mult_round.vhd", note: "On disk at" },
+      ],
+    },
+    { kind: "code", file: "modules/09-fixed-point/examples/ex2_fixed_mult_round.vhd", lang: "vhdl" },
+    { kind: "run", exercise: "ex2_fixed_mult_round", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "WORTH WATCHING",
+      html: `Run this one with the GUI/waveform option and look at the exact-half-way test case (raw 64 × 65) — you should
+      see the rounded result land on 33, not 32, which is the round-half-up behaviour from section 9.6 actually
+      doing something, not just a theoretical claim.`,
+    },
+    { kind: "heading", level: 2, text: "Example 3 — Three rounding modes, and their measured bias" },
+    { kind: "prose", html: `<p>One entity, one 16-bit input, three 8-bit outputs: truncated, round-half-up, and convergent. Purely
+    combinational, which is what makes the next part possible.</p>` },
+    { kind: "code", file: "modules/09-fixed-point/examples/ex3_rounding_modes.vhd" },
+    { kind: "prose", html: `<p>The testbench does something the others in this course don't. It doesn't check individual results against a
+    table — it sweeps <strong>every</strong> input across two whole output codes and accumulates each mode's total
+    error, because bias is a property of a distribution and cannot be seen in any single sample. No rounding is ever
+    wrong by more than an LSB; the question is whether the errors cancel, and only the sum answers it.</p>` },
+    { kind: "code", file: "modules/09-fixed-point/examples/ex3_rounding_modes_tb.vhd" },
+    { kind: "run", exercise: "ex3_rounding_modes", label: "Simulate this example" },
+    {
+      kind: "callout",
+      tone: "foundation",
+      label: "Derive the three numbers before you run it",
+      html: `<p>Errors are counted in input units — 256ths of an output LSB — summed over <code>x = 0…511</code>.</p>
+      <ul>
+        <li><strong>Truncation: −65280.</strong> Every input rounds down by its own remainder, so per output code
+        the total is <code>−(0+1+…+255) = −32640</code>, twice over. That is a mean of <code>−0.498</code> LSB.</li>
+        <li><strong>Round half up: +256.</strong> Everything cancels in pairs except the exact midpoint, which
+        always goes up: <code>+128</code> per code.</li>
+        <li><strong>Convergent: 0.</strong> The midpoint goes down for the even code and up for the odd one, so
+        even that residue cancels. Exactly zero, which is why the testbench asserts it rather than allowing a
+        tolerance.</li>
+      </ul>
+      <p>Doing this on paper first is the point of the example. If the simulator disagrees with your arithmetic,
+      one of you is wrong and it is worth finding out which.</p>`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — Single-Stage CIC Decimator (R=4)" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> One integrator, a decimate-by-4 rate change, one comb stage — a
-    complete, minimal CIC filter.</p>` },
-    {
-      kind: "callout",
-      tone: "note",
-      label: "SANITY-CHECK YOURSELF WITH THE BOXCAR EQUIVALENCE",
-      html: `Per section 9.4: with R=4 and inputs 1,2,3,4 then 5,6,7,8, the two outputs should simply be
-      1+2+3+4=10 and 5+6+7+8=26. If your own hand-trace doesn't match that, look there before assuming the
-      testbench is wrong.`,
-    },
+    { kind: "heading", level: 2, text: "Coursework — Q1.7 Saturating Adder" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Example 1 solved bit growth by widening the output. This exercise
+    solves the same underlying problem the opposite way: keep the output the same width, and saturate instead of
+    overflowing.</p>` },
     { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<p>Inside the given process's <code>else</code> branch (after the reset check), on every clock cycle:</p>
+    { kind: "prose", html: `<p>Build <code>fixed_add_saturate</code>: two Q1.7 signed inputs, one Q1.7 signed output (same width as the
+    inputs, unlike Example 1). The 9-bit widened sum (identical setup to Example 1 — given to you) is used only to
+    <em>detect</em> whether the true sum fits in 8 bits:</p>
 
-<ol>
-      <li>Compute <code>new_integrator</code> (a variable) as the current integrator plus this cycle's input.</li>
-      <li>Schedule <code>integrator &lt;= new_integrator</code>.</li>
-      <li>If this is the <code>R</code>'th sample since the last output (<code>decim_count = R-1</code>): reset
-      <code>decim_count</code>, compute the comb output (<code>new_integrator - comb_prev</code>) into
-      <code>y_reg</code>, update <code>comb_prev</code> to <code>new_integrator</code>, and pulse
-      <code>valid_reg</code> high.</li>
-      <li>Otherwise: increment <code>decim_count</code> and hold <code>valid_reg</code> low.</li>
-    </ol>` },
-    {
-      kind: "callout",
-      tone: "warn",
-      label: "WHY A VARIABLE HERE",
-      html: `<code>new_integrator</code> is deliberately a variable, not a signal — you need its NEW value usable
-      immediately, in the same process execution, for the comb calculation. A signal wouldn't give you that (Module
-      2's core lesson, reapplied in a genuinely useful place this time).`,
-    },
+<ul>
+      <li>If the widened sum exceeds <strong>127</strong> (Q1.7's max), output should saturate to <strong>127</strong>.</li>
+      <li>If it's below <strong>-128</strong> (Q1.7's min), output should saturate to <strong>-128</strong>.</li>
+      <li>Otherwise, output is just the lower 8 bits of the widened sum, unchanged.</li>
+    </ul>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/09-cic-filters/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/09-cic-filters/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/09-fixed-point/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/09-fixed-point/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/09-cic-filters/coursework/coursework_skeleton.vhd",
+      file: "modules/09-fixed-point/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
     },
     { kind: "run", exercise: "coursework_m09", label: "Simulate your coursework attempt" },
     {
-      kind: "analysis",
-      exercise: "coursework_m09",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      valid: "valid_out",
-      model: { fn: "cicDecimate", rate: 4 },
-      title: "Your decimator vs the boxcar sums it computes",
-      caption:
-        "Two gates matter here and both change the answer. The reset edge has to be " +
-        "excluded \u2014 include it and every window shifts by one sample, turning " +
-        "the correct sums of 10 and 26 into 6 and 22. And the output is only " +
-        "meaningful when valid_out is high: at R=4 the design holds the previous " +
-        "result for three cycles out of four, so reading every clock edge would " +
-        "compare three parts stale data to one part answer. A decimator is the first " +
-        "design in this course where 'sample the output every cycle' stops being " +
-        "true, and the strobe is how it tells you.",
-    },
-    {
       kind: "checklist",
       items: [
-        { id: "integrator", label: "integrator accumulates every cycle, unconditionally" },
-        { id: "counter", label: "decimation counter correctly wraps every R cycles" },
-        { id: "comb", label: "comb output correctly computed only on decimated cycles" },
-        { id: "valid", label: "valid_out pulses high exactly on decimated cycles, low otherwise" },
+        { id: "normal", label: "in-range sums pass through unchanged" },
+        { id: "posboundary", label: "exactly 127 does NOT incorrectly saturate" },
+        { id: "possaturate", label: "sums above 127 correctly saturate to 127" },
+        { id: "negsaturate", label: "sums below -128 correctly saturate to -128" },
+        { id: "floor", label: "I know that truncation is floor, not chop-toward-zero, and why that makes the bias systematic" },
+        { id: "bias", label: "I derived Example 3's three totals on paper before running it" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/09-cic-filters/solutions/coursework_solution.vhd",
+        "modules/09-fixed-point/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
-    },
-    { kind: "heading", level: 2, text: "Drive it with something that moves" },
-    { kind: "prose", html: `<p>The testbench above checks two boxcar sums you can verify on paper, which is the right way to know the
-    design is correct. It says nothing about what the design is <em>for</em>.</p>
-    <p>A chirp does. It starts slow and ends fast, so one run sweeps the input across the whole band — and at
-    <code>R=4</code> the new Nyquist frequency is a quarter of what it was. Everything above it has to go somewhere,
-    and section 9.2's whole argument is about where.</p>` },
-    {
-      kind: "stimulus",
-      exercise: "stim_m09",
-      file: "modules/09-cic-filters/generated/cic_stim_tb.vhd",
-      entity: "cic_stim_tb",
-      dut: "cic_decimator",
-      generics: [["DATA_WIDTH", 8], ["ACC_WIDTH", 16], ["R", 4]],
-      inputWidth: 8,
-      outputWidth: 16,
-      resetPort: "reset",
-      validPort: "valid_out",
-      shape: "chirp",
-      samples: 512,
-      amplitude: 0.9,
-      cycles: 12,
-      endCycles: 200,
-      seed: 20260808,
-      title: "Sweep it across the band",
-      caption:
-        "The chirp climbs from slow to fast over 512 samples. Watch the output amplitude fall away as the input " +
-        "passes the decimated Nyquist frequency — that is the comb doing its job. Then try a plain sine well " +
-        "above that frequency and look at what comes out: not silence, but a slow wave that was never in the " +
-        "input. That is aliasing, and it is the reason the filtering has to happen BEFORE the rate change rather " +
-        "than after.",
-    },
-    {
-      kind: "analysis",
-      exercise: "stim_m09",
-      input: "x_in",
-      output: "y_out",
-      reset: "reset",
-      valid: "valid_out",
-      model: { fn: "cicDecimate", rate: 4 },
-      title: "512 samples instead of eight",
-      caption:
-        "The model sees the full-rate input and decimates alongside the design, so the two are compared only " +
-        "where valid_out says there is an answer. Expect an exact match — a single-stage CIC is integer " +
-        "arithmetic with nothing thrown away, so unlike M08's truncating integrator there is no bias to find " +
-        "here. What the long run buys you is the frequency behaviour: the same design, the same maths, and now " +
-        "you can see what it does to a signal rather than to two hand-picked windows.",
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Extend your single-stage decimator to N=2: add a second integrator (fed by the first, same pattern as Example
-      1) ahead of the rate change, and a second comb stage (fed by the first comb's output) after it. Re-derive the
-      expected boxcar-style hand-check for a couple of R=4 test vectors before running the testbench — with two
-      cascaded stages the simple "sum of R inputs" shortcut from 9.4 no longer applies directly, which is itself a
-      useful thing to notice.`,
+      html: `Widen the design to Q1.15 (16-bit) instead of Q1.7, updating the saturation constants accordingly (the
+      solution's generic-based <code>2**(DATA_WIDTH-1)</code> approach makes this a one-line generic-map change,
+      not a rewrite — worth confirming that's actually true by trying it). Using the SNR formula from the theory
+      tab, what dynamic range does Q1.15 buy you over Q1.7, in dB?`,
     },
   ],
 
   quiz: [
     {
-      q: "What is the single biggest practical advantage of a CIC filter over an equivalent FIR filter for large rate changes?",
+      q: "In this course's Qm.n convention, what does Q1.7 mean?",
       options: [
-        "CIC filters have better frequency response in every case",
-        "CIC filters need NO multipliers at all — just adders, subtractors, and delay registers — dramatically cheaper for large decimation/interpolation ratios",
-        "CIC filters are always more accurate than FIR filters",
-        "CIC filters don't require any clock",
+        "1 fractional bit, 7 integer bits, 8 bits total",
+        "1 integer bit (doubling as sign) and 7 fractional bits, 8 bits total, range roughly -1.0 to +0.992",
+        "17 bits total, matching the number in the name",
+        "A floating-point format with 1 exponent bit and 7 mantissa bits",
       ],
       correct: 1,
     },
     {
-      q: "An individual CIC integrator stage, on its own, is structurally identical to which earlier example in this course?",
+      q: "What does VHDL's numeric_std actually store for a fixed-point signal — is the binary point represented in hardware?",
       options: [
-        "Module 7's FIR filter",
-        "Module 8's deliberately UNSTABLE accumulator (y[n] = y[n-1] + x[n])",
-        "Module 5's saturating adder",
-        "Module 3's Moore FSM",
+        "Yes, numeric_std has a dedicated binary-point bit that tracks it in hardware",
+        "No — it's a plain two's complement integer; the binary point is bookkeeping that exists only in your code comments/documentation, not the silicon",
+        "Only ieee.fixed_pkg supports fixed-point at all; numeric_std can't be used for it",
+        "The binary point is stored as metadata in the .vhd file but not in the simulation",
       ],
       correct: 1,
     },
     {
-      q: "Why is it acceptable for individual CIC integrator stages to be unbounded, given Module 8 flagged exactly this as dangerous?",
+      q: "Multiplying a Q1.7 value by another Q1.7 value produces a full-precision result in what format?",
       options: [
-        "It's actually never acceptable — this is a bug in real CIC filters",
-        "Because every integrator is always paired with a matching comb stage after the rate change, which brings the growth back down — the overall cascade is bounded even though individual pieces aren't",
-        "CIC integrators use a different, safer kind of addition than Module 8's example",
-        "The growth doesn't matter because CIC filters don't use clocked registers",
+        "Q1.7 — multiplication never changes the format",
+        "Q2.14 — widths add: (1+1) integer bits, (7+7) fractional bits",
+        "Q1.14 — only the fractional bits add",
+        "It depends on the specific values being multiplied",
       ],
       correct: 1,
     },
     {
-      q: "What does the 'boxcar equivalence' say about a single-stage (N=1) CIC decimator?",
+      q: "Why does truncation (versus round-half-up) matter more as you chain more fixed-point operations together (e.g. many filter taps)?",
       options: [
-        "It has no useful mathematical interpretation",
-        "It's mathematically identical to a simple R-point sum of consecutive input samples — useful as an independent way to verify correctness",
-        "It only applies to interpolation, never decimation",
-        "It's only true for R=4 specifically",
+        "It doesn't — truncation and rounding are numerically identical over many operations",
+        "Truncation introduces a small systematic downward bias that accumulates across many operations, while rounding is roughly unbiased",
+        "Truncation only affects the sign bit, never the magnitude",
+        "This only matters for floating-point, never fixed-point",
       ],
       correct: 1,
     },
     {
-      q: "In the coursework, why is `new_integrator` declared as a variable rather than a signal?",
+      q: "In two's complement, dropping the low bits of a value rounds it which way?",
       options: [
-        "Variables are required inside any process with an if/else structure",
-        "Its new value is needed immediately, within the same process execution, for the comb calculation — a signal wouldn't reflect its new value until the process next suspends",
-        "Signals cannot be used with the numeric_std signed type",
-        "There's no real reason — either would work identically",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) Why do real CIC decimator designs often follow the CIC stage with a short compensation FIR filter?",
-      options: [
-        "To flatten out the CIC's characteristic sinc^N passband droop, which worsens with higher order N and higher decimation ratios",
-        "Because CIC filters cannot perform decimation on their own",
-        "To add multipliers back in for no functional reason",
-        "Compensation filters are only needed for interpolation, never decimation",
-      ],
-      correct: 0,
-    },
-    {
-      q: "Why must a CIC integrator use wrapping arithmetic rather than a saturating adder?",
-      options: [
-        "Saturation is slower in hardware",
-        "The comb stages cancel the integrators' growth by modular arithmetic — two's complement wraparound IS that cancellation. Saturate instead and the filter stops working",
-        "Because CIC filters never overflow in practice",
-        "It doesn't matter; either works",
+        "Toward zero, like C's integer division",
+        "Toward minus infinity — it's floor, so EVERY value moves down regardless of sign, which is exactly why the bias is a DC offset rather than noise that cancels",
+        "To the nearest representable value",
+        "Toward zero for positives and away from zero for negatives",
       ],
       correct: 1,
       explain:
-        "Overflow here isn't tolerated, it's required — which makes M05's saturating adder exactly the wrong thing to reach for.",
+        "If it chopped toward zero, positive and negative errors would largely cancel over a signal that swings both ways. Floor gives them no chance to.",
     },
     {
-      q: "A 4-stage CIC decimating by 64 needs how many bits beyond the input width?",
+      q: "Round-half-up still leaves a tiny positive bias. Where does it come from?",
       options: [
-        "6 — one per stage plus a couple for safety",
-        "24. The gain is R^N = 64^4, so N*log2(R) = 4*6 extra bits — which is why big CICs are followed by a truncation and a compensating FIR rather than carrying 40-bit values onward",
-        "8, regardless of the decimation ratio",
-        "It can't be computed in advance; size it by experiment",
+        "From the adder overflowing on large values",
+        "From the exact midpoint, which has no partner on the other side to cancel against and always rounds up — about 1/512 LSB with 8 bits dropped",
+        "From negative values being handled differently",
+        "It doesn't; round-half-up is exactly unbiased",
+      ],
+      correct: 1,
+    },
+    {
+      q: "What does convergent (round-half-to-even) rounding do differently, and what does it buy?",
+      options: [
+        "It rounds everything toward even numbers, halving the output resolution",
+        "Only ties change: they go to whichever neighbour is even, so ties round up half the time and down half the time and the residual bias becomes exactly zero",
+        "It converges iteratively on the nearest value, taking several cycles",
+        "It rounds toward zero, which is cheaper in hardware",
+      ],
+      correct: 1,
+    },
+    {
+      q: "Why is saturation generally preferred over silent wraparound for a real signal (e.g. audio), even though both are just different ways of handling overflow?",
+      options: [
+        "Wraparound is actually always preferred in production DSP designs",
+        "Saturation clamps to the nearest representable value on overflow, degrading gracefully; wraparound can flip a large positive value to a large negative one, producing an audible/visible glitch",
+        "There's no real difference — both produce identical output for in-range values",
+        "Saturation is required by the IEEE numeric_std standard for all signed arithmetic",
+      ],
+      correct: 1,
+    },
+    {
+      q: "(Stretch) Using SNR(dB) = 6.02*N + 1.76, roughly how much does one additional bit of word width improve dynamic range?",
+      options: [
+        "About 1 dB",
+        "About 6 dB",
+        "About 20 dB",
+        "It has no measurable effect on dynamic range",
       ],
       correct: 1,
     },

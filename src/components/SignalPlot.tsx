@@ -34,7 +34,7 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
   // Integer by default. A bit vector carries no binary point, and in this
   // course most buses genuinely are integers -- counters, sample indices,
   // and filter outputs sized by DATA_WIDTH+COEFF_WIDTH+NUM_TAPS. Opening
-  // at Q0.<w-1> showed Module 7's y_out (values 0..6) as 0.000..0.001,
+  // at Q0.<w-1> showed Module 11's y_out (values 0..6) as 0.000..0.001,
   // which is technically a valid reading and useless as a default. Slide
   // right when you know the signal IS fractional.
   const [fracBits, setFracBits] = useState(0);
@@ -54,7 +54,7 @@ export default function SignalPlot({ sig, timescale, end }: Props) {
   //
   // Scaling to the format's full range was the first attempt, on the
   // reasoning that seeing a signal use only part of its word is
-  // information. It is -- but Module 7's y_out spans 0..6 in a 14-bit
+  // information. It is -- but Module 11's y_out spans 0..6 in a 14-bit
   // word, so the "informative" version was a dead flat line. The
   // headroom is reported in the readout instead, which gives both facts
   // and a legible plot. FULL SCALE puts the format's range back when

@@ -1,5 +1,5 @@
 /* ============================================================
-   Module 14 — Digital Modulation (QPSK)
+   Module 14 — CORDIC
 
    Generated from the legacy app.js by tools/migrate_module.py,
    then verified against the original by tools/verify_migration.py.
@@ -12,196 +12,215 @@ import type { ModuleInput } from "../schema.ts";
 const M14: ModuleInput = {
   id: "m14",
   index: 14,
-  group: "INTEGRATION",
-  title: "Digital Modulation (QPSK)",
-  tagline: "Where fixed-point, MACs, FIR filtering, and DDS all converge into an actual communications building block.",
+  group: "DSP CORE",
+  title: "CORDIC: Trigonometry Without a Multiplier",
+  tagline: "Sines, cosines, magnitudes and angles from nothing but shifts, adds and a small table of constants \u2014 the algorithm that makes trigonometry free in hardware.",
 
   theory: [
-    { kind: "heading", level: 2, text: "14.1 — What digital modulation is" },
-    { kind: "prose", html: `<p><strong>Modulation</strong> is how digital bits become a signal that can actually be transmitted — mapping
-    bits onto some property of a carrier wave (its amplitude, phase, or both) that a receiver can later decode back
-    into bits. <strong>QPSK</strong> (Quadrature Phase Shift Keying) is one of the simplest, most widely used digital
-    modulation schemes: every symbol carries 2 bits, encoded as one of 4 possible carrier phases.</p>` },
-    { kind: "heading", level: 2, text: "14.2 — The constellation, and I/Q representation" },
-    { kind: "prose", html: `<p>Rather than thinking directly in terms of "phase," it's far more convenient — and directly what hardware
-    implements — to represent each symbol as a point on a 2D plane: an <strong>In-phase (I)</strong> and
-    <strong>Quadrature (Q)</strong> coordinate. QPSK's constellation has exactly 4 points, one per possible 2-bit
-    value, all at the same distance from the origin (constant envelope — every symbol has equal amplitude, only the
-    quadrant differs):</p>` },
+    { kind: "heading", level: 2, text: "14.1 — CORDIC: trigonometry with no multiplier" },
+    { kind: "prose", html: `<p><strong>CORDIC</strong> (COordinate Rotation DIgital Computer) computes rotations, sin/cos, magnitude, and
+    phase — using only shifts and adds, continuing the "no multiplier" theme from Module 12's leaky integrator and
+    Module 13's CIC filters. The core idea: rotating a vector by a large angle is hard, but rotating it by a
+    <em>known, small</em> angle is easy if that angle is chosen so the rotation only needs a shift and an add.
+    CORDIC decomposes any target rotation into a sequence of these easy micro-rotations.</p>` },
+    { kind: "heading", level: 2, text: "14.2 — The iteration" },
+    { kind: "prose", html: `<p>Each CORDIC stage rotates a vector <code>(x, y)</code> by <code>arctan(2⁻ⁱ)</code>, where <code>i</code> is
+    the iteration index:</p>` },
     {
       kind: "code",
-      name: "qpsk_constellation.txt",
+      name: "cordic_iteration.txt",
       lang: "vhdl",
-      source: `  bits    I      Q
-  "00"  +100   +100
-  "01"  -100   +100
-  "11"  -100   -100
-  "10"  +100   -100`,
+      source: `x[i+1] = x[i] - d[i]·y[i]·2⁻ⁱ
+y[i+1] = y[i] + d[i]·x[i]·2⁻ⁱ
+
+where d[i] = +1 or -1 (which direction to rotate this step)`,
     },
-    { kind: "prose", html: `<p>This module's Example 1 (the symbol mapper) is exactly this lookup, and it's <strong>Gray-coded</strong> —
-    adjacent constellation points differ by only 1 bit, so if a receiver ever mistakes one phase for its nearest
-    neighbor (the most likely kind of noise-induced error), that mistake costs only 1 bit wrong, not 2.</p>` },
+    { kind: "prose", html: `<p><code>2⁻ⁱ</code> is exactly a right-shift by <code>i</code> bits — no multiplier needed, ever. Chain enough
+    of these stages together (each with a smaller angle than the last: 45°, 26.57°, 14.04°, 7.13°, 3.58°...) and you
+    can converge on essentially any target angle, to whatever precision you have stages for. This module's Example 1
+    is exactly the <code>i=0</code> stage (45°); Example 2 chains it with <code>i=1</code>; the coursework adds a
+    third.</p>` },
+    {
+      kind: "viz",
+      viz: "cordic",
+      config: {},
+      title: "INTERACTIVE — WATCH CORDIC CONVERGE ON AN ANGLE",
+      caption: "Pick a target angle, then press STEP repeatedly. Each iteration rotates by a smaller fixed angle (45°, 26.57°, 14.04°…), choosing direction by the sign of the remaining error — and every one is just a shift and an add. Notice the vector also getting longer: that's the CORDIC gain accumulating.",
+    },
+    { kind: "heading", level: 2, text: "14.3 — Two modes: rotation and vectoring" },
+    { kind: "prose", html: `<p>In <strong>rotation mode</strong>, you supply a target angle (as an accumulating angle register that starts
+    at the target and is driven toward zero — <code>d[i]</code> is chosen each step based on that register's sign),
+    and CORDIC rotates your input vector by that angle — useful for directly computing <code>sin(θ)</code> and
+    <code>cos(θ)</code> from a starting vector of <code>(1, 0)</code>. In <strong>vectoring mode</strong>, you
+    instead drive the vector's own <code>y</code> component toward zero, and read off the accumulated rotation
+    angle at the end — useful for computing magnitude and phase of a vector (equivalently: converting rectangular
+    I/Q data to polar form), a genuinely common DSP task. This module's examples all use fixed, pre-chosen
+    <code>d[i]</code> sequences (simpler to verify by hand) rather than a live angle-driven rotation-mode register —
+    worth knowing that's the simplification being made here.</p>` },
+    { kind: "heading", level: 2, text: "14.4 — The gain factor" },
+    { kind: "prose", html: `<p>Each stage doesn't just rotate — it also scales the vector's magnitude up slightly (by
+    <code>1/cos(arctan(2⁻ⁱ))</code> per stage), since the pure shift-and-add operation isn't a perfect
+    magnitude-preserving rotation on its own. Across many stages this converges to a constant
+    <strong>CORDIC gain</strong> <code>K ≈ 1.647</code>. Real implementations either pre-scale the input by
+    <code>1/K</code> before rotating, or post-scale the final output — this module's examples deliberately don't
+    correct for it, so you can see the gain accumulating directly in the testbench's expected magnitudes.</p>` },
+    {
+      kind: "callout",
+      tone: "warn",
+      label: "TRUNCATION IN A NEW CONTEXT",
+      html: `Because <code>arctan(2⁻ⁱ)</code> is irrational, exact bit-for-bit verification against "ideal" trigonometry
+      is only possible when a stage's shift happens to divide evenly (true for this module's first two stages, not
+      the third) — otherwise you get the same small truncation bias from Module 9, now visible in a trigonometric
+      context rather than a simple multiply. Worth reading the coursework's comments on this once you get there.`,
+    },
     {
       kind: "callout",
       tone: "foundation",
-      label: "FOUNDATIONS: WHY (I, Q) COORDINATES REPRESENT A PHASE",
-      html: `If "carrier phase" feels abstract: picture a rotating arrow (a <strong>phasor</strong>) of fixed length,
-      spinning at the carrier frequency. At any instant, that arrow's horizontal component is "I" and its vertical
-      component is "Q" — exactly <code>(cos θ, sin θ)</code> for whatever angle θ it currently points at (the same
-      cos/sin pair Module 10's CORDIC and Module 13's DDS both know how to generate). Changing which of the 4 QPSK
-      angles the arrow points at, symbol by symbol, is "phase shift keying" made concrete — and reading off just its
-      (I, Q) snapshot at each symbol instant is a complete, hardware-friendly description of that angle, with no
-      trigonometry needed once the mapping table (14.2) is built.`,
+      label: "FOUNDATIONS: WHAT e^(-j·2π·k·n/N) ACTUALLY MEANS",
+      html: `If complex exponentials feel rusty: <strong>Euler's formula</strong> says <code>e^(jθ) = cos(θ) + j·sin(θ)</code>
+      — a complex exponential is just a compact way of writing "a point on the unit circle at angle θ." So
+      <code>e^(-j·2π·k·n/N)</code> is nothing more exotic than a specific cosine/sine pair (a "twiddle factor") whose
+      angle depends on which frequency bin <code>k</code> and which sample <code>n</code> you're looking at.
+      Multiplying a sample by one of these and summing across all <code>n</code> is, mechanically, just correlating
+      your signal against a cosine and sine wave of a candidate frequency and seeing how well they line up — the
+      same underlying idea as sweeping a lock-in amplifier, just computed for every frequency bin at once. CORDIC
+      (10.1–10.4) is directly relevant here too: it's a genuine hardware technique for generating exactly these
+      sin/cos values without a multiplier.`,
     },
-    {
-      kind: "viz",
-      viz: "qpsk",
-      config: {},
-      title: "INTERACTIVE — THE QPSK CONSTELLATION",
-      caption: "Click any constellation point (or use the buttons). Its two nearest neighbours highlight in orange — each differs by exactly one bit, which is Gray coding doing its job: the most likely kind of receiver error costs you 1 wrong bit rather than 2.",
-    },
-    { kind: "heading", level: 2, text: "14.3 — Why pulse shaping matters" },
-    { kind: "prose", html: `<p>Jumping instantly between constellation points — a hard discontinuity every symbol — wastes bandwidth: sharp
-    edges in time correspond to energy spread across many frequencies (this is the frequency-domain intuition from
-    Module 5's theory, applied directly here), which can spill outside your allocated transmission channel and
-    interfere with neighbors. <strong>Pulse shaping</strong> — lowpass-filtering the I and Q streams before
-    transmission — smooths those transitions. Real systems typically use a specifically-shaped filter (a
-    "raised-cosine" filter, chosen for particular spectral properties), but any lowpass FIR does the same
-    <em>job</em>, which is exactly why this module's Example 2 and coursework reuse Module 7's simple
-    <code>[1,2,1]</code> kernel directly rather than building something new.</p>` },
-    {
-      kind: "viz",
-      viz: "pulseShape",
-      config: {},
-      title: "PULSE SHAPING — BEFORE AND AFTER",
-      caption: "The dashed trace is what raw symbol transitions look like: instantaneous jumps. Those sharp edges are exactly what spreads energy across neighbouring frequencies. The solid trace is the same stream through Module 7's [1,2,1] FIR.",
-    },
-    { kind: "heading", level: 2, text: "14.4 — The full modulation equation" },
-    { kind: "prose", html: `<p>Once you have pulse-shaped I and Q streams, the actual transmitted signal is produced by mixing each with a
-    carrier and summing:</p>` },
-    {
-      kind: "code",
-      name: "iq_modulation_equation.txt",
-      lang: "vhdl",
-      source: `tx[n] = I[n]·cos(2*pi*fc*n/fs) - Q[n]·sin(2*pi*fc*n/fs)`,
-    },
-    { kind: "prose", html: `<p>Two multiplies and a subtract — literally a MAC-shaped computation (Module 6), driven by sine and cosine
-    carriers you already know how to generate (Module 13's DDS produces the sine table directly; cosine is just the
-    same table read with a quarter-cycle phase offset — or Module 10's CORDIC, rotation mode, computing both at
-    once).</p>` },
     {
       kind: "callout",
       tone: "note",
-      label: "WHY THE FINAL MIXING STAGE ISN'T BUILT HERE",
-      html: `This module's coursework builds the complete baseband I/Q stage — mapper plus pulse shaping — which is a
-      genuine, real sub-block of an actual QPSK transmitter. The final carrier-mixing step above is straightforward
-      to describe and conceptually simple given everything else in this course, but verifying it correctly by hand
-      (multiplying pulse-shaped values against DDS sine/cosine samples across many cycles) crosses into the same
-      "harder to verify with full confidence" territory Module 10 flagged honestly for FFT. The theory above gives
-      you everything you'd need to build and test it yourself as a genuine extension — ask if you'd like help with it.`,
+      label: "The FFT used to live here",
+      html: `<p>This module was called "CORDIC &amp; FFT Concepts" and covered both, which meant covering neither
+      properly \u2014 CORDIC got four sections and a full coursework, the FFT got two sections and an apology. They
+      are now separate, and the FFT has the worked example, the coursework and the butterfly diagram that were
+      always missing.</p>
+      <p>The connection is worth keeping in mind while you work through this one, though. A CORDIC cascade and an
+      FFT are the same shape of idea: a small structure, repeated, converging on a result no single stage could
+      produce. And CORDIC is a genuine way to generate the sines and cosines an FFT's twiddle factors are made
+      of.</p>`,
     },
-    { kind: "heading", level: 2, text: "14.5 — Everything this module actually reuses" },
-    { kind: "prose", html: `<p>Worth pausing on how much of this module is genuine reuse, not new material: Module 5's fixed-point
-    reasoning (I/Q amplitude values), Module 6's MAC shape (the mixing equation), Module 7's exact FIR entity
-    (pulse shaping, compiled directly from its own folder), Module 13's DDS (carrier generation), and Module 10's
-    CORDIC (an alternative way to get the same carriers). A real QPSK transmitter genuinely is built this way — as
-    an assembly of well-understood, independently verified DSP building blocks, not one enormous bespoke design.</p>` },
+    { kind: "heading", level: 2, text: "14.5 — Where CORDIC actually gets used" },
+    { kind: "prose", html: `<p>Anywhere you need sin, cos, magnitude or phase without spending a multiplier on it — direct digital
+    synthesis (Module 24's sine generator), demodulators, polar-to-rectangular conversion, and the magnitude
+    calculation in almost every receiver. Module 15 builds a square root the direct way; CORDIC gets
+    <code>sqrt(i² + q²)</code> without squaring or rooting anything, by rotating a vector onto an axis. Same
+    answer, completely different structure, different cost.</p>
+
+<p>It is also exactly the kind of thing you'd reach for <strong>Vivado's IP catalog</strong> for in a real
+    project — dedicated, verified, timing-optimised CORDIC cores exist for precisely this reason. Understanding
+    what is inside them is what lets you use them well rather than as a black box: which mode you need, how many
+    stages buys how much accuracy, and why the output is scaled by 1.647 and not 1.</p>` },
     {
       kind: "callout",
       tone: "stretch",
-      label: "GOING FURTHER — WHY RAISED-COSINE, SPECIFICALLY",
-      html: `<p style="margin-bottom:10px;">14.3 mentioned real systems use a "raised-cosine" pulse shape rather than an
-      arbitrary lowpass filter — the reason is precise, not stylistic. The <strong>Nyquist ISI criterion</strong>
-      says a pulse shape avoids <strong>Intersymbol Interference</strong> (one symbol's shaped pulse bleeding into
-      the sampling instant of a neighboring symbol) if it equals exactly zero at every OTHER symbol's sampling
-      instant, while still being 1 at its own. A raised-cosine filter is one of the standard, well-characterized
-      pulse shapes satisfying that property, with a tunable <strong>roll-off factor</strong> trading transmitted
-      bandwidth against how gently the pulse tails off — a genuine, deliberate design knob, not an arbitrary
-      constant.</p>
-      <p style="margin-bottom:0;"><strong>A related receiver-side idea:</strong> real QPSK receivers apply a
-      <strong>matched filter</strong> — the time-reversed version of the transmit pulse shape — which is the
-      mathematically optimal filter for pulling a known pulse shape back out of additive noise, and a genuinely
-      standard pairing with the pulse shaping this module builds on the transmit side.</p>`,
+      label: "GOING FURTHER — CORDIC BEYOND CIRCULAR ROTATION",
+      html: `This module only covers CORDIC's <strong>circular</strong> mode (ordinary sin/cos rotation). The same
+      shift-and-add iteration, with a small change to the recurrence and the angle table, also computes
+      <strong>hyperbolic</strong> functions (sinh, cosh, and — via a follow-up division-free trick — natural log and
+      square root) and even plain <strong>linear</strong> multiply/divide. This is why CORDIC shows up in
+      surprisingly unrelated-looking corners of a DSP toolchain: the same core hardware structure, with one
+      parameter changed, computes trigonometry, hyperbolic functions, or basic arithmetic. Worth knowing the family
+      exists if you ever see "CORDIC" mentioned somewhere that isn't obviously about angles.`,
     },
   ],
 
   examples: [
-    { kind: "heading", level: 2, text: "Example 1 — QPSK symbol mapper" },
-    { kind: "prose", html: `<p>2 bits in, one of 4 constellation points out — Gray-coded, constant-envelope.</p>` },
+    { kind: "heading", level: 2, text: "Example 1 — A single CORDIC stage" },
+    { kind: "prose", html: `<p>The <code>i=0</code> rotation — 45 degrees, and the only stage simple enough to verify with pure integer
+    arithmetic and zero rounding.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "On disk at" },
+        { path: "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd", note: "On disk at" },
       ],
     },
     {
       kind: "code",
-      name: "ex1_qpsk_symbol_mapper.vhd (core)",
+      name: "ex1_cordic_stage.vhd (core)",
       lang: "vhdl",
-      source: `i_out <= std_logic_vector(to_signed(100, 8))  when bits_in = "00" else
-         std_logic_vector(to_signed(-100, 8)) when bits_in = "01" else
-         std_logic_vector(to_signed(-100, 8)) when bits_in = "11" else
-         std_logic_vector(to_signed(100, 8));   -- bits_in = "10"`,
+      source: `x_shifted <= shift_right(x_s, SHIFT);
+y_shifted <= shift_right(y_s, SHIFT);
+
+process (clk)
+begin
+    if rising_edge(clk) then
+        if d = '1' then
+            x_next <= resize(x_s, WIDTH+1) - resize(y_shifted, WIDTH+1);
+            y_next <= resize(y_s, WIDTH+1) + resize(x_shifted, WIDTH+1);
+        else
+            x_next <= resize(x_s, WIDTH+1) + resize(y_shifted, WIDTH+1);
+            y_next <= resize(y_s, WIDTH+1) - resize(x_shifted, WIDTH+1);
+        end if;
+    end if;
+end process;`,
     },
-    { kind: "run", exercise: "ex1_qpsk_mapper", label: "Simulate this example" },
-    { kind: "heading", level: 2, text: "Example 2 — Pulse shaping, reusing Module 7 directly" },
-    { kind: "prose", html: `<p>No new design file — this testbench compiles <code>fir_generic</code> straight from Module 7's own folder
-    and feeds it a sequence of raw I-channel values, demonstrating what pulse shaping does to one channel before
-    the coursework adds the symbol mapper and the parallel Q channel.</p>` },
+    { kind: "run", exercise: "ex1_cordic_stage", label: "Simulate this example" },
+    { kind: "heading", level: 2, text: "Example 2 — Two stages cascaded" },
+    { kind: "prose", html: `<p>Structural instantiation of the same reusable <code>cordic_stage</code> entity, twice — exactly Module 3's
+    half_adder/full_adder composition pattern, applied here.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/07-fir-filters/examples/ex2_fir_generic.vhd", note: "DUT (from Module 7)" },
-        { path: "modules/14-qpsk-modulation/examples/ex2_iq_pulse_shape_tb.vhd", note: "Testbench (this module)" },
+        { path: "modules/14-cordic-fft/examples/ex2_cordic_2stage.vhd", note: "On disk at" },
       ],
     },
-    { kind: "run", exercise: "ex2_iq_pulse_shape", label: "Simulate this example" },
+    {
+      kind: "code",
+      name: "ex2_cordic_2stage.vhd (core)",
+      lang: "vhdl",
+      source: `stage0: cordic_stage
+    generic map (WIDTH => 8, SHIFT => 0)
+    port map (clk => clk, d => d, x_in => x_in, y_in => y_in, x_out => x1, y_out => y1);
+
+stage1: cordic_stage
+    generic map (WIDTH => 9, SHIFT => 1)
+    port map (clk => clk, d => d, x_in => x1, y_in => y1, x_out => x_out, y_out => y_out);`,
+    },
+    { kind: "run", exercise: "ex2_cordic_2stage", label: "Simulate this example" },
     {
       kind: "callout",
       tone: "note",
-      label: "FIRST CROSS-MODULE REUSE IN THIS COURSE",
-      html: `Every previous coursework reused components from within the SAME module. This is the first time a testbench
-      pulls a design file in from a different module's folder entirely — exactly how a real project accumulates a
-      library of trusted, reusable blocks over its lifetime, rather than rebuilding the same thing repeatedly.`,
+      label: "NOTICE THE LATENCY",
+      html: `This is a 2-stage pipeline — same structure, same reasoning, as Module 10's MAC cascade. The result genuinely
+      needs 2 clock edges to fully propagate before it's meaningful, exactly like before.`,
     },
     {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH — TRY THIS YOURSELF",
-      html: `Feed Example 2's pulse-shaping testbench the actual output of Example 1 (all 4 constellation points, in
-      sequence, rather than a hand-picked I-channel sequence) and observe the shaped output smoothing the hard jumps
-      between +100 and -100. This is precisely 14.3's "sharp transitions spread energy across frequencies" problem,
-      made visible on a real constellation sequence rather than an abstract one.`,
+      html: `Feed Example 2 the opposite <code>d</code> sequence (flip every '1' to '0' and vice versa) and predict, by
+      hand, which quadrant the output vector should land in before you simulate. Since each stage's direction
+      literally just flips the sign of the shift-and-add in section 14.2's equations, this is a good way to build
+      real intuition for what "d[i] = +1 or -1" is actually steering, rather than just accepting the equation.`,
     },
   ],
 
   coursework: [
-    { kind: "heading", level: 2, text: "Coursework — QPSK Baseband I/Q Generator" },
-    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> Combines Example 1 (the mapper) with TWO instances of Module 7's
-    <code>fir_generic</code> — one per channel — into a complete baseband I/Q stage.</p>` },
+    { kind: "heading", level: 2, text: "Coursework — 3-Stage CORDIC Cascade" },
+    { kind: "prose", html: `<p><strong>Target time: ~30 minutes.</strong> One more stage than Example 2, same pattern — instantiate
+    <code>cordic_stage</code> a third time, wired to the previous stage's output, width growing again to match.</p>` },
     { kind: "heading", level: 2, text: "Spec" },
-    { kind: "prose", html: `<ol>
-      <li>Instantiate <code>qpsk_symbol_mapper</code>, producing <code>i_raw</code>/<code>q_raw</code> from
-      <code>bits_in</code>.</li>
-      <li>Instantiate <code>fir_generic</code> <strong>twice</strong> (default generics both times) — once fed by
-      <code>i_raw</code> producing <code>i_shaped</code>, once fed by <code>q_raw</code> producing
-      <code>q_shaped</code>.</li>
+    { kind: "prose", html: `<p>Inside the given entity, instantiate three <code>cordic_stage</code> components in sequence:</p>
+
+<ol>
+      <li><code>stage0</code>: <code>WIDTH=>8, SHIFT=>0</code>, from <code>x_in</code>/<code>y_in</code> to <code>x1</code>/<code>y1</code></li>
+      <li><code>stage1</code>: <code>WIDTH=>9, SHIFT=>1</code>, from <code>x1</code>/<code>y1</code> to <code>x2</code>/<code>y2</code></li>
+      <li><code>stage2</code>: <code>WIDTH=>10, SHIFT=>2</code>, from <code>x2</code>/<code>y2</code> to <code>x_out</code>/<code>y_out</code></li>
     </ol>
 
-<p>Both filter instances are genuinely independent hardware — two separate delay lines, two separate sets of
-    multipliers — even though they share identical structure and coefficients.</p>` },
+<p>Exactly Example 2's pattern, extended by one more identical instantiation.</p>` },
     {
       kind: "fileRef",
       files: [
-        { path: "modules/14-qpsk-modulation/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
-        { path: "modules/14-qpsk-modulation/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
-        { path: "modules/14-qpsk-modulation/examples/ex1_qpsk_symbol_mapper.vhd", note: "Also needed: and (compile both too)" },
-        { path: "modules/07-fir-filters/examples/ex2_fir_generic.vhd" },
+        { path: "modules/14-cordic-fft/coursework/coursework_skeleton.vhd", note: "Skeleton to edit" },
+        { path: "modules/14-cordic-fft/coursework/coursework_tb.vhd", note: "Self-checking testbench (don't edit)" },
+        { path: "modules/14-cordic-fft/examples/ex1_cordic_stage.vhd", note: "Also needed: (the reusable component — compile this too)" },
       ],
     },
     {
       kind: "code",
-      file: "modules/14-qpsk-modulation/coursework/coursework_skeleton.vhd",
+      file: "modules/14-cordic-fft/coursework/coursework_skeleton.vhd",
       name: "coursework_skeleton.vhd",
       caption:
         "This is the file to edit, and you can edit it right here — press EDIT, fill in the TODOs, then SAVE and run. It writes to the real file on disk, so Vivado sees the same change. REVERT restores the original if you want to start over.",
@@ -210,16 +229,16 @@ const M14: ModuleInput = {
     {
       kind: "checklist",
       items: [
-        { id: "mapper", label: "symbol mapper instantiated and wired correctly" },
-        { id: "firi", label: "I-channel FIR instantiated and wired correctly" },
-        { id: "firq", label: "Q-channel FIR instantiated and wired correctly (a genuinely separate instance, not shared)" },
-        { id: "testbench", label: "coursework_tb.vhd runs clean across all 6 test symbols" },
+        { id: "stage0", label: "stage0 correctly wired (WIDTH=8, SHIFT=0)" },
+        { id: "stage1", label: "stage1 correctly wired (WIDTH=9, SHIFT=1), fed from stage0's output" },
+        { id: "stage2", label: "stage2 correctly wired (WIDTH=10, SHIFT=2), fed from stage1's output" },
+        { id: "testbench", label: "coursework_tb.vhd reports (13,162) after 3 clock edges" },
       ],
     },
     {
       kind: "solution",
       files: [
-        "modules/14-qpsk-modulation/solutions/coursework_solution.vhd",
+        "modules/14-cordic-fft/solutions/coursework_solution.vhd",
       ],
       html: `<p>Reference solution on disk at: — try it yourself first.</p>`,
     },
@@ -227,74 +246,55 @@ const M14: ModuleInput = {
       kind: "callout",
       tone: "stretch",
       label: "STRETCH GOAL — OPTIONAL",
-      html: `Instantiate Module 13's <code>lfsr4</code> and add a small zero-centered noise value (13's -8 offset trick)
-      onto <code>i_raw</code> and <code>q_raw</code> BEFORE the pulse-shaping FIRs, then observe on a waveform how
-      much of that noise the FIR stage attenuates versus how much survives into <code>i_shaped</code>/<code>q_shaped</code>.
-      This connects Module 13's noisy stimulus directly to a realistic use for it — checking how a communications
-      chain's own filtering affects noise riding on the signal it's meant to carry.`,
+      html: `Add a 4th stage (<code>WIDTH=>11, SHIFT=>3</code>), continuing the same pattern one step further, and update
+      the checklist's expected final coordinate accordingly (re-derive it by hand from section 14.2's iteration
+      equations, or by simulating stage-by-stage). A good check on whether you actually understand the recurrence,
+      rather than just pattern-matching the existing three instantiations.`,
     },
   ],
 
   quiz: [
     {
-      q: "In QPSK, how many bits does each transmitted symbol carry?",
+      q: "What makes each CORDIC iteration avoid needing a multiplier?",
       options: [
-        "1 bit",
-        "2 bits",
-        "4 bits",
-        "It varies depending on the carrier frequency",
+        "It approximates the rotation instead of computing it properly",
+        "Rotating by arctan(2^-i) means the scaling factor 2^-i is exactly a right-shift by i bits, not a general multiply",
+        "CORDIC uses a lookup table instead of any arithmetic",
+        "It only works for 45-degree rotations, which need no scaling at all",
       ],
       correct: 1,
     },
     {
-      q: "Why is QPSK's constellation mapping Gray-coded (adjacent points differ by only 1 bit)?",
+      q: "What is the CORDIC 'gain factor', and why does it exist?",
       options: [
-        "It's purely a historical convention with no technical benefit",
-        "If a receiver mistakes one phase for its nearest neighbor (the most likely kind of error), that mistake costs only 1 wrong bit instead of 2",
-        "It makes the transmitter's carrier frequency easier to generate",
-        "Gray coding is required by international radio regulations",
+        "A configuration error that should always be corrected to exactly 1",
+        "Each shift-and-add stage doesn't perfectly preserve magnitude — it scales the vector up slightly (~1.647 total across many stages), which real implementations compensate for by pre- or post-scaling",
+        "It only applies in vectoring mode, never rotation mode",
+        "It's a property of the input vector's own magnitude, not the algorithm",
       ],
       correct: 1,
     },
     {
-      q: "Why does jumping instantly between constellation points (no pulse shaping) waste bandwidth?",
+      q: "Module 15 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
       options: [
-        "It doesn't actually cause any problem in real systems",
-        "Sharp discontinuities in time correspond to energy spread across many frequencies, which can spill outside the allocated transmission channel",
-        "Instant transitions require a faster clock than the receiver can handle",
-        "It only matters for amplitude modulation, not phase modulation",
+        "It uses the same restoring algorithm internally",
+        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
+        "It looks the answer up in a table of squares",
+        "It approximates it as max(i,q) + min(i,q)/2",
       ],
       correct: 1,
+      explain:
+        "Same answer, completely different structure, different cost. Worth comparing the two designs side by side.",
     },
     {
-      q: "The final I/Q-to-carrier modulation equation is tx[n] = I[n]*cos(...) - Q[n]*sin(...). What kind of computation is this?",
+      q: "(Stretch) Beyond ordinary sin/cos rotation, what else can a CORDIC-style shift-and-add iteration compute (with a modified recurrence and angle table)?",
       options: [
-        "A pure lookup table operation with no arithmetic",
-        "Structurally a MAC operation — two multiplies combined with a subtract, exactly Module 6's building block",
-        "A comparison operation, similar to Module 4's priority encoder",
-        "A shift-only operation with no multiplication at all",
+        "Nothing — CORDIC only ever computes circular rotations",
+        "Hyperbolic functions (sinh/cosh, and via a follow-up trick, log and square root) and plain linear multiply/divide",
+        "Only FFT butterflies, nothing else",
+        "Floating-point conversion exclusively",
       ],
       correct: 1,
-    },
-    {
-      q: "Why does this module's coursework stop at the baseband I/Q stage rather than also building the final carrier-mixing step?",
-      options: [
-        "The carrier-mixing step is impossible to implement in VHDL",
-        "Verifying it correctly by hand (multiplying pulse-shaped values against DDS carrier samples across many cycles) crosses into harder-to-verify territory, the same honest scoping choice Module 10 made for FFT",
-        "QPSK transmitters never actually include a carrier-mixing stage in real hardware",
-        "It would require a different FPGA part than a Zynq UltraScale+",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) What does the Nyquist ISI criterion require of a pulse-shaping filter, specifically?",
-      options: [
-        "That it equal zero at every OTHER symbol's sampling instant while equaling 1 at its own — avoiding intersymbol interference between neighboring symbols",
-        "That it have the widest possible bandwidth",
-        "That it use exactly the same coefficients as Module 7's [1,2,1] kernel",
-        "That it introduce as much intersymbol interference as possible for security",
-      ],
-      correct: 0,
     },
   ],
 };
