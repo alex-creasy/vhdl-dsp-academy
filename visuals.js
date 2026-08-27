@@ -2014,7 +2014,10 @@ VIZ_RENDERERS.pwmDutyCycle = function (root, cfg) {
         </svg>
       </div>
       <div class="viz-note">
-        duty = <b>${duty}</b>/<b>${period}</b> (${dutyPct}%) &middot; resolution = <b>${period}</b> distinct steps.
+        duty = <b>${duty}</b>/<b>${period}</b> (${(100 * duty / period).toFixed(1)}%)${
+          Math.abs(100 * duty / period - dutyPct) > 0.05
+            ? ` &middot; you asked for ${dutyPct}%, and ${period} steps cannot express it`
+            : ""} &middot; resolution = <b>${period}</b> distinct steps.
         Raise the period slider for finer resolution — notice the waveform gets slower to compensate; that's the
         frequency/resolution trade-off Section 30.3 describes, not just an implementation quirk.
       </div>`;
@@ -3045,9 +3048,15 @@ VIZ_RENDERERS.fftScaling = function (root, cfg) {
       else if (mode === "scale") w = inW;               // >>1 each stage
       else w = inW;                                     // BFP: width fixed, exponent tracked
       widths.push(w);
-      // Rough SNR model: full growth loses nothing; scale-every-stage
-      // throws away one LSB per stage.
-      snr.push(mode === "scale" ? 6.02 * (inW - 1 - s) : 6.02 * (inW - 1));
+      // Full-scale sine to quantisation noise, the same 6.02N + 1.76 that
+      // Module 9 derives and Module 10's noise budget uses. This read
+      // 6.02*(inW - 1) for a while -- one bit docked for the sign -- which
+      // is a defensible convention on its own and the wrong one HERE: it
+      // put 90 dB on this diagram and 98 dB on the noise budget for the
+      // same 16-bit input, eight decibels apart, with nothing on either
+      // to say why. Two conventions in one course is a worse error than
+      // either convention is.
+      snr.push(mode === "scale" ? 6.02 * (inW - s) + 1.76 : 6.02 * inW + 1.76);
     }
 
     const maxW = Math.max(...widths);
