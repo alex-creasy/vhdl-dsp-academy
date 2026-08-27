@@ -56,13 +56,18 @@ chk("word order doesn't matter",
 
 // A bare number is ambiguous: it could be the position someone is
 // reading or the folder they have open. Showing both beats guessing.
+//
+// The two assertions below asked for "22" and "m5" and expected "m07"
+// and "m09". The renumbering rewrote the EXPECTATIONS, which name
+// modules, and left the QUERIES, which are literal strings a user
+// types, so the two halves stopped describing the same test.
 const bare = find("22");
-chk("a bare number matches the id", bare.includes("m07"), true);
+chk("a bare number matches the id", bare.includes("m22"), true);
 chk("...and whatever sits at that position",
   bare.includes(searchable.find((m) => m.sequence === 22)!.id), true);
 
 chk("an explicit id matches only that module", find("m07"), ["m07"]);
-chk("a short id is padded", find("m5"), ["m09"]);
+chk("a short id is padded", find("m5"), ["m05"]);
 chk("an id that doesn't exist matches nothing", find("m99"), []);
 
 chk("a group name finds its members",

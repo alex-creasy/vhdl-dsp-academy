@@ -61,10 +61,17 @@ chk("a simple path", buildPath([0, 1, 2], x, y), "M0,100 L10,99 L20,98");
 
 // x/z is an ABSENCE of data. Drawing through it would render invented
 // values as if they'd been measured.
+//
+// These two expectations read "M30,97" and "M14,98" for a while, which
+// no input to `x = i * 10` can produce. The module renumbering rewrote
+// them: its regex was looking for module numbers and found a bare 20
+// and a bare 10 inside an SVG path string. A rename pass that edits
+// prose has no way to tell a cross-reference from a coordinate, so
+// anywhere it touches code, the tests have to be run afterwards.
 chk("unknown samples lift the pen",
-  buildPath([1, null, 3], x, y), "M0,99 M30,97");
+  buildPath([1, null, 3], x, y), "M0,99 M20,97");
 chk("a leading unknown doesn't start the path",
-  buildPath([null, 2], x, y), "M14,98");
+  buildPath([null, 2], x, y), "M10,98");
 chk("an all-unknown series draws nothing", buildPath([null, null], x, y), "");
 chk("an empty series draws nothing", buildPath([], x, y), "");
 chk("a single point still emits a move", buildPath([4], x, y), "M0,96");

@@ -66,22 +66,25 @@ const checklist = (...ids: string[]): Block => ({
 const modA = mod("m03", [checklist("half_adder", "full_adder", "ripple", "testbench")]);
 const modB = mod("m27", [checklist("edge", "reset", "signals", "update")]);
 
-chk("m01 declares its own items", checklistItems(modA), [
+chk("modA declares its own items", checklistItems(modA), [
   "half_adder", "full_adder", "ripple", "testbench",
 ]);
-chk("m17 declares its own items", checklistItems(modB), [
+chk("modB declares its own items", checklistItems(modB), [
   "edge", "reset", "signals", "update",
 ]);
 
 const allA = { half_adder: true, full_adder: true, ripple: true, testbench: true };
 const allB = { edge: true, reset: true, signals: true, update: true };
 
-chk("m01 complete when its own items are ticked", allItemsChecked(modA, allA), true);
-chk("m17 complete when its own items are ticked", allItemsChecked(modB, allB), true);
+chk("modA complete when its own items are ticked", allItemsChecked(modA, allA), true);
+chk("modB complete when its own items are ticked", allItemsChecked(modB, allB), true);
 
-// The exact v1 failure: m17 measured against m01's ticks.
-chk("m17 NOT complete from m01's ticks", allItemsChecked(modB, allA), false);
-chk("m01 NOT complete from m17's ticks", allItemsChecked(modA, allB), false);
+// The exact v1 failure: one module measured against another's
+// ticks. Named modA/modB rather than by id: these are fixtures,
+// and giving them real ids invited the renumbering to rewrite the
+// fixture without rewriting the message that described it.
+chk("modB NOT complete from modA's ticks", allItemsChecked(modB, allA), false);
+chk("modA NOT complete from modB's ticks", allItemsChecked(modA, allB), false);
 
 /* ---- partial and edge cases ---- */
 
@@ -154,17 +157,27 @@ chk("positions are 1..N with no gaps or repeats",
 chk("SEQUENCE_LENGTH matches the module count", SEQUENCE_LENGTH, MODULES.length);
 chk("an unknown id has no position", sequenceOf("m99"), 0);
 
-// The actual bug this guards against: reading the sidebar top to bottom
-// and finding the numbers go 1, 2, 3, 27, 4. Ids do exactly that today
-// (FPGA FUNDAMENTALS opens with m26 and m27), which is why the position
-// is computed from group order rather than taken from the id.
+// The bug this guards against: reading the sidebar top to bottom and
+// finding the numbers go 1, 2, 3, 27, 4. Ids did exactly that until the
+// renumbering, because they were assigned in build order while the
+// running order was decided later.
 const inReadingOrder = modulesByGroup().flatMap(([, ms]) => ms.map((m) => sequenceOf(m.id)));
 chk("reading the sidebar top to bottom, the numbers increment",
   inReadingOrder.every((n, i) => n === i + 1), true);
-chk("...and the ids demonstrably do NOT, which is why this exists",
+
+// The second half of this pair used to assert that the ids did NOT
+// increment, and it was true when it was written. The renumbering made
+// id and position the same number, so the assertion went on running and
+// went on failing, describing a state of affairs that had been
+// deliberately removed. A test that encodes a defect has to be retired
+// when the defect is, or it becomes noise that trains you to skip the
+// suite. What is worth keeping is the invariant that replaced it.
+chk("...and the id now agrees with the position, which is the point of renumbering",
   modulesByGroup().flatMap(([, ms]) => ms.map((m) => Number(m.id.slice(1))))
     .every((n, i, a) => i === 0 || n > a[i - 1]!),
-  false);
+  true);
+chk("...exactly, not merely in the same order",
+  MODULES.every((m) => sequenceOf(m.id) === Number(m.id.slice(1))), true);
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

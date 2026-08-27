@@ -3,13 +3,10 @@
 
        npm run test:quiz
 
-   NOT PART OF `npm run check` YET, deliberately. 241 questions were
-   written with this flaw and rewriting them is authoring work, not a
-   patch: a good distractor is a real misconception stated confidently
-   and at comparable length, and there is no script for that. Wiring a
-   failing check into the main suite would make every run red for days
-   and train everyone to ignore it. It joins `check` when the backlog
-   is clear; until then it is the progress bar for that work.
+   PART OF `npm run check`. It was deliberately kept out of it while
+   199 of the 241 questions still failed: wiring a failing check into
+   the main suite makes every run red for days and teaches everyone to
+   ignore it. The backlog is clear, so it joins.
 
    THE MEASUREMENT THAT PROMPTED THIS
    ----------------------------------
