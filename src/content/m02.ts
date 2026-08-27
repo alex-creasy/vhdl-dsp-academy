@@ -293,30 +293,30 @@ set_max_delay -datapath_only 8.000 \\
     {
       q: "What does implementation decide that synthesis does not?",
       options: [
-        "Which logic functions the design needs in order to behave as described",
         "Which physical LUT, block RAM and DSP each piece lands on, and the wires between",
         "Whether the VHDL is syntactically valid and its types are consistent",
+        "Which logic functions the design needs in order to behave as described",
         "The clock frequency the design will be asked to run at on the board",
       ],
-      correct: 1,
+      correct: 0,
     },
     {
       q: "A design with no create_clock constraint reports zero timing violations. What does that mean?",
       options: [
-        "It meets timing comfortably, with margin to spare on every path",
-        "The clock has been inferred from the VHDL, and the inferred period was met",
         "Timing analysis had no clock to analyse, so it checked nothing at all",
         "The design is purely combinational, so no setup or hold check applies",
+        "The clock has been inferred from the VHDL, and the inferred period was met",
+        "It meets timing comfortably, with margin to spare on every path",
       ],
-      correct: 2,
+      correct: 0,
     },
     {
       q: "Slack is:",
       options: [
-        "The difference in delay between the fastest and the slowest path in a design",
-        "Required time minus arrival time: the margin a path has, added up without simulating",
         "The proportion of the device's logic resources left unused after implementation",
+        "Required time minus arrival time: the margin a path has, added up without simulating",
         "The clock period divided by the number of logic levels between two registers",
+        "The difference in delay between the fastest and the slowest path in a design",
       ],
       correct: 1,
     },
@@ -324,19 +324,19 @@ set_max_delay -datapath_only 8.000 \\
       q: "Why does slowing the clock fix setup violations but not hold violations?",
       options: [
         "Hold violations come from bad RTL, and no constraint or period can compensate",
-        "Hold time applies only to block RAM and DSP blocks, which ignore the clock period",
         "It fixes both, but hold takes several more implementation passes to converge",
         "Setup is about arriving before the next edge; hold is about the current one",
+        "Hold time applies only to block RAM and DSP blocks, which ignore the clock period",
       ],
-      correct: 3,
+      correct: 2,
     },
     {
       q: "Why does a correct two-flip-flop synchroniser still need a timing constraint?",
       options: [
-        "It does not: correct RTL is sufficient, and the constraint is documentation",
+        "Synchronisers cannot be simulated, so the constraint is the only available check",
         "The tool sees a path between unrelated clocks and will report or 'fix' nonsense",
         "The constraint is what reserves the ASYNC_REG primitives the structure needs",
-        "Synchronisers cannot be simulated, so the constraint is the only available check",
+        "It does not: correct RTL is sufficient, and the constraint is documentation",
       ],
       correct: 1,
       explain:

@@ -94,7 +94,34 @@ check("no question has options of wildly different lengths (<= 2.2x)",
   lopsided.length === 0,
   `${lopsided.length}: ` + lopsided.slice(0, 3).map((r) => `${r.mod} "${r.q.q.slice(0, 30)}…"`).join(", "));
 
-console.log("\n[3] per module");
+/*
+ * THE SECOND TELL, FOUND WHILE FIXING THE FIRST.
+ *
+ * The right answer was option B in 214 of 241 questions. 89%. That is
+ * a better score than "pick the longest" and it needs even less
+ * thought. Same authoring habit behind it: you write the question, you
+ * write the true answer while it is still in your head, and the
+ * distractors get written after it — so the answer lands in slot two,
+ * every time, in a set nobody was reading positionally.
+ *
+ * Unlike length, this one is mechanical to fix, and
+ * tools/shuffle_quiz.py fixes it: options are ordered by a hash of the
+ * question plus the option, which is stable, idempotent, and unrelated
+ * to which one is true. This check is what stops it coming back the
+ * next time a question is written by hand.
+ */
+console.log("\n[3] position does not give the answer away");
+const byIndex = new Map<number, number>();
+for (const { q } of all) byIndex.set(q.correct, (byIndex.get(q.correct) ?? 0) + 1);
+const spread = [...byIndex.entries()].sort((a, b) => a[0] - b[0]);
+console.log("       correct index: " +
+  spread.map(([i, n]) => `${i}:${n} (${Math.round(100 * n / all.length)}%)`).join("  "));
+const worst = Math.max(...byIndex.values()) / all.length;
+check("no single option position holds the answer too often (<= 40%)",
+  worst <= 0.40,
+  `${Math.round(100 * worst)}% — run: python tools/shuffle_quiz.py`);
+
+console.log("\n[4] per module");
 for (const m of MODULES) {
   if (m.quiz.length === 0) continue;
   const hit = m.quiz.filter((q) => {

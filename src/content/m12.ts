@@ -371,72 +371,72 @@ end process;`,
     {
       q: "What is the defining structural difference between an IIR filter and a FIR filter?",
       options: [
-        "IIR filters use multipliers; FIR filters never do",
         "An IIR filter's output depends on past OUTPUTS (feedback), not just past inputs — a FIR filter only ever looks at past inputs",
         "IIR filters can only be 1st-order; FIR filters can be any order",
         "There's no real structural difference, just different names for the same thing",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
-      options: [
-        "Because it uses a multiplier instead of a shift",
-        "Because its feedback 'gain' (the effect of y[n-1] on y[n]) is strictly less than 1 — a right-shift always shrinks the difference between x and y",
-        "Because DATA_WIDTH is set to 8 bits specifically",
-        "Convergence isn't actually guaranteed — it depends on the specific input values",
-      ],
-      correct: 1,
-    },
-    {
-      q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
-      options: [
-        "They compute genuinely different mathematical results",
-        "DF-II restructures the computation so the feedforward and feedback paths can share a single delay line, needing fewer registers than DF-I's separate delay lines for the same filter order",
-        "DF-I is only for FIR filters; DF-II is only for IIR filters",
-        "There's no difference — the names are interchangeable",
-      ],
-      correct: 1,
-    },
-    {
-      q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 11's FIR filters could?",
-      options: [
-        "IIR filters don't actually need any rounding at all",
-        "y[n-1] is a genuinely stored register value that feeds back into the NEXT calculation, so it must already be at its final width before that happens — there isn't a single 'end' the way there is for a one-shot FIR sum",
-        "Rounding is illegal inside any process with feedback, as a VHDL language rule",
-        "This only matters for Direct Form II, never Direct Form I",
-      ],
-      correct: 1,
-    },
-    {
-      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
-      options: [
-        "It does make it fully stable — saturation and stability are the same thing",
-        "Saturation only prevents the dangerous wraparound glitch by clamping at the rails; it doesn't address the underlying issue that feedback gain of 1 has nothing pulling the value back toward a settled value",
-        "Saturating logic is not synthesizable, so it wouldn't work on real hardware anyway",
-        "Saturation actually makes instability worse, not better",
-      ],
-      correct: 1,
-    },
-    {
-      q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
-      options: [
-        "Every pole of its transfer function lies strictly inside the unit circle (magnitude < 1)",
-        "It has no zeros at all",
-        "All its coefficients are positive",
-        "It uses Direct Form II rather than Direct Form I",
+        "IIR filters use multipliers; FIR filters never do",
       ],
       correct: 0,
     },
     {
+      q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
+      options: [
+        "Convergence isn't actually guaranteed — it depends on the specific input values",
+        "Because it uses a multiplier instead of a shift",
+        "Because DATA_WIDTH is set to 8 bits specifically",
+        "Because its feedback 'gain' (the effect of y[n-1] on y[n]) is strictly less than 1 — a right-shift always shrinks the difference between x and y",
+      ],
+      correct: 3,
+    },
+    {
+      q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
+      options: [
+        "There's no difference — the names are interchangeable",
+        "DF-I is only for FIR filters; DF-II is only for IIR filters",
+        "They compute genuinely different mathematical results",
+        "DF-II restructures the computation so the feedforward and feedback paths can share a single delay line, needing fewer registers than DF-I's separate delay lines for the same filter order",
+      ],
+      correct: 3,
+    },
+    {
+      q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 11's FIR filters could?",
+      options: [
+        "This only matters for Direct Form II, never Direct Form I",
+        "IIR filters don't actually need any rounding at all",
+        "Rounding is illegal inside any process with feedback, as a VHDL language rule",
+        "y[n-1] is a genuinely stored register value that feeds back into the NEXT calculation, so it must already be at its final width before that happens — there isn't a single 'end' the way there is for a one-shot FIR sum",
+      ],
+      correct: 3,
+    },
+    {
+      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
+      options: [
+        "Saturation actually makes instability worse, not better",
+        "It does make it fully stable — saturation and stability are the same thing",
+        "Saturation only prevents the dangerous wraparound glitch by clamping at the rails; it doesn't address the underlying issue that feedback gain of 1 has nothing pulling the value back toward a settled value",
+        "Saturating logic is not synthesizable, so it wouldn't work on real hardware anyway",
+      ],
+      correct: 2,
+    },
+    {
+      q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
+      options: [
+        "It uses Direct Form II rather than Direct Form I",
+        "It has no zeros at all",
+        "All its coefficients are positive",
+        "Every pole of its transfer function lies strictly inside the unit circle (magnitude < 1)",
+      ],
+      correct: 3,
+    },
+    {
       q: "You increase K in the leaky integrator from 2 to 6 to get more smoothing. What else changes?",
       options: [
-        "Nothing but the time constant",
         "The noise gain rises from 2.3x to 32x — about 11.5 dB of dynamic range given away, because the pole moves nearer the unit circle and the loop holds its own rounding error longer",
         "The filter becomes unstable",
+        "Nothing but the time constant",
         "The DC gain increases proportionally",
       ],
-      correct: 1,
+      correct: 0,
       explain:
         "The fix is extra fractional bits on the state, ROUNDED not truncated — a truncation bias inside a feedback loop accumulates towards a DC offset rather than averaging away.",
     },

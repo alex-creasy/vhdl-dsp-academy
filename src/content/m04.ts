@@ -306,12 +306,12 @@ wait for 1 ns;                 -- let the registered output settle
     {
       q: "In a clocked process using the standard `if rising_edge(clk) then ... end if;` pattern, the sensitivity list should normally contain:",
       options: [
+        "clk plus every output the process drives, so updates propagate correctly",
+        "Nothing at all, since a clocked process is woken by the edge rather than a list",
         "Every signal the process reads anywhere inside it, exactly as combinational logic",
         "Just clk, for a purely synchronous design whose reset is also synchronous",
-        "Nothing at all, since a clocked process is woken by the edge rather than a list",
-        "clk plus every output the process drives, so updates propagate correctly",
       ],
-      correct: 1,
+      correct: 3,
     },
     {
       q: "Inside a process, if you write `a <= b; c <= a;` in that order on a clock edge, what does c end up with?",
@@ -326,32 +326,32 @@ wait for 1 ns;                 -- let the registered output settle
     {
       q: "What's the key practical difference between a variable and a signal inside a process?",
       options: [
-        "They behave identically in VHDL-2008; the distinction was removed in the standard",
-        "A variable updates immediately; a signal only updates when the process suspends",
-        "A variable may hold only std_logic, whereas a signal may hold any type at all",
         "Signals simulate faster, but synthesis requires variables for anything clocked",
+        "They behave identically in VHDL-2008; the distinction was removed in the standard",
+        "A variable may hold only std_logic, whereas a signal may hold any type at all",
+        "A variable updates immediately; a signal only updates when the process suspends",
       ],
-      correct: 1,
+      correct: 3,
     },
     {
       q: "An asynchronous reset differs from a synchronous one in that it:",
       options: [
         "Works only in simulation, and synthesis silently converts it to a synchronous one",
         "Is mandated by IEEE std_logic_1164 for any design containing registers",
-        "Cannot be combined with a clock enable on the same register",
         "Takes effect immediately, so it must appear in the sensitivity list",
+        "Cannot be combined with a clock enable on the same register",
       ],
-      correct: 3,
+      correct: 2,
     },
     {
       q: "Why does `count_i + 1` on a 4-bit unsigned silently produce 0 when count_i was 15?",
       options: [
         "It is a defect in xsim specifically, and other simulators saturate instead",
-        "numeric_std wraps on overflow by default; there is no automatic saturation",
         "The literal 1 must be an integer rather than a numeric_std value to add safely",
         "It happens only when the register's reset is left unconnected or floating",
+        "numeric_std wraps on overflow by default; there is no automatic saturation",
       ],
-      correct: 1,
+      correct: 3,
     },
     {
       q: "(Stretch) What is the 'async-assert, sync-deassert' reset strategy, and why use it?",

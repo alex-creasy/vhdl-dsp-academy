@@ -288,11 +288,11 @@ const M03: ModuleInput = {
       q: "In VHDL, an entity declaration defines:",
       options: [
         "The internal behaviour of a module: the logic that makes it do its job",
+        "A clock constraint that Vivado's timing engine reads during implementation",
         "The external interface of a module — its ports — and no behaviour at all",
         "The stimulus sequence a testbench will apply to the design under test",
-        "A clock constraint that Vivado's timing engine reads during implementation",
       ],
-      correct: 1,
+      correct: 2,
       explain:
         "The entity is purely the interface. Behaviour lives in the architecture bound to it — and one entity can have several architectures.",
     },
@@ -300,47 +300,47 @@ const M03: ModuleInput = {
       q: "Two concurrent signal assignments written one after another in an architecture (outside any process) execute:",
       options: [
         "Top to bottom, in the order written, exactly as software statements would",
+        "Once each at time zero, and then never again unless a process re-triggers them",
         "In an order the simulator picks, which may differ between tools and runs",
         "Simultaneously and continuously, with no top-to-bottom order between them",
-        "Once each at time zero, and then never again unless a process re-triggers them",
       ],
-      correct: 2,
+      correct: 3,
       explain:
         "They describe permanently-wired hardware. Both re-evaluate whenever any input changes; textual order carries no meaning.",
     },
     {
       q: "Why must a process's sensitivity list include every signal it reads?",
       options: [
-        "It is a style convention that linting tools enforce but simulators ignore",
         "Omitting one can make the simulation disagree with the synthesised hardware",
+        "It is a style convention that linting tools enforce but simulators ignore",
         "Vivado refuses to elaborate a design whose sensitivity lists are incomplete",
         "It matters only in testbenches, where processes have no clock to wake them",
       ],
-      correct: 1,
+      correct: 0,
       explain:
         "Synthesis infers the real sensitivity from the logic; simulation obeys the list you wrote. Disagreement between them is the classic 'works in sim, wrong on hardware' bug.",
     },
     {
       q: "std_logic_vector is best described as:",
       options: [
+        "A type valid on output ports only, with std_logic required for every input",
+        "A keyword for declaring a clock signal and its associated timing behaviour",
         "A numeric type supporting addition and subtraction directly, like an integer",
         "An array of std_logic bits — a bus — carrying no numeric meaning of its own",
-        "A keyword for declaring a clock signal and its associated timing behaviour",
-        "A type valid on output ports only, with std_logic required for every input",
       ],
-      correct: 1,
+      correct: 3,
       explain:
         "It carries no numeric meaning on its own — that's why you cast to signed/unsigned from numeric_std before doing arithmetic.",
     },
     {
       q: "In VHDL-2008, what changes about 'out' ports compared to VHDL-93/2002?",
       options: [
-        "They no longer require a type, which is inferred from whatever drives them",
-        "They become bidirectional automatically when read anywhere in the architecture",
         "Nothing at all: the port modes are identical across every VHDL standard",
         "They can be read back inside the architecture, which VHDL-93 did not allow",
+        "They become bidirectional automatically when read anywhere in the architecture",
+        "They no longer require a type, which is inferred from whatever drives them",
       ],
-      correct: 3,
+      correct: 1,
       explain:
         "This removes the old ritual of shadowing every output with an internal signal just so you could read it.",
     },

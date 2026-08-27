@@ -257,44 +257,44 @@ stage1: cordic_stage
     {
       q: "What makes each CORDIC iteration avoid needing a multiplier?",
       options: [
-        "It approximates the rotation instead of computing it properly",
         "Rotating by arctan(2^-i) means the scaling factor 2^-i is exactly a right-shift by i bits, not a general multiply",
         "CORDIC uses a lookup table instead of any arithmetic",
         "It only works for 45-degree rotations, which need no scaling at all",
+        "It approximates the rotation instead of computing it properly",
       ],
-      correct: 1,
+      correct: 0,
     },
     {
       q: "What is the CORDIC 'gain factor', and why does it exist?",
       options: [
-        "A configuration error that should always be corrected to exactly 1",
         "Each shift-and-add stage doesn't perfectly preserve magnitude — it scales the vector up slightly (~1.647 total across many stages), which real implementations compensate for by pre- or post-scaling",
+        "A configuration error that should always be corrected to exactly 1",
         "It only applies in vectoring mode, never rotation mode",
         "It's a property of the input vector's own magnitude, not the algorithm",
       ],
-      correct: 1,
+      correct: 0,
     },
     {
       q: "Module 15 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
       options: [
-        "It uses the same restoring algorithm internally",
-        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
         "It looks the answer up in a table of squares",
         "It approximates it as max(i,q) + min(i,q)/2",
+        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
+        "It uses the same restoring algorithm internally",
       ],
-      correct: 1,
+      correct: 2,
       explain:
         "Same answer, completely different structure, different cost. Worth comparing the two designs side by side.",
     },
     {
       q: "(Stretch) Beyond ordinary sin/cos rotation, what else can a CORDIC-style shift-and-add iteration compute (with a modified recurrence and angle table)?",
       options: [
-        "Nothing — CORDIC only ever computes circular rotations",
         "Hyperbolic functions (sinh/cosh, and via a follow-up trick, log and square root) and plain linear multiply/divide",
         "Only FFT butterflies, nothing else",
+        "Nothing — CORDIC only ever computes circular rotations",
         "Floating-point conversion exclusively",
       ],
-      correct: 1,
+      correct: 0,
     },
   ],
 };
