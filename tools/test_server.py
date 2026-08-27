@@ -1173,12 +1173,21 @@ def test_structural_hints():
           not noisy, "flagged healthy files: %s" % noisy[:5])
 
     # ...and the converse, so that "silent everywhere" can never be
-    # achieved by the checker quietly doing nothing. Module 6's skeleton
-    # has a `for ... loop` the learner has to close.
-    skel = os.path.join(ROOT, "modules", "06-testbenches-verification",
-                        "coursework", "coursework_tb_skeleton.vhd")
-    check("still speaks up about the incomplete skeleton",
-          "loop" in ws._structural_explain(skel))
+    # achieved by the checker quietly doing nothing. Deliberately an
+    # inline fixture rather than the real skeleton file: the skeletons
+    # are the files the LEARNER edits, so asserting against one on disk
+    # would make this test pass or fail on how far through the
+    # coursework they happen to be.
+    unfinished = (
+        "process\n"
+        "begin\n"
+        "  for i in 0 to 15 loop\n"
+        "    d <= to_unsigned(i, 4);\n"
+        "    wait for 10 ns;\n"
+        "end process;\n"
+    )
+    check("still speaks up about an unclosed loop",
+          "loop" in ws._structural_explain(text=unfinished))
 
 
 def main():
