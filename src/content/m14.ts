@@ -257,30 +257,30 @@ stage1: cordic_stage
     {
       q: "What makes each CORDIC iteration avoid needing a multiplier?",
       options: [
-        "Rotating by arctan(2^-i) means the scaling factor 2^-i is exactly a right-shift by i bits, not a general multiply",
-        "CORDIC uses a lookup table instead of any arithmetic",
-        "It only works for 45-degree rotations, which need no scaling at all",
-        "It approximates the rotation instead of computing it properly",
+        "It only ever rotates by 45 degrees, an angle whose sine and cosine are equal and so cancel out of the update entirely",
+        "The whole rotation is read out of a lookup table, so no arithmetic beyond the table index is performed at run time",
+        "Rotating by arctan(2^-i) means the scale factor 2^-i is exactly a right-shift by i bits rather than a general multiply",
+        "It settles for an approximation of the rotation rather than computing it properly, and the error is absorbed by the gain factor",
       ],
-      correct: 0,
+      correct: 2,
     },
     {
       q: "What is the CORDIC 'gain factor', and why does it exist?",
       options: [
-        "Each shift-and-add stage doesn't perfectly preserve magnitude — it scales the vector up slightly (~1.647 total across many stages), which real implementations compensate for by pre- or post-scaling",
-        "A configuration error that should always be corrected to exactly 1",
-        "It only applies in vectoring mode, never rotation mode",
-        "It's a property of the input vector's own magnitude, not the algorithm",
+        "It appears in vectoring mode only, where the vector is driven onto the axis; rotation mode preserves magnitude exactly and needs no correction",
+        "It is a configuration mistake rather than a property of the algorithm, and a correctly written CORDIC has a gain of exactly one at every stage",
+        "Each shift-and-add stage does not quite preserve magnitude; the vector grows by about 1.647 overall, and designs compensate by pre- or post-scaling",
+        "It is a property of the input vector's own magnitude, not of the iteration, so it varies from sample to sample and cannot be corrected in advance",
       ],
-      correct: 0,
+      correct: 2,
     },
     {
       q: "Module 15 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
       options: [
-        "It looks the answer up in a table of squares",
-        "It approximates it as max(i,q) + min(i,q)/2",
-        "Vectoring mode rotates the vector (i, q) onto the x-axis; what's left on that axis IS the magnitude, so nothing is ever squared or rooted",
-        "It uses the same restoring algorithm internally",
+        "It indexes a table of squares with the larger component and interpolates between the two nearest entries using the smaller one",
+        "It approximates the magnitude as max(i,q) + min(i,q)/2, which is within a few percent and needs only a comparison and a shift",
+        "Vectoring mode rotates (i, q) onto the x-axis; what is left on that axis IS the magnitude, so nothing is ever squared or rooted",
+        "It runs the same restoring algorithm internally, one bit per iteration, and the angle accumulator is simply ignored when only magnitude is wanted",
       ],
       correct: 2,
       explain:
@@ -289,12 +289,12 @@ stage1: cordic_stage
     {
       q: "(Stretch) Beyond ordinary sin/cos rotation, what else can a CORDIC-style shift-and-add iteration compute (with a modified recurrence and angle table)?",
       options: [
-        "Hyperbolic functions (sinh/cosh, and via a follow-up trick, log and square root) and plain linear multiply/divide",
-        "Only FFT butterflies, nothing else",
-        "Nothing — CORDIC only ever computes circular rotations",
-        "Floating-point conversion exclusively",
+        "Conversion between fixed and floating-point formats, which is the one other job the shift-and-add structure is suited to",
+        "Nothing further: the recurrence is tied to circular rotation, and changing the angle table breaks the convergence guarantee",
+        "Only the butterfly of an FFT, since the twiddle multiply is the one operation whose angle table matches the arctan sequence",
+        "Hyperbolic functions — sinh and cosh, and through a follow-up trick log and square root — as well as plain linear multiply and divide",
       ],
-      correct: 0,
+      correct: 3,
     },
   ],
 };
