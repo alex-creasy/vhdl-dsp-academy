@@ -614,7 +614,7 @@
   },
   "coursework_m07": {
     "module": "07",
-    "label": "coursework m22",
+    "label": "coursework m07",
     "files": [
       "modules/07-memory-fifos/coursework/coursework_skeleton.vhd",
       "modules/07-memory-fifos/coursework/coursework_tb.vhd"
@@ -634,7 +634,7 @@
   },
   "coursework_m08": {
     "module": "08",
-    "label": "coursework m23",
+    "label": "coursework m08",
     "files": [
       "modules/08-datapath-control/coursework/coursework_skeleton.vhd",
       "modules/08-datapath-control/coursework/coursework_tb.vhd"
@@ -654,7 +654,7 @@
   },
   "coursework_m33": {
     "module": "33",
-    "label": "coursework m21",
+    "label": "coursework m33",
     "files": [
       "modules/33-image-processing/examples/ex1_line_buffer.vhd",
       "modules/33-image-processing/coursework/coursework_skeleton.vhd",
@@ -675,7 +675,7 @@
   },
   "coursework_m31": {
     "module": "31",
-    "label": "coursework m24",
+    "label": "coursework m31",
     "files": [
       "modules/31-high-speed-io/coursework/coursework_skeleton.vhd",
       "modules/31-high-speed-io/coursework/coursework_tb.vhd"
@@ -695,7 +695,7 @@
   },
   "coursework_m15": {
     "module": "15",
-    "label": "coursework m25",
+    "label": "coursework m15",
     "files": [
       "modules/15-division-sqrt/coursework/coursework_skeleton.vhd",
       "modules/15-division-sqrt/coursework/coursework_tb.vhd"
@@ -715,7 +715,7 @@
   },
   "coursework_m01": {
     "module": "01",
-    "label": "coursework m26",
+    "label": "coursework m01",
     "files": [
       "modules/01-fpga-architecture/examples/ex1_lut4.vhd",
       "modules/01-fpga-architecture/coursework/coursework_skeleton.vhd",
@@ -736,7 +736,7 @@
   },
   "coursework_m02": {
     "module": "02",
-    "label": "coursework m27",
+    "label": "coursework m02",
     "files": [
       "modules/02-build-flow/coursework/coursework_skeleton.vhd",
       "modules/02-build-flow/coursework/coursework_tb.vhd"
@@ -756,7 +756,7 @@
   },
   "coursework_m16": {
     "module": "16",
-    "label": "coursework m28",
+    "label": "coursework m16",
     "files": [
       "modules/16-fft/coursework/coursework_skeleton.vhd",
       "modules/16-fft/coursework/coursework_tb.vhd"
@@ -766,7 +766,7 @@
   },
   "coursework2_m16": {
     "module": "16",
-    "label": "coursework2 m28 (bit reversal)",
+    "label": "coursework2 m16 (bit reversal)",
     "files": [
       "modules/16-fft/coursework/coursework2_skeleton.vhd",
       "modules/16-fft/coursework/coursework2_tb.vhd"
@@ -786,7 +786,7 @@
   },
   "coursework_m17": {
     "module": "17",
-    "label": "coursework m29",
+    "label": "coursework m17",
     "files": [
       "modules/17-fft-architecture/coursework/coursework_skeleton.vhd",
       "modules/17-fft-architecture/coursework/coursework_tb.vhd"
@@ -796,7 +796,7 @@
   },
   "coursework_m18": {
     "module": "18",
-    "label": "coursework m30 (windowing)",
+    "label": "coursework m18 (windowing)",
     "files": [
       "modules/18-fixed-point-fft/coursework/coursework_skeleton.vhd",
       "modules/18-fixed-point-fft/coursework/coursework_tb.vhd"
@@ -806,7 +806,7 @@
   },
   "coursework_m19": {
     "module": "19",
-    "label": "coursework m31 (filter design)",
+    "label": "coursework m19 (filter design)",
     "files": [
       "modules/19-filter-design/coursework/coursework_skeleton.vhd",
       "modules/19-filter-design/coursework/coursework_tb.vhd"
@@ -816,7 +816,7 @@
   },
   "coursework_m20": {
     "module": "20",
-    "label": "coursework m32 (polyphase decimator)",
+    "label": "coursework m20 (polyphase decimator)",
     "files": [
       "modules/20-multirate/coursework/coursework_skeleton.vhd",
       "modules/20-multirate/coursework/coursework_tb.vhd"
@@ -826,7 +826,7 @@
   },
   "coursework_m21": {
     "module": "21",
-    "label": "coursework m33 (Barker correlator)",
+    "label": "coursework m21 (Barker correlator)",
     "files": [
       "modules/21-correlation/coursework/coursework_skeleton.vhd",
       "modules/21-correlation/coursework/coursework_tb.vhd"

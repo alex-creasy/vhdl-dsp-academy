@@ -898,6 +898,28 @@ def main():
     if not mism:
         ok("%d exercises, every module field agrees with its path" % len(data))
 
+    # 16. ...and so does the human-readable label
+    #
+    # The module field was renumbered; the label was a free-text string
+    # that happened to contain the same number, so it was not. Fourteen
+    # exercises went on calling themselves "coursework m26" from inside
+    # module 1 -- harmless in the app, which uses the label from the
+    # content block, and actively misleading everywhere the helper
+    # speaks for itself: the run journal, the --solutions sweep, the
+    # run_all listing. A number written in two places drifts.
+    print("\n[16] each exercise's label agrees with its module")
+    stale = 0
+    for key, e in sorted(data.items()):
+        m = re.search(r"\bm(\d+)\b", e.get("label", ""), re.I)
+        if not m:
+            continue
+        if m.group(1).lstrip("0") != str(e.get("module", "")).lstrip("0"):
+            fail("%s is in module %s but its label reads %r"
+                 % (key, e.get("module"), e["label"]))
+            stale += 1
+    if not stale:
+        ok("%d exercises, every label agrees with its module" % len(data))
+
     # 14. a module cannot remember what a later module will say
     print("\n[14] no module refers to a later one in the past tense")
     fwd = 0
