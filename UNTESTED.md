@@ -101,22 +101,39 @@ was written:
   `noiseBudget`** quotes 98 dB. One used `6.02(N-1)`, the other
   `6.02N + 1.76`. Both defensible; both in one course is not. They now
   agree, and a check keeps them agreeing.
+* **M19 `filterDesign`** measured its "stopband" as the largest
+  response above `fc + 0.08` — a fixed offset unrelated to where the
+  transition actually ends. At 9 taps that lands *on the slope*, so it
+  reported −14.7 dB and made Hamming look **worse than rectangular**,
+  while the caption beneath promised that stopband depth is set by the
+  window and does not move with tap count:
+
+  | taps | 9 | 21 | 41 | 81 |
+  |---|---|---|---|---|
+  | old measure (Hamming) | −14.7 | −49.5 | −57.0 | −59.3 dB |
+  | past the first null | −45.6 | −54.9 | −54.4 | −54.2 dB |
+
+  It now walks out to the first null before measuring, which gives
+  −21 dB for rectangular, −54 for Hamming and −75 for Blackman — the
+  textbook figures, flat in tap count, as the caption always claimed.
 
 Covered so far: M02 `timingSlack`, M09 `roundingModes`, M10
 `noiseBudget`, M12 `iirStability`, M14 `cordic`, M17 `twiddleRom`,
-M18 `fftScaling`, M24 `dds`, M30 `pwmDutyCycle` — plus the eight
-already in `test_visuals_math.js`.
+M18 `fftScaling`, `windowCompare`, `spectralLeakage`, M19
+`filterDesign`, M20 `decimationAlias`, M24 `dds`, M30 `pwmDutyCycle` —
+plus the eight already in `test_visuals_math.js`.
 
-Still unchecked, worst consequence first:
+Still unchecked:
 
 | module | diagram | claim that is currently unchecked |
 |---|---|---|
 | M13 | `cicDecimate` | the gain is R^N, and where the bits go |
 | M16 | `dftCorrelation`, `twiddleWheel` | the DFT-as-correlation sums |
 | M17 | `butterflyStep` | Q1.15 twiddles, the ±1 LSB story |
-| M18 | `windowCompare`, `spectralLeakage` | ENBW, scalloping loss, peak sidelobe |
-| M19 | `filterDesign` | the windowed-sinc response |
-| M20 | `decimationAlias` | the 0.5 − f fold above fs/4 |
+
+These three print little or nothing numeric on arrival — their figures
+appear only once you step them — so they are blocked on the same limit
+as everything else behind a control.
 
 **One limit worth knowing:** the DOM shim's `addEventListener` does
 nothing, so only each diagram's *default* state is reachable. Anything

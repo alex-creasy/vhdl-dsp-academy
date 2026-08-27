@@ -264,5 +264,108 @@ function num(text, re, label) {
     bytes, (n * 2 * w) / 8, 0);
 }
 
+/* ------------------------------------------------- M19 filter design */
+
+// The best available check here needs no model of the filter at all:
+// the diagram PRINTS its own Q1.15 coefficients, so the response can be
+// computed from those and compared against the decibel figure printed
+// beside them. Caption and coefficients either agree or they do not.
+{
+  const t = textOf("filterDesign");
+  const taps = num(t, /(\d+) taps,/, "filterDesign taps");
+  const printed = num(t, /peak sidelobe ([-\d.]+) dB/, "filterDesign sidelobe");
+  const fc = 0.25;                       // the default the renderer opens on
+  const m = t.match(/Q1\.15: ([-\d, ]+)/);
+  if (!m) { console.log("FAIL filterDesign: no coefficient list"); fails++; }
+  else {
+    const q = m[1].split(",").map((v) => Number(v.trim())).filter((v) => Number.isFinite(v));
+    chk("filterDesign: the printed coefficient count matches the tap count", q.length, taps, 0);
+
+    // DC gain. M19's coursework insists on EXACTLY 32768, because that
+    // sum is the filter's gain at DC and anything integrating the
+    // output accumulates the error without bound.
+    chk("filterDesign: the Q1.15 coefficients sum to exactly 32768",
+      q.reduce((a, b) => a + b, 0), 32768, 0);
+
+    const resp = (f) => {
+      let re = 0, im = 0;
+      q.forEach((v, n) => { re += v * Math.cos(-2 * Math.PI * f * n); im += v * Math.sin(-2 * Math.PI * f * n); });
+      return Math.hypot(re, im) / 32768;
+    };
+    const SCAN = 2000, at = (i) => resp((i / SCAN) * 0.5);
+    let k = Math.ceil((fc / 0.5) * SCAN);
+    while (k < SCAN && at(k + 1) < at(k)) k++;
+    let worst = 0;
+    for (let j = k; j <= SCAN; j++) worst = Math.max(worst, at(j));
+    chk("filterDesign: the printed figure is the sidelobe of the printed coefficients",
+      printed, 20 * Math.log10(worst), 0.5);
+
+    // The measure used to be "largest response above fc + 0.08", a
+    // fixed offset unrelated to where the transition ends. At 9 taps it
+    // landed ON the slope, reported -14.7 dB, and so showed Hamming as
+    // worse than rectangular -- while the caption beneath promised that
+    // the depth is set by the window and does not move with tap count.
+    chk("filterDesign: a windowed sinc beats rectangular's ~-21 dB floor",
+      printed < -21, true);
+  }
+}
+
+/* ------------------------------------------------ M20 decimation alias */
+
+{
+  const t = textOf("decimationAlias");
+  const fin = num(t, /Input frequency ([\d.]+)/, "decimationAlias input");
+  const fout = num(t, /reappears at ([\d.]+)/, "decimationAlias alias");
+  // Decimate by two: anything above fs/4 folds to 0.5 - f of the
+  // original rate. Below fs/4 there is nothing to fold.
+  chk("decimationAlias: the default really is above fs/4, as the caption says",
+    fin > 0.25, /Above fs\/4/.test(t));
+  chk("decimationAlias: the alias is 0.5 - f of the original rate",
+    fout, 0.5 - fin, 0.001);
+}
+
+/* -------------------------------------------------- M18 window compare */
+
+// Against Harris's published figures rather than against the
+// renderer's own arithmetic: these are the numbers a reader will find
+// if they look the window up, and a diagram that disagrees with the
+// literature is the diagram that is wrong.
+{
+  const t = textOf("windowCompare");
+  chk("windowCompare: opens on Hann", /Hann/.test(t), true);
+  const side = num(t, /peak sidelobe ([-\d.]+) dB/, "windowCompare sidelobe");
+  const cg = num(t, /coherent gain ([\d.]+)/, "windowCompare coherent gain");
+  const enbw = num(t, /ENBW ([\d.]+) bins/, "windowCompare ENBW");
+  const scallop = num(t, /scalloping ([-\d.]+) dB/, "windowCompare scalloping");
+
+  chk("windowCompare: Hann's peak sidelobe is about -31.5 dB", side, -31.5, 1.5);
+  chk("windowCompare: Hann's coherent gain is about 0.5", cg, 0.5, 0.02);
+  chk("windowCompare: Hann's ENBW is about 1.5 bins", enbw, 1.5, 0.05);
+  chk("windowCompare: Hann's scalloping loss is about -1.42 dB", scallop, -1.42, 0.1);
+
+  // Two properties no window can violate, whatever the shape: it
+  // collects at least one bin's worth of noise, and it cannot make a
+  // tone read high.
+  chk("windowCompare: ENBW is never below one bin", enbw >= 1, true);
+  chk("windowCompare: coherent gain never exceeds unity", cg <= 1, true);
+  chk("windowCompare: scalloping is a loss, so it is negative", scallop <= 0, true);
+}
+
+/* ------------------------------------------------ M18 spectral leakage */
+
+{
+  const t = textOf("spectralLeakage");
+  const bin = num(t, /sine at bin ([\d.]+)/, "spectralLeakage bin");
+  const onBin = Math.abs(bin - Math.round(bin)) < 1e-6;
+  chk("spectralLeakage: the 'exactly on a bin' claim matches the bin shown",
+    /Exactly on a bin/.test(t), onBin);
+  if (onBin) {
+    const side = num(t, /Worst sidelobe ([-\d.]+) dB/, "spectralLeakage sidelobe");
+    // A whole number of cycles in the window leaves no discontinuity to
+    // transform, so the leakage is numerical noise, not a real sidelobe.
+    chk("spectralLeakage: an on-bin tone leaks essentially nothing", side < -60, true);
+  }
+}
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

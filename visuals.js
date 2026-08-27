@@ -3773,15 +3773,42 @@ VIZ_RENDERERS.filterDesign = function (root, cfg) {
 
     const W = 620, H = 210, padL = 46;
     const PTS = 200;
-    let path = "", worst = 0;
+    let path = "";
     for (let i = 0; i <= PTS; i++) {
       const f = (i / PTS) * 0.5;
       const g = 20 * Math.log10(Math.max(resp(f), 1e-6));
       const x = padL + (i / PTS) * (W - padL - 20);
       const y = 22 + (Math.max(g, -80) / -80) * 150;
       path += `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
-      if (f > fc + 0.08) worst = Math.max(worst, resp(f));
     }
+
+    /* PEAK SIDELOBE, measured past the first null.
+     *
+     * This was "the largest response above fc + 0.08" for a long time,
+     * a fixed offset that has nothing to do with where the transition
+     * actually ends. At 9 taps the transition has not finished by
+     * fc + 0.08, so the number reported was a point ON THE SLOPE, and
+     * the diagram then said things that were the opposite of the truth:
+     *
+     *   taps:            9      21      41      81
+     *   fixed offset  -14.7   -49.5   -57.0   -59.3 dB   (Hamming)
+     *   past 1st null -45.6   -54.9   -54.4   -54.2 dB
+     *
+     * The caption underneath promises that more taps sharpen the
+     * transition and DO NOT change the stopband depth, because the
+     * depth is set by the window. The old measure showed 45 dB of
+     * improvement from adding taps -- and showed Hamming as WORSE than
+     * rectangular at 9 taps, which inverts the entire point of a
+     * window. Walking out to the first null first gives -21 dB for
+     * rectangular, -54 for Hamming and -75 for Blackman, which are the
+     * textbook figures and are flat in tap count, as promised.
+     */
+    const SCAN = 2000;
+    const at = (i) => resp((i / SCAN) * 0.5);
+    let k = Math.ceil((fc / 0.5) * SCAN);
+    while (k < SCAN && at(k + 1) < at(k)) k++;      // descend into the first null
+    let worst = 0;
+    for (let j = k; j <= SCAN; j++) worst = Math.max(worst, at(j));
     let grid = "";
     [0, -20, -40, -60, -80].forEach((d) => {
       const y = 22 + (d / -80) * 150;
@@ -3806,7 +3833,7 @@ VIZ_RENDERERS.filterDesign = function (root, cfg) {
         <text x="${W - 20}" y="190" class="viz-tick" text-anchor="end"
               fill="${VIZ_COLORS.faint}">fs/2</text>
         <text x="${padL}" y="205" class="viz-tick" fill="${VIZ_COLORS.dim}">
-          ${N} taps, ${w.name}, stopband ${(20 * Math.log10(Math.max(worst, 1e-6))).toFixed(1)} dB
+          ${N} taps, ${w.name}, peak sidelobe ${(20 * Math.log10(Math.max(worst, 1e-6))).toFixed(1)} dB
         </text>
       </svg>
       <div class="viz-note">
