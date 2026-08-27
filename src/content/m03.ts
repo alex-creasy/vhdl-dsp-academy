@@ -287,10 +287,10 @@ const M03: ModuleInput = {
     {
       q: "In VHDL, an entity declaration defines:",
       options: [
-        "The internal behaviour/logic of a module",
-        "The external interface (ports) of a module, with no behaviour",
-        "A testbench's stimulus sequence",
-        "A clock constraint for Vivado's timing engine",
+        "The internal behaviour of a module: the logic that makes it do its job",
+        "The external interface of a module — its ports — and no behaviour at all",
+        "The stimulus sequence a testbench will apply to the design under test",
+        "A clock constraint that Vivado's timing engine reads during implementation",
       ],
       correct: 1,
       explain:
@@ -299,10 +299,10 @@ const M03: ModuleInput = {
     {
       q: "Two concurrent signal assignments written one after another in an architecture (outside any process) execute:",
       options: [
-        "Top to bottom, like software statements",
-        "In a random order chosen by the simulator",
-        "Simultaneously and continuously — no top-to-bottom order",
-        "Only once, at time zero",
+        "Top to bottom, in the order written, exactly as software statements would",
+        "In an order the simulator picks, which may differ between tools and runs",
+        "Simultaneously and continuously, with no top-to-bottom order between them",
+        "Once each at time zero, and then never again unless a process re-triggers them",
       ],
       correct: 2,
       explain:
@@ -311,10 +311,10 @@ const M03: ModuleInput = {
     {
       q: "Why must a process's sensitivity list include every signal it reads?",
       options: [
-        "It's purely a style convention with no functional effect",
-        "Because omitting one can cause simulation behaviour to disagree with synthesized hardware",
-        "Because Vivado will refuse to open the project otherwise",
-        "It only matters for testbenches, never for synthesizable RTL",
+        "It is a style convention that linting tools enforce but simulators ignore",
+        "Omitting one can make the simulation disagree with the synthesised hardware",
+        "Vivado refuses to elaborate a design whose sensitivity lists are incomplete",
+        "It matters only in testbenches, where processes have no clock to wake them",
       ],
       correct: 1,
       explain:
@@ -323,10 +323,10 @@ const M03: ModuleInput = {
     {
       q: "std_logic_vector is best described as:",
       options: [
-        "A numeric type you can add and subtract directly",
-        "An array of std_logic bits (a bus) — not inherently numeric",
-        "A VHDL keyword for defining a clock",
-        "Only usable for output ports, never inputs",
+        "A numeric type supporting addition and subtraction directly, like an integer",
+        "An array of std_logic bits — a bus — carrying no numeric meaning of its own",
+        "A keyword for declaring a clock signal and its associated timing behaviour",
+        "A type valid on output ports only, with std_logic required for every input",
       ],
       correct: 1,
       explain:
@@ -335,24 +335,24 @@ const M03: ModuleInput = {
     {
       q: "In VHDL-2008, what changes about 'out' ports compared to VHDL-93/2002?",
       options: [
-        "'out' ports can be read back inside the architecture, unlike in VHDL-93/2002",
-        "'out' ports no longer need a type declaration",
-        "'out' ports become bidirectional automatically",
-        "Nothing — port modes are identical across all VHDL standards",
+        "They no longer require a type, which is inferred from whatever drives them",
+        "They become bidirectional automatically when read anywhere in the architecture",
+        "Nothing at all: the port modes are identical across every VHDL standard",
+        "They can be read back inside the architecture, which VHDL-93 did not allow",
       ],
-      correct: 0,
+      correct: 3,
       explain:
         "This removes the old ritual of shadowing every output with an internal signal just so you could read it.",
     },
     {
       q: "(Stretch) Why is 'wait for 10 ns;' never used in synthesizable RTL, only in testbenches?",
       options: [
-        "It's technically allowed in RTL but considered bad style",
-        "Real hardware has no notion of an absolute time delay — only clock edges — so this construct has no physical circuit meaning; it only makes sense as simulation-only stimulus",
-        "It causes a compile error in any file that also contains a process",
-        "It's a testbench-only keyword that doesn't exist in synthesizable VHDL at all",
+        "It is permitted in RTL but considered poor style by most coding standards",
+        "It fails to compile in any file that also contains a clocked process",
+        "Hardware has no notion of absolute delay — only edges — so it has no circuit",
+        "It is a testbench-only keyword that the synthesisable subset does not define",
       ],
-      correct: 1,
+      correct: 2,
       explain:
         "A synthesis tool has no way to build 'wait 10 nanoseconds' out of gates. Timing in real hardware comes from clock edges and the constraints you give the timing engine.",
     },

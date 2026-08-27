@@ -30,7 +30,8 @@
     "test:search": "node --experimental-strip-types tools/test_search.ts",
     "test:styles": "node tools/test_styles.mjs",
     "test:readfile": "node --experimental-strip-types tools/test_readfile.ts",
-    "test:syntax": "node --experimental-strip-types tools/test_syntax.ts"
+    "test:syntax": "node --experimental-strip-types tools/test_syntax.ts",
+    "test:quiz": "node --experimental-strip-types tools/test_quiz.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",
