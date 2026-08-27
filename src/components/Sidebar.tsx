@@ -22,8 +22,8 @@ interface Props {
   onSelect: (id: string) => void;
   builtCount: number;
   completeCount: number;
-  view: "module" | "glossary" | "review";
-  onSelectView: (v: "glossary" | "review") => void;
+  view: "module" | "glossary" | "review" | "syntax";
+  onSelectView: (v: "glossary" | "review" | "syntax") => void;
   /** Modules with an attempted-but-not-passed quiz. */
   weakCount: number;
 }
@@ -177,6 +177,16 @@ export default function Sidebar({
           onClick={() => onSelectView("glossary")}
         >
           <span class="nav-tool-icon">&#9678;</span> Glossary
+        </button>
+        {/* The glossary answers "what is a CIC filter". This answers
+            "what does <= mean", which is a different question and was
+            going unanswered. */}
+        <button
+          class={`nav-tool-btn${view === "syntax" ? " active" : ""}`}
+          type="button"
+          onClick={() => onSelectView("syntax")}
+        >
+          <span class="nav-tool-icon">&#8676;</span> VHDL Syntax
         </button>
       </div>
 

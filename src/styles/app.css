@@ -939,3 +939,76 @@
   line-height: 1.6;
   color: var(--text-dim);
 }
+
+/* ---------------------------------------------------------------- syntax
+   The syntax reference. Rows collapse, because a reference is used when
+   it is scannable — twenty entries with their examples open is a wall
+   you scroll past rather than read. */
+.syntax-group { margin-top: 26px; }
+.syntax-group h3 {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-clk);
+  margin: 0 0 4px 0;
+}
+.syntax-blurb {
+  font-size: 13px;
+  color: var(--text-dim, #9BA8AD);
+  margin: 0 0 10px 0;
+  max-width: 70ch;
+}
+.syntax-rows { display: flex; flex-direction: column; }
+
+.syntax-row { border-bottom: 1px solid var(--grid-line-soft); }
+.syntax-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) 1fr 20px;
+  gap: 14px;
+  align-items: baseline;
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 11px 2px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.syntax-head:hover { background: var(--bg-panel-raised); }
+.syntax-token {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--signal-high);
+  white-space: nowrap;
+}
+.syntax-meaning { font-size: 13.5px; color: #C9D3D6; }
+.syntax-caret {
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+  text-align: right;
+}
+.syntax-row.open .syntax-caret { color: var(--signal-clk); }
+
+.syntax-detail { padding: 0 2px 14px 2px; }
+.syntax-example {
+  margin: 0 0 10px 0;
+  font-size: 12.5px;
+  max-width: 78ch;
+}
+.syntax-gotcha {
+  font-size: 13px;
+  color: #C9D3D6;
+  border-left: 3px solid var(--signal-warn);
+  padding-left: 12px;
+  margin: 0 0 10px 0;
+  max-width: 72ch;
+}
+.syntax-gotcha strong { color: var(--signal-warn); }
+
+/* Narrow: the two-column head stacks rather than crushing the token. */
+@media (max-width: 720px) {
+  .syntax-head { grid-template-columns: 1fr 20px; }
+  .syntax-token { grid-column: 1 / -1; }
+}

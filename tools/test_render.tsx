@@ -90,6 +90,7 @@ const SignalPlot = (await import("../src/components/SignalPlot.tsx")).default;
 const Checklist = (await import("../src/components/Checklist.tsx")).default;
 const Solution = (await import("../src/components/Solution.tsx")).default;
 const CodeBlock = (await import("../src/components/CodeBlock.tsx")).default;
+const SyntaxView = (await import("../src/components/SyntaxView.tsx")).default;
 const StimulusPanel = (await import("../src/components/StimulusPanel.tsx")).default;
 
 let fails = 0;
@@ -292,6 +293,9 @@ mounts("Blocks (every kind at once)",
   check("re-pointing a CodeBlock shows the new file", second.includes("two.vhd") && first !== second,
         second.slice(0, 80));
 }
+
+mounts("SyntaxView (collapsed reference)",
+  <SyntaxView onGoToModule={() => {}} />, /Assignment and comparison/);
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

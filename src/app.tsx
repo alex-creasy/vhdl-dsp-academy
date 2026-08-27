@@ -15,6 +15,7 @@ import Sidebar from "~/components/Sidebar";
 import Blocks from "~/components/Blocks";
 import Quiz from "~/components/Quiz";
 import GlossaryView from "~/components/GlossaryView";
+import SyntaxView from "~/components/SyntaxView";
 import ReviewView from "~/components/ReviewView";
 import ModuleNav from "~/components/ModuleNav";
 
@@ -29,7 +30,7 @@ const TABS: [Tab, string][] = [
 
 const FIRST_BUILT = MODULES.find((m) => m.state === "built")?.id ?? "m03";
 
-type View = "module" | "glossary" | "review";
+type View = "module" | "glossary" | "review" | "syntax";
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th", 21 -> "21st".
  *
@@ -48,6 +49,9 @@ function readHash(): { view: View; id: string; tab: Tab } {
   }
   if (/^#\/review/.test(location.hash)) {
     return { view: "review", id: FIRST_BUILT, tab: "theory" };
+  }
+  if (/^#\/syntax/.test(location.hash)) {
+    return { view: "syntax", id: FIRST_BUILT, tab: "theory" };
   }
   const m = /^#\/(m\d{2})(?:\/(\w+))?/.exec(location.hash);
   const rawId = m?.[1];
@@ -226,6 +230,8 @@ export default function App() {
           <section class="panel view-panel">
             {route.view === "glossary" ? (
               <GlossaryView onGoToModule={(id) => go(id, "theory")} />
+            ) : route.view === "syntax" ? (
+              <SyntaxView onGoToModule={(id) => go(id, "theory")} />
             ) : (
               <ReviewView progress={progress} onGoToModule={go} />
             )}
@@ -274,10 +280,12 @@ export default function App() {
           </span>
           <h1>{mod.title}</h1>
           <p>{mod.tagline}</p>
-          <p class="module-disk">
-            <code>modules/{mod.id.slice(1)}-…</code> · sections numbered{" "}
-            {mod.id.slice(1)}.1, {mod.id.slice(1)}.2 …
-          </p>
+          {/* The folder path and the section-numbering convention used to
+              be spelled out here. Both were true and neither earned its
+              line: the section numbers are visible in the headings a
+              couple of centimetres below, and the folder is named in
+              every fileRef block on the coursework tab. A caption that
+              only restates what is already on screen is noise. */}
         </div>
 
         <section class="panel">
