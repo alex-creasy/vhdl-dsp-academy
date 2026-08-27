@@ -20,6 +20,9 @@ export type Backend = "vivado" | "ghdl";
 
 export interface RunResult {
   verdict: Verdict;
+  /** Structural notes when a compile failed — where the blocks stopped
+   *  balancing, which is usually above where the parser gave up. */
+  hints?: string[];
   passes: number;
   fails: number;
   transcript: string;

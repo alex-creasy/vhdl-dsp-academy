@@ -211,6 +211,14 @@ export default function RunPanel({ exercise, label, helper }: Props) {
                     ? `TOOLCHAIN ERROR (exit ${result.returncode})`
                     : "Finished, but no PASS/FAIL markers found"}
           </div>
+          {result.hints && result.hints.length > 0 && (
+            <div class="sim-hints">
+              <div class="sim-hints-label">Where the blocks stop balancing</div>
+              {result.hints.map((h) => (
+                <pre class="sim-hint" key={h}>{h}</pre>
+              ))}
+            </div>
+          )}
           {result.vcd && (
             <div class="sim-vcd">
               <button

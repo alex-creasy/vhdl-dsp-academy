@@ -1022,3 +1022,27 @@
   .syntax-head { grid-template-columns: 1fr 20px; }
   .syntax-token { grid-column: 1 / -1; }
 }
+
+/* A failed compile's structural hint. Deliberately louder than the
+   transcript beneath it: the transcript names the line the parser gave
+   up on, and this names the line the mistake is actually on. */
+.sim-hints {
+  border-bottom: 1px solid var(--grid-line);
+  padding: 10px 14px 4px;
+}
+.sim-hints-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--signal-warn);
+  margin-bottom: 6px;
+}
+.sim-hint {
+  margin: 0 0 8px 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: #c9d3d6;
+  white-space: pre-wrap;
+}

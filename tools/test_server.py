@@ -1080,6 +1080,106 @@ def test_stimulus_verdict():
           tagged == {"stim_m11", "stim_m12", "stim_m13", "stim_m32"},
           "got %r" % sorted(tagged))
 
+def test_structural_hints():
+    """A failed compile should say where the mistake IS, not where the
+    parser gave up.
+
+    Both of these cost real time earlier in the course. Vivado's message
+    for a missing `end case` points at the `end process` several lines
+    BELOW it, because that is where the grammar finally became
+    impossible -- so the natural move is to stare at a line that is
+    perfectly correct. Counting block openers and closers instead names
+    the line the block was opened on.
+
+    The negative half matters as much as the positive: a checker that
+    fires on healthy files trains people to ignore it, so every .vhd in
+    the repo is swept and must come back silent.
+    """
+    print("\n[10] compile failures get a structural hint")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_hints", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    # The import in waveform_server has a fallback stub so the helper
+    # still starts if the linter is missing. If that stub is what is
+    # live, every assertion below would pass vacuously.
+    missing_case = (
+        "architecture rtl of m is\n"
+        "begin\n"
+        "  p_next : process(state)\n"
+        "  begin\n"
+        "    case state is\n"
+        "      when IDLE => nxt <= RUN;\n"
+        "      when others => nxt <= IDLE;\n"
+        "  end process p_next;\n"
+        "end architecture rtl;\n"
+    )
+    note = ws._structural_explain(text=missing_case)
+    check("the linter is wired in, not the fallback stub", note != "",
+          "waveform_server fell back to the no-op _structural_explain")
+    check("names the unclosed `case` and the line it opened on",
+          "case" in note and "line 5" in note, note.replace("\n", " | "))
+    check("points above the parser's line, not at it",
+          "line 8" in note, note.replace("\n", " | "))
+
+    missing_end_if = (
+        "process(clk)\n"
+        "begin\n"
+        "  if rising_edge(clk) then\n"
+        "    q <= d;\n"
+        "end process;\n"
+    )
+    check("catches a missing `end if` too",
+          "if" in ws._structural_explain(text=missing_end_if))
+
+    # The habits of real VHDL are what break a checker like this, and
+    # every one of these was a false positive before it was a test:
+    #
+    #   procedure check(...) is ... end procedure;   inside a process
+    #   if x then y; else z; end if;                 all on one line
+    #   if a or                                      condition wrapped
+    #      b then                                    across two lines
+    #
+    # The first is the expensive one. Mistake a subprogram body for a
+    # declaration and its `end procedure;` closes the enclosing PROCESS,
+    # whose `end process;` then closes the ARCHITECTURE -- three
+    # complaints, all about correct lines, from one wrong guess.
+    check("a subprogram body inside a process does not eat the process",
+          ws._structural_explain(
+              "modules/03-combinational-logic/examples/ex2_mux4to1_tb.vhd") == "")
+    check("a one-line `if ... then ...; end if;` opens nothing",
+          ws._structural_explain(
+              text="if (i mod 2) = 1 then a <= '1'; else a <= '0'; end if;\n") == "")
+    check("a condition wrapped across lines still opens an `if`",
+          ws._structural_explain(text="if a = '1' or\n   b = '1' then\n  q <= d;\n") != "")
+
+    # False positives are the failure mode that kills a checker like
+    # this, so hold it to the whole repo rather than a sample. The
+    # skeletons are excluded because they are MEANT to be incomplete --
+    # that is what the learner fills in.
+    noisy = []
+    for base, _dirs, names in os.walk(ROOT):
+        if ".git" in base or "node_modules" in base:
+            continue
+        for n in names:
+            if not n.lower().endswith(".vhd") or "skeleton" in n.lower():
+                continue
+            full = os.path.join(base, n)
+            if ws._structural_explain(full):
+                noisy.append(os.path.relpath(full, ROOT))
+    check("silent on every .vhd that actually compiles",
+          not noisy, "flagged healthy files: %s" % noisy[:5])
+
+    # ...and the converse, so that "silent everywhere" can never be
+    # achieved by the checker quietly doing nothing. Module 6's skeleton
+    # has a `for ... loop` the learner has to close.
+    skel = os.path.join(ROOT, "modules", "06-testbenches-verification",
+                        "coursework", "coursework_tb_skeleton.vhd")
+    check("still speaks up about the incomplete skeleton",
+          "loop" in ws._structural_explain(skel))
+
 
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
@@ -1213,6 +1313,7 @@ def main():
     test_vcd_survives_a_plain_run()
     test_mock_arg_classification()
     test_stimulus_verdict()
+    test_structural_hints()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

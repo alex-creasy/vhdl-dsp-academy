@@ -60,6 +60,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Structural hints for failed compiles. Imported defensively: a helper
+# that refuses to start because a diagnostic aid is missing would be a
+# poor trade.
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+try:
+    from vhdl_lint import explain as _structural_explain
+except Exception:                                    # pragma: no cover
+    def _structural_explain(path=None, text=None):
+        return ""
+
+
 # Where progress is mirrored. localStorage remains the live store -- it is
 # synchronous and works with the helper switched off -- but a browser
 # cache clear should not end a multi-month course, so every save is also
@@ -654,6 +665,23 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     if vcd_path and os.path.exists(vcd_path):
         result["vcd"] = os.path.relpath(vcd_path, ROOT).replace("\\", "/")
         result["vcdBytes"] = os.path.getsize(vcd_path)
+
+    # A parser reports where it gave up, which is below where the mistake
+    # is. When the transcript is a syntax error rather than a failed
+    # assertion, count the blocks and say what is actually unclosed.
+    if result.get("verdict") == "error" or "VRFC" in transcript:
+        hints = []
+        for rel in entry["files"]:
+            full_path = os.path.join(ROOT, rel)
+            if not full_path.lower().endswith(".vhd"):
+                continue
+            if not os.path.exists(full_path):
+                continue
+            note = _structural_explain(full_path)
+            if note:
+                hints.append(rel.replace("\\", "/") + "\n" + note)
+        if hints:
+            result["hints"] = hints
 
     journal(entry_key or entry.get("top", "?"), result)
     return result
