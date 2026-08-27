@@ -78,40 +78,73 @@ Worth doing only if you care about sharing the course. Skip otherwise.
 
 ## Tier 2 — machine-checked for shape, not for truth
 
-### U3. Forty of the 48 diagrams have their arithmetic unchecked
+### U3. Diagram arithmetic — partly done, and it found two
 
-`npm run test:visuals` runs two suites. `test_visuals_render.js` proves
-every renderer produces well-formed markup with no `NaN` leaking into
-view. `test_visuals_math.js` proves the *numbers* — and it covers about
-eight of them.
+`npm run test:visuals` now runs three suites, not two:
 
-That gap is not hypothetical. The Barker correlator I wrote yesterday
-rendered perfectly while its caption claimed a sidelobe of 1 and the
-code produced 5. The render test passed it without complaint.
+| suite | what it proves |
+|---|---|
+| `test_visuals_render.js` | every renderer produces well-formed markup, no `NaN` in view |
+| `test_visuals_math.js` | the calculations are right, by re-implementing them |
+| `test_visuals_claims.js` | **the numbers that reach the screen** are right |
 
-**This is mine to do, not yours.** Listing it so it is not mistaken for
-covered. Priority order, worst consequence first:
+The third is new, and exists because the first two between them do not
+read what a reader sees. A renderer can compute correctly and then
+print something else beside it. Two of those, found the day the check
+was written:
+
+* **M30 `pwmDutyCycle`** printed `duty = 6 / 16 (40%)`. It is 37.5%.
+  The caption echoed the slider while the waveform showed what the
+  counter could actually produce — and that gap is the whole lesson of
+  the module. Now prints the achieved duty and names the shortfall.
+* **M18 `fftScaling`** quoted 90 dB for a 16-bit input where **M10
+  `noiseBudget`** quotes 98 dB. One used `6.02(N-1)`, the other
+  `6.02N + 1.76`. Both defensible; both in one course is not. They now
+  agree, and a check keeps them agreeing.
+
+Covered so far: M02 `timingSlack`, M09 `roundingModes`, M10
+`noiseBudget`, M12 `iirStability`, M14 `cordic`, M17 `twiddleRom`,
+M18 `fftScaling`, M24 `dds`, M30 `pwmDutyCycle` — plus the eight
+already in `test_visuals_math.js`.
+
+Still unchecked, worst consequence first:
 
 | module | diagram | claim that is currently unchecked |
 |---|---|---|
-| M09 | `roundingModes` | truncation bias vs round-half-up vs convergent |
-| M13 | CIC decimation | the gain is R^N, and where the bits go |
+| M13 | `cicDecimate` | the gain is R^N, and where the bits go |
 | M16 | `dftCorrelation`, `twiddleWheel` | the DFT-as-correlation sums |
-| M17 | `butterflyStep`, `twiddleRom` | Q1.15 twiddles, the ±1 LSB story |
-| M18 | `windowCompare` | ENBW, scalloping loss, peak sidelobe |
+| M17 | `butterflyStep` | Q1.15 twiddles, the ±1 LSB story |
+| M18 | `windowCompare`, `spectralLeakage` | ENBW, scalloping loss, peak sidelobe |
 | M19 | `filterDesign` | the windowed-sinc response |
+| M20 | `decimationAlias` | the 0.5 − f fold above fs/4 |
 
-### U4. Quiz answers
+**One limit worth knowing:** the DOM shim's `addEventListener` does
+nothing, so only each diagram's *default* state is reachable. Anything
+behind a slider is still unchecked. That is also the view most readers
+will ever see.
 
-Every module has a quiz. `npm run validate` checks the *schema* — that
-each question has options and exactly one marked correct. Nothing checks
-that the marked answer is the right one. **241 questions** (I previously
-wrote "roughly 100" here from memory; counted, it is 241), all graded
-against my own opinion.
+### U4. Quiz answers — the *shape* is now checked; the *truth* still is not
 
-No tooling can fix this; it needs reading. Worth doing a module at a
-time as you study each one — you are the ideal reviewer, because a
-question that is wrong will read as a question you got wrong.
+Two different problems, and only one of them is fixed.
+
+**Fixed: the paper leaked.** The correct answer was the visibly longest
+option in **199 of 241** questions, so "pick the longest" scored 83%
+without reading anything. Fixing that exposed a second, independent
+tell: the answer was option B in **214 of 241** — "always pick B"
+scored 89%. Both came from one authoring habit: you write the question,
+you write the true answer while it is still in your head, then you
+write the wrong ones, so the answer lands in slot two with the full
+explanation and the distractors land after it with a dismissal each.
+
+All 241 have been rewritten. `npm run test:quiz` measures both tells
+and is now part of `npm run check`; `tools/shuffle_quiz.py` keeps the
+positions honest, ordering options by a hash of the question so a rerun
+on unchanged content is a no-op.
+
+**Not fixed: whether the marked answer is the right one.** No tooling
+can settle that; it needs reading. Worth doing a module at a time as
+you study it — you are the ideal reviewer, because a question that is
+wrong will read as a question you got wrong.
 
 ---
 
