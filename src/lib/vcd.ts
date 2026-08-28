@@ -209,6 +209,20 @@ export function parseVcd(text: string): Vcd {
     } else if ("01xXzZuU-".includes(c)) {
       // Scalar: value char immediately followed by the identifier.
       push(line.slice(1).trim(), c.toLowerCase());
+    } else if ("hHlLwW".includes(c)) {
+      // The weak std_logic values. Nothing in the course drives one
+      // today, but two modules teach open-drain buses with pull-ups
+      // (M27's GPIO, M29's I2C), which is exactly where 'H' appears --
+      // and GHDL writes U/W/L/H/- into a VCD literally unless asked for
+      // --vcd-4states. Without this branch such a change fell through
+      // to "unrecognised line", was dropped, and the signal held its
+      // previous value on the plot: a wrong waveform rather than a
+      // missing one.
+      //
+      // Rendered at their resolved strength, which is what a reader
+      // wants from a waveform: a pulled-up line reads high.
+      push(line.slice(1).trim(),
+           c === "h" || c === "H" ? "1" : c === "l" || c === "L" ? "0" : "x");
     } else {
       warnings.push(`unrecognised line: "${line.slice(0, 40)}"`);
     }

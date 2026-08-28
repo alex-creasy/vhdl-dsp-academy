@@ -266,3 +266,70 @@ learner who is slow.
 **U3.** Tier 1 is closed. The largest remaining gap is the forty
 diagrams whose arithmetic nothing checks -- the class of bug that had a
 caption claiming a sidelobe of 1 while the code produced 5.
+
+---
+
+## Appendix — GHDL readiness, checked without GHDL (28 Aug 2026)
+
+U2 stays open: GHDL still has to be installed and run. But "never run"
+was being treated as "unknown", and most of it was knowable from here.
+What follows was checked against the repo and against GHDL's own
+documentation, so that the first real run fails for interesting reasons
+or not at all.
+
+**Checked and fine:**
+
+* **Analysis order.** `ghdl -a f1 f2 f3` analyses in the order given and
+  fails if a unit is used before it is analysed. All 81 exercises list
+  their files in an order that satisfies their own dependencies.
+* **Portability of the VHDL.** No vendor attributes anywhere — no
+  `ASYNC_REG`, no `ram_style`, nothing applied without being declared.
+  No `unisim`/`unimacro`/`xpm` primitives. No exotic VHDL-2008
+  constructs: no external names, no `case?`, no `'subtype`, no
+  `context` declarations. The only 2008-specific feature in use is
+  `to_string()`, in 13 files, which GHDL supports under `--std=08`.
+* **`severity error` does not abort the run.** This was the one expected
+  blocker and it is not real. 224 of the 229 `severity error` uses are
+  per-check FAIL reports rather than end-of-test summaries, so a
+  simulator that stopped at `error` would abort at the first failing
+  check and report 1 failure where Vivado reports N. GHDL's
+  `--assert-level` defaults to `failure`, not `error`, so it behaves as
+  Vivado does. Verified against GHDL's documentation, not from memory —
+  the memory was wrong.
+* **Exit codes.** GHDL returns 0 when the simulation completes and 1 on
+  assertion failure, overflow or a constraint error. `summarise()`
+  reaches its `returncode != 0` branch for the compile-failure case, so
+  a GHDL analysis error is still reported as an error even though its
+  messages carry no `VRFC` code for `FAIL_RE` to find.
+
+**Real differences to expect, neither of them faults:**
+
+* **Waveforms will show fewer signals.** GHDL's `--vcd` can only dump
+  `bit`, `bit_vector`, `std_ulogic`, `std_logic`, their vector forms,
+  and integer types. `numeric_std`'s `signed` and `unsigned` are
+  distinct array types rather than subtypes of `std_logic_vector`, so
+  GHDL will not dump them — 180 signals across the course. All 180 are
+  inside designs; **no testbench declares one**, so the top-level trace
+  the analysis panel reads is unaffected. Internal DSP signals that are
+  visible under Vivado will be missing under GHDL.
+* **`--stop-delta` defaults to 5000** delta cycles in one time step.
+  Nothing here should come near it, but a runaway combinational loop
+  would stop differently than it does under xsim.
+
+**Fixed while checking:** the in-app VCD parser accepted `U` and `-` but
+not `H`, `L` or `W`. GHDL writes those literally unless given
+`--vcd-4states`. Nothing in the course drives a weak value today, but
+M27's GPIO and M29's I2C both teach open-drain buses with pull-ups,
+which is precisely where `'H'` appears — and the parser dropped the
+change rather than rejecting it, so the signal would have held its
+previous value and drawn a confidently wrong waveform.
+
+**What is still genuinely unknown** and needs the install: whether GHDL
+accepts every file, how its transcript reads in the run panel, and
+whether the elaboration step behaves on Windows. Nothing above
+substitutes for:
+
+```
+winget install ghdl.ghdl
+python tools\waveform_server.py --run-all --backend ghdl
+```

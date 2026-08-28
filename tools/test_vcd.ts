@@ -312,6 +312,34 @@ function ticksFor(end: number, step: number) {
   for (let i = 0; i * step <= end; i++) out.push(i * step);
   return out;
 }
+/* ---- weak std_logic values, which GHDL writes literally ---- */
+
+// Vivado and GHDL both emit U/W/L/H/- into a VCD for std_logic unless
+// asked not to. The parser accepted U and - but not H, L or W, so a
+// pulled-up line -- exactly what M27's GPIO and M29's I2C teach --
+// fell through to "unrecognised line" and was DROPPED. A dropped
+// change is worse than a rejected file: the signal simply holds its
+// previous value, and the plot is confidently wrong.
+{
+  const vcd = [
+    "$timescale 1ns $end",
+    "$var wire 1 ! sda $end",
+    "$enddefinitions $end",
+    "#0", "0!",
+    "#10", "H!",
+    "#20", "L!",
+    "#30", "W!",
+  ].join("\n");
+  const parsed = parseVcd(vcd);
+  const sda = parsed.signals.find((sg) => sg.name === "sda")!;
+  chk("weak values are not dropped", sda.changes.length, 4);
+  chk("a pulled-up line reads high", valueAt(sda, 15), "1");
+  chk("a pulled-down line reads low", valueAt(sda, 25), "0");
+  chk("an unknown-strength line reads x", valueAt(sda, 35), "x");
+  chk("and none of it is a parser warning",
+    parsed.warnings.filter((w) => /unrecognised/.test(w)).length, 0);
+}
+
 chk("tick sequence is exact", ticksFor(1, 0.2).map((t) => formatTime(t, { magnitude: 1, unit: "ps" })),
   ["0 ps", "0.2 ps", "0.4 ps", "0.6 ps", "0.8 ps", "1 ps"]);
 
