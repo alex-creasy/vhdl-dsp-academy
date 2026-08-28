@@ -56,7 +56,7 @@ Either is a genuine defect. Send me the transcript.
 
 </details>
 
-### U2. The GHDL backend, against real GHDL
+### ~~U2. The GHDL backend, against real GHDL~~ — DONE, 82/82 on 28 Aug 2026
 
 The second simulator backend exists so this course can be shared with
 someone who does not have a 100 GB Vivado install. It has **never been
@@ -304,14 +304,33 @@ or not at all.
 
 **Real differences to expect, neither of them faults:**
 
-* **Waveforms will show fewer signals.** GHDL's `--vcd` can only dump
-  `bit`, `bit_vector`, `std_ulogic`, `std_logic`, their vector forms,
-  and integer types. `numeric_std`'s `signed` and `unsigned` are
-  distinct array types rather than subtypes of `std_logic_vector`, so
-  GHDL will not dump them — 180 signals across the course. All 180 are
-  inside designs; **no testbench declares one**, so the top-level trace
-  the analysis panel reads is unaffected. Internal DSP signals that are
-  visible under Vivado will be missing under GHDL.
+* **Waveforms show fewer signals — but not the ones predicted here.**
+  This entry originally read that GHDL would not dump `signed` or
+  `unsigned`, on the reasoning that they are distinct array types rather
+  than subtypes of `std_logic_vector`, and put the count at 180 signals.
+  **Measured, that is wrong.** `signed` and `unsigned` are one-dimensional
+  arrays of `std_ulogic`, and GHDL dumps them: `ex2_fir_generic`'s
+  internal `y_s : signed(13 downto 0)` appears in the VCD.
+
+  What GHDL genuinely cannot represent is anything that is not
+  one-dimensional — **57 signals** across the course:
+
+  | type | count | what it is |
+  |---|---|---|
+  | `state_t`, `light_state_t` | 26 | **enumerations — FSM state** |
+  | `ram_t`, `mem_t`, `row_t`, `win_t`, `sample_array_t`, … | 27 | arrays of vectors: memories, tap and delay lines |
+  | `boolean` | 4 | |
+
+  The enumerations are the ones that matter. `ex2_mealy_101`'s VCD
+  contains `clk`, `reset`, `bit_in` and `detected`, and does **not**
+  contain `state` or `next_state` — so the one signal Module 5 exists to
+  teach is the one a GHDL waveform cannot show. VCD has no enumeration
+  type, so this is a limit of the format rather than of GHDL, and it
+  applies to any VCD-based flow.
+
+  Worth knowing before GHDL becomes the recommended onboarding path: a
+  learner who never installs Vivado will not see an FSM state in the
+  waveform viewer.
 * **`--stop-delta` defaults to 5000** delta cycles in one time step.
   Nothing here should come near it, but a runaway combinational loop
   would stop differently than it does under xsim.
@@ -324,12 +343,31 @@ which is precisely where `'H'` appears — and the parser dropped the
 change rather than rejecting it, so the signal would have held its
 previous value and drawn a confidently wrong waveform.
 
-**What is still genuinely unknown** and needs the install: whether GHDL
-accepts every file, how its transcript reads in the run panel, and
-whether the elaboration step behaves on Windows. Nothing above
-substitutes for:
+**Then it was installed and run, and everything above held.**
+
+GHDL 6.0.0 (mcode, UCRT64), via winget. Note the package id — the
+obvious guess `ghdl.ghdl` does not exist:
 
 ```
-winget install ghdl.ghdl
+winget install ghdl.ghdl.ucrt64.mcode
 python tools\waveform_server.py --run-all --backend ghdl
+python tools\waveform_server.py --run-all --solutions --backend ghdl
 ```
+
+| sweep | result | time |
+|---|---|---|
+| 45 examples and worked exercises | **45 / 45** | 51 s |
+| 37 reference solutions | **37 / 37** | 32 s |
+
+**82 of 82, first attempt, no source changes.** Every prediction above
+held: analysis order was accepted as listed, no file needed a vendor
+construct removed, and `severity error` did not abort a run.
+
+The helper finds GHDL through `waveform_config.json`:
+
+```json
+{ "ghdl": "C:\\Users\\...\\WinGet\\Packages\\ghdl.ghdl.ucrt64.mcode_...\\bin\\ghdl.exe" }
+```
+
+winget does add it to PATH, but only for shells started afterwards, so
+the explicit path is the reliable route for an already-running helper.
