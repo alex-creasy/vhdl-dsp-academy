@@ -219,6 +219,13 @@ export default function RunPanel({ exercise, label, helper }: Props) {
               ))}
             </div>
           )}
+          {result.notes && result.notes.length > 0 && (
+            <div class="sim-notes">
+              {result.notes.map((n) => (
+                <pre class="sim-note" key={n}>{n}</pre>
+              ))}
+            </div>
+          )}
           {result.vcd && (
             <div class="sim-vcd">
               <button

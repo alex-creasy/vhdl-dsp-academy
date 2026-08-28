@@ -280,7 +280,21 @@ def build_ghdl_script(entry, ghdl, gui=False, vcd=None):
     std = "--std=08 --workdir=."
     run_args = ""
     if vcd:
-        run_args = ' --vcd="%s"' % vcd
+        # VCD for the in-app viewer, GHW alongside it for everything VCD
+        # cannot hold.
+        #
+        # VCD is a Verilog format and has no enumeration type, so a VHDL
+        # signal declared `state : state_t` simply does not appear in
+        # one -- not GHDL being limited, the format being. Measured on
+        # ex2_mealy_101: the VCD carries clk, reset, bit_in and
+        # detected, and neither `state` nor `next_state`, which is the
+        # one signal module 5 exists to teach.
+        #
+        # GHW is GHDL's own format and holds any VHDL type. GTKWave
+        # reads it. It costs one flag and a small file, and it is the
+        # difference between "that signal is unavailable" and "that
+        # signal is in the other file".
+        run_args = ' --vcd="%s" --wave="%s"' % (vcd, os.path.splitext(vcd)[0] + ".ghw")
 
     if IS_WINDOWS:
         # "call", for the same reason xvhdl needs it below: if ghdl is a
@@ -362,6 +376,34 @@ def build_sim_script(entry, settings, gui=False, wave_tcl=None):
 PASS_RE = re.compile(r"\bPASS\b")
 FAIL_RE = re.compile(r"\bFAIL\b|\bERROR\b|Fatal|\bError\b")
 ALLPASS_RE = re.compile(r"ALL TESTS PASSED")
+
+
+ENUM_TYPE_RE = re.compile(r"^\s*type\s+(\w+)\s+is\s*\(", re.I | re.M)
+SIGNAL_RE = re.compile(r"^\s*signal\s+([\w\s,]+?)\s*:\s*([\w\.]+)", re.I | re.M)
+
+
+def _enum_signals(files):
+    """Signals whose type is an enumeration, so a VCD cannot carry them.
+
+    Deliberately narrow. Multidimensional arrays -- memories, tap lines --
+    are equally absent from a VCD, and equally uninteresting to report:
+    nobody expects to scroll a 16-entry RAM in a waveform, and saying so
+    on every run would be noise. An FSM state is the opposite: it is the
+    signal the reader came to look at.
+    """
+    found = set()
+    for rel in files:
+        path = os.path.join(ROOT, rel)
+        if not path.lower().endswith(".vhd") or not os.path.exists(path):
+            continue
+        src = re.sub(r"--[^\n]*", "", open(path, encoding="utf-8", errors="replace").read())
+        enums = set(m.group(1).lower() for m in ENUM_TYPE_RE.finditer(src))
+        if not enums:
+            continue
+        for m in SIGNAL_RE.finditer(src):
+            if m.group(2).lower().split(".")[-1] in enums:
+                found.update(n.strip() for n in m.group(1).split(",") if n.strip())
+    return found
 
 
 def summarise(transcript, returncode, kind=None):
@@ -665,6 +707,23 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     if vcd_path and os.path.exists(vcd_path):
         result["vcd"] = os.path.relpath(vcd_path, ROOT).replace("\\", "/")
         result["vcdBytes"] = os.path.getsize(vcd_path)
+
+    if backend == "ghdl" and vcd_path and os.path.exists(vcd_path):
+        ghw = os.path.splitext(vcd_path)[0] + ".ghw"
+        hidden = _enum_signals(entry["files"])
+        if hidden and os.path.exists(ghw):
+            names = ", ".join(sorted(hidden)[:6])
+            more = "" if len(hidden) <= 6 else " (+%d more)" % (len(hidden) - 6)
+            result["notes"] = [
+                "%d signal%s cannot appear in the waveform above: %s%s.\n"
+                "VCD is a Verilog format with no enumeration type, so a VHDL "
+                "signal of an enumerated type -- an FSM state -- has nowhere to "
+                "go in one. This is the format's limit, not GHDL's.\n"
+                "GHDL also wrote %s, which holds every VHDL type. Open it in "
+                "GTKWave to see the state. Vivado's own viewer shows it directly."
+                % (len(hidden), "" if len(hidden) == 1 else "s", names, more,
+                   os.path.relpath(ghw, ROOT).replace("\\", "/"))
+            ]
 
     # A parser reports where it gave up, which is below where the mistake
     # is. When the transcript is a syntax error rather than a failed

@@ -1046,3 +1046,22 @@
   color: #c9d3d6;
   white-space: pre-wrap;
 }
+
+/* A neutral remark about a run that worked. Distinct from .sim-hints,
+   which only appears when something is wrong: this one says where a
+   signal went, not that anything failed, and must not read as an
+   error. */
+.sim-notes {
+  border-bottom: 1px solid var(--grid-line);
+  padding: 10px 14px 4px;
+}
+.sim-note {
+  margin: 0 0 8px 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  border-left: 2px solid var(--signal-clk);
+  padding-left: 10px;
+}

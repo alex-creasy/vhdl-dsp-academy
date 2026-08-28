@@ -1189,6 +1189,56 @@ def test_structural_hints():
     check("still speaks up about an unclosed loop",
           "loop" in ws._structural_explain(text=unfinished))
 
+def test_enum_signals_and_ghw():
+    """A VCD cannot hold an FSM state, so say where it went instead.
+
+    Measured, not assumed: GHDL's VCD for ex2_mealy_101 contains clk,
+    reset, bit_in and detected, and neither `state` nor `next_state`.
+    VCD is a Verilog format with no enumeration type, so this is the
+    format's limit rather than GHDL's -- and it lands on precisely the
+    signal Module 5 exists to teach.
+
+    The response is not to work around it in the VHDL. It is to also
+    write a GHW, which holds any VHDL type, and to tell the reader that
+    is where the state is. The two halves of that are checked here: the
+    run script has to ask for the GHW, and the detector has to fire on
+    designs with an FSM and stay quiet on designs without one.
+    """
+    print("\n[11] a VCD cannot show an FSM state, so the run says where it is")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_enum", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    fsm = ["modules/05-finite-state-machines/examples/ex2_mealy_101_detector.vhd"]
+    fir = ["modules/11-fir-filters/examples/ex2_fir_generic.vhd"]
+
+    check("finds the enumerated signals in an FSM design",
+          sorted(ws._enum_signals(fsm)) == ["next_state", "state"],
+          repr(sorted(ws._enum_signals(fsm))))
+    # Reporting a signal a VCD can perfectly well carry would train the
+    # reader to skip the note, which is the only thing it has to do.
+    check("stays silent on a design with no enumeration",
+          ws._enum_signals(fir) == set())
+
+    # A 2-D array is equally absent from a VCD and equally uninteresting
+    # to report -- nobody expects to scroll a RAM in a waveform. The
+    # detector must not widen into that.
+    ram = ["modules/07-memory-fifos/examples/ex1_sync_ram.vhd"]
+    check("does not report memories, only enumerations",
+          ws._enum_signals(ram) == set(), repr(ws._enum_signals(ram)))
+
+    entry = {"files": fsm, "top": "mealy_101_tb", "snapshot": "mealy_sim"}
+    script, ext = ws.build_ghdl_script(entry, "ghdl", vcd="out.vcd")
+    check("the GHDL run asks for a VCD", "--vcd=" in script)
+    check("...and a GHW alongside it, which can hold the state",
+          "--wave=" in script and ".ghw" in script)
+
+    plain, _ = ws.build_ghdl_script(entry, "ghdl", vcd=None)
+    check("no waveform requested means neither file is written",
+          "--vcd=" not in plain and "--wave=" not in plain)
+
 
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
@@ -1323,6 +1373,7 @@ def main():
     test_mock_arg_classification()
     test_stimulus_verdict()
     test_structural_hints()
+    test_enum_signals_and_ghw()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

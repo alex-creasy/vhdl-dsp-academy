@@ -23,6 +23,9 @@ export interface RunResult {
   /** Structural notes when a compile failed — where the blocks stopped
    *  balancing, which is usually above where the parser gave up. */
   hints?: string[];
+  /** Neutral remarks about a run that SUCCEEDED — currently the signals
+   *  a VCD cannot represent, so that "missing" reads as "elsewhere". */
+  notes?: string[];
   passes: number;
   fails: number;
   transcript: string;
