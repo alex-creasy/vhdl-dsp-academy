@@ -299,22 +299,21 @@ as hand-written inline SVG with no libraries or image files, so the app stays a 
 
 ## 4. Extending the course
 
-Modules 1–15 are fully built — the entire core syllabus, start to finish: Foundations, DSP Core, Systems &
-Integration, Communications, and the Capstone (a resource-shared, FSM-controlled filter that deliberately pulls
-together Modules 3, 5, 6, and 7). Only the optional Module 26 (2D Convolution / Image Processing) remains. The
-app's sidebar shows the full planned syllabus with the rest marked as not-yet-built. To add a module, ask Claude
-(in this chat) something like:
+All 33 modules are built, across seven groups: FPGA Fundamentals, Foundations, DSP Core, Systems &
+Integration, Communications, Embedded Interfaces, and the Capstone (M32, a resource-shared, FSM-controlled filter
+that deliberately pulls together M05's FSMs, M09's fixed-point reasoning, M10's MAC shape and M11's filter
+coefficients). To add a module, ask Claude something like:
 
-> "Build out module 05 (fixed-point representation) — same structure as module 1: theory, two examples, a
-> ~30 min coursework with a self-checking testbench, and a 5-question quiz."
+> "Build out a module on <topic> — same structure as module 11: theory, two examples, a ~30 min coursework
+> with a self-checking testbench, and a quiz."
 
 Claude will write the new `.vhd` files and a `src/content/mNN.ts` alongside them, keeping the same structure as
-Module 3. Content is typed data validated by a schema, so a module that references a file that doesn't exist, or
+the existing modules. Content is typed data validated by a schema, so a module that references a file that doesn't exist, or
 declares no checklist items, fails `npm run check` rather than rendering oddly at runtime.
 
 ---
 
-## 4.5. Bonus / stretch reference files (not yet Vivado-verified)
+## 4.5. Bonus / stretch reference files
 
 A few `bonus/` folders exist alongside some modules' usual `examples/coursework/solutions`, holding extensions
 suggested by that module's own stretch-goal content:
@@ -322,18 +321,25 @@ suggested by that module's own stretch-goal content:
 - `modules/32-resource-shared-filter/bonus/` — the generalized NUM_TAPS version of the capstone filter (counter-
   driven FSM instead of fixed named states), tested against a 5-tap kernel.
 - `modules/14-cordic-fft/bonus/` — a small, fixed 4-point radix-2 FFT (`fft4_radix2.vhd`), the honest middle ground
-  between Module 14's FFT theory and a full production core.
+  between M14's CORDIC/FFT introduction and the from-scratch FFT built across M16–M18.
 - `modules/25-qpsk-modulation/bonus/` — `qpsk_carrier_mixer.vhd`, the final `tx[n] = I*cos - Q*sin` carrier-mixing
   stage Module 25's theory (section 25.4) explicitly scoped out.
 
-**These are different from every other file in this course in one important way:** the original 15 modules'
-content was verified by actually running it through Vivado's simulator. These bonus files, and **all of Modules
-16-20 (UART, GPIO, SPI, I2C, PWM)**, were written in a session without Vivado available — every design's logic was
-independently verified with a cycle-accurate Python model of the exact same FSM (matching VHDL's non-blocking-
-assignment semantics precisely, not just an approximation), and each testbench's expected values come straight out
-of that model, but none of the actual VHDL has been compiled or simulated in Vivado/xsim yet. Treat them as a
-carefully-checked-on-paper starting point: run their testbenches yourself before fully trusting the results, and
-flag anything that doesn't behave as described.
+**This paragraph used to carry a warning, and the warning is now wrong — twice over.** It said these files and
+"all of Modules 16-20 (UART, GPIO, SPI, I2C, PWM)" had been written without Vivado available and never compiled.
+
+Both halves have since stopped being true, and leaving it here did real damage: an outside reviewer read this
+section in August 2026 and reported, reasonably, that a whole track of the course was unverified.
+
+- The **numbers** are pre-renumbering. UART, GPIO, SPI, I2C and PWM are **M26–M30** now. Modules 16-20 are the
+  FFT, FFT architecture, fixed-point FFT, filter design and multirate modules — so as written, this warned
+  readers off exactly the wrong five modules.
+- The **claim** is superseded. `SYLLABUS_REVIEW.md` §7 records that these compile and pass under Vivado 2025.2,
+  and `UNTESTED.md` U1 records all 37 reference solutions passing on 26 Aug 2026. That verification found one
+  real defect (M07's RAM testbench expected a written value a cycle early) and fixed it.
+
+The general point survives both corrections and is worth keeping: run a testbench yourself before trusting it,
+and flag anything that does not behave as described.
 
 ## 5. Planned syllabus
 
@@ -345,21 +351,27 @@ verification fundamentals.
 FIR filters, IIR filters & stability, CIC filters (decimation/
 interpolation), CORDIC & FFT concepts.
 
-**Systems & Integration** — clock domain crossing, AXI4-Stream
+**Systems & Integration** (M22–M24) — clock domain crossing, AXI4-Stream
 interfacing, stimulus generation & signal sources.
 
-**Communications** — digital modulation (QPSK).
+**Communications** (M25) — digital modulation (QPSK).
 
-**Capstone** — a resource-shared, FSM-controlled filter (ties fixed-point,
-FSMs, and DSP together).
+**Embedded Interfaces** (M26–M30) — UART, GPIO, SPI, I2C, PWM. Each
+follows the same pattern as every other module (theory, worked examples,
+coursework, quiz, interactive visuals) and reuses ideas from earlier
+modules directly — UART and GPIO reuse M22's synchronizer, SPI and UART
+both reuse M04's shift register, GPIO's debounce and edge-detect reuse
+FSM ideas from M05, and PWM's double-buffering is the same "control
+exactly when a value takes effect" idea as M27's GPIO sync and M28's SPI
+mode-matching.
 
-**Embedded Interfaces** (built) — UART communication, GPIO interfacing,
-SPI communication, I2C communication, PWM generation. Each follows the
-same pattern as every other module (theory, worked examples, coursework,
-quiz, interactive visuals) and reuses ideas from earlier modules directly
-— UART/GPIO reuse Module 22's synchronizer, SPI/UART both reuse Module 4's
-shift register, GPIO's debounce+edge-detect reuses FSM ideas from Module 5,
-and PWM's double-buffering is the same "control exactly when a value takes
-effect" idea as Module 27's GPIO sync and Module 28's SPI mode-matching.
+**High-speed I/O** (M31) — source-synchronous links, serialisation,
+comma detection and word alignment.
 
-**Roadmap** — optional 2D convolution / image processing.
+**Capstone** (M32) — a resource-shared, FSM-controlled filter, tying
+fixed-point, FSMs and DSP together.
+
+**Image processing** (M33) — 2D convolution over a streaming line buffer.
+
+Every group above is built. This section listed a "Roadmap" of unbuilt
+work until August 2026; there is none left.
