@@ -173,12 +173,11 @@ export default function RunPanel({ exercise, label, helper }: Props) {
       )}
       {helper.available && !canRun && (
         <div class="run-hint">
-          The helper is running but found no simulator. Point it at Vivado via{" "}
-          <code>waveform_config.json</code>, or install GHDL — free, ~25 MB, from{" "}
-          <a href="https://github.com/ghdl/ghdl/releases" target="_blank" rel="noreferrer">
-            github.com/ghdl/ghdl/releases
-          </a>
-          .
+          The helper is running but found no simulator. Install GHDL — free,
+          ~30 MB, and every exercise here is verified against it:{" "}
+          <code>winget install ghdl.ghdl.ucrt64.mcode</code>, then restart the
+          helper from a new terminal. Or point it at Vivado via{" "}
+          <code>waveform_config.json</code>.
         </div>
       )}
 

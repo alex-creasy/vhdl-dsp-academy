@@ -1065,14 +1065,14 @@ class Handler(BaseHTTPRequestHandler):
                     '        {"vivado_settings": "C:\\\\Xilinx\\\\Vivado\\\\2025.1\\\\settings64.bat"}\n'
                     "    * or set WAVEFORM_VIVADO_SETTINGS\n"
                     "    * or start the helper from a shell that already has Vivado on PATH\n\n"
-                    "  GHDL (free, ~25 MB, fine for every exercise here)\n"
-                    "    * Windows : download the standalone mcode build from\n"
-                    "                https://github.com/ghdl/ghdl/releases\n"
-                    "                unzip it, then either add its bin/ to PATH or put\n"
-                    '                {"ghdl": "C:\\\\ghdl\\\\bin\\\\ghdl.exe"} in waveform_config.json\n'
-                    "                (there is no winget package)\n"
+                    "  GHDL (free, ~30 MB; every exercise here is verified against it)\n"
+                    "    * Windows : winget install ghdl.ghdl.ucrt64.mcode\n"
+                    "                then open a NEW terminal -- winget adds it to PATH\n"
+                    "                for shells started afterwards, not this one\n"
                     "    * macOS   : brew install ghdl\n"
                     "    * Linux   : apt install ghdl\n"
+                    "    If it lands somewhere unusual, name it instead:\n"
+                    '        {"ghdl": "C:\\\\path\\\\to\\\\ghdl.exe"} in waveform_config.json\n'
                     "    then restart this helper.\n",
                 "passes": 0, "fails": 0, "returncode": -1, "seconds": 0,
             })

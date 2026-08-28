@@ -2,8 +2,19 @@
 
 A self-contained, local learning app for VHDL-2008, aimed at getting from
 fundamentals through practical DSP building blocks (fixed-point arithmetic,
-FIR/IIR/CIC filters, CORDIC, AXI4-Stream, etc.), using Vivado's own tools —
-no extra installs, no hosting, no account.
+FIR/IIR/CIC filters, CORDIC, AXI4-Stream, etc.) against a real simulator —
+no hosting, no account, nothing that leaves your machine.
+
+**You need one simulator, and you have two choices.** Vivado if you already
+have it — it is what the course targets and what you will meet
+professionally. Otherwise **GHDL**: free, about 30 MB, one command to
+install, and every exercise in the course has been verified against it.
+
+```
+winget install ghdl.ghdl.ucrt64.mcode
+```
+
+That is the whole prerequisite. See §3 for what differs between the two.
 
 Target context: simulation-only for now, conceptually aimed at a
 Zynq UltraScale+ part (no board-specific constraints needed until you
@@ -100,7 +111,46 @@ The app links to the exact path for every file it discusses.
 
 ## 3. Ways to simulate your VHDL
 
-All of these use Vivado's own simulator (`xsim`) — nothing else to install.
+### Which simulator
+
+The helper takes either, prefers Vivado where it finds it, and needs no
+configuration for either if they are on PATH.
+
+|  | Vivado `xsim` | GHDL |
+|---|---|---|
+| install | ~100 GB, vendor account | ~30 MB, `winget install ghdl.ghdl.ucrt64.mcode` |
+| the course's exercises | pass | **pass — 45 examples and 37 reference solutions, verified 28 Aug 2026** |
+| in-app waveform | every signal | every signal a VCD can hold — see below |
+| what the course targets | yes | no |
+
+**The one real difference is the waveform, and it is worth knowing before
+you choose.** GHDL writes a VCD, which is a Verilog format with no
+enumeration type — so a signal declared `state : state_t` cannot appear in
+one. That is the format's limit rather than GHDL's, and it lands awkwardly:
+Module 5 is the FSM module and `state` is the signal you went there to
+watch. When it applies, a GHDL run says so and points at the `.ghw` file it
+wrote alongside, which holds every VHDL type and opens in GTKWave.
+
+Everything else — `std_logic`, vectors, `signed`, `unsigned`, integers —
+appears in both. Memories and tap arrays appear in neither.
+
+To force one backend or the other:
+
+```
+python tools\waveform_server.py --backend ghdl
+```
+
+If either tool is installed somewhere unusual, name it in
+`waveform_config.json` next to `index.html`:
+
+```json
+{
+  "vivado_settings": "C:\\Xilinx\\Vivado\\2025.1\\settings64.bat",
+  "ghdl": "C:\\path\\to\\ghdl.exe"
+}
+```
+
+(That file is gitignored, since the paths are specific to your machine.)
 
 ### Option 0 — The RUN button in the app (easiest, needs the helper)
 
@@ -109,15 +159,8 @@ If you started via `start_waveform.bat`, every Examples/Coursework section has
 and the transcript appears right there in the page with PASS lines in green and
 failures in red. Edit your `.vhd` file, press RUN again — that's the whole loop.
 
-**If it says Vivado wasn't found:** the helper scans the usual install
-locations, but if yours is somewhere unusual, create a `waveform_config.json`
-next to `index.html`:
-
-```json
-{ "vivado_settings": "C:\\Xilinx\\Vivado\\2025.1\\settings64.bat" }
-```
-
-(That file is gitignored, since the path is specific to your machine.)
+**If it says no simulator was found:** the helper scans the usual install
+locations for both. See "Which simulator" above for how to point it at one.
 
 **A note on what the helper can and can't do.** It only ever runs exercises
 listed in `exercises.json`, and it only accepts an exercise *name* from the
