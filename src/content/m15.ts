@@ -46,6 +46,13 @@ const M15: ModuleInput = {
       before reading the code, because the code is then a transcription rather than a new idea.</p>`,
     },
     {
+      kind: "viz",
+      viz: "restoringDivide",
+      config: {},
+      title: "INTERACTIVE — EVERY STEP OF A RESTORING DIVIDE",
+      caption: "Each row's remainder is the next row's input. That single fact is why division is a chain of clock cycles rather than a grid of gates, and why a multiplier — whose partial products are all known from the operands alone — is not. The fourth column is also where WIDTH+1 comes from: the shifted remainder reaches nearly twice the divisor before the subtraction pulls it back.",
+    },
+    {
       kind: "callout",
       tone: "note",
       label: "One bit wider than you expect",

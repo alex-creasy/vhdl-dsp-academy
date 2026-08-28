@@ -45,6 +45,13 @@ const M33: ModuleInput = {
       pass-through: you take out what was written one full row ago, then write over it.</p>
       <p>Which means the collision behaviour that looked like a footnote in M07 is the entire mechanism here.</p>`,
     },
+    {
+      kind: "viz",
+      viz: "lineBufferWindow",
+      config: {},
+      title: "INTERACTIVE — TWO ROWS OF HISTORY, AND WHAT ONE STRAY REGISTER DOES",
+      caption: "Blue is everything that must still be held to form the window: about two rows, never a frame. Then turn on the skew. The taps move to 0, W and 2W+1, the window shears into a diagonal — and notice it still reads nine real pixels and still produces a smooth, plausible output. Nothing downstream can tell. Only a comparison against a reference model finds it.",
+    },
     { kind: "heading", level: 2, text: "33.3 — The bug that makes a window into a diagonal" },
     {
       kind: "prose",

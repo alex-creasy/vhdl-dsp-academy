@@ -4179,3 +4179,301 @@ VIZ_RENDERERS.barkerCorrelator = function (root, cfg) {
   ]);
   draw();
 };
+
+/* ============================================================
+   restoringDivide — M15.2, the long division you already know.
+
+   The module's claim is that division is INHERENTLY SEQUENTIAL: the
+   second quotient digit depends on what the first one caused you to
+   subtract, so it becomes a chain rather than a grid the way
+   multiplication does. Prose can assert that. A table of the actual
+   steps shows it, because you can see each row's remainder arriving
+   from the row above.
+
+   Shows every step on arrival rather than requiring a press. The
+   whole point is the shape of the chain, and a chain with one link
+   visible is not a chain.
+   ============================================================ */
+VIZ_RENDERERS.restoringDivide = function (root, cfg) {
+  let dividend = 0xB7;          // 183
+  let divisor = 0x0D;           // 13
+  const W = 8;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function steps() {
+    // Textbook restoring division, exactly the shape of the VHDL:
+    // shift the remainder left, bring down the next dividend bit,
+    // try to subtract, keep it only if it did not go negative.
+    const out = [];
+    let rem = 0, quot = 0;
+    for (let i = W - 1; i >= 0; i--) {
+      const bit = (dividend >> i) & 1;
+      const shifted = (rem << 1) | bit;
+      const trial = shifted - divisor;
+      const fits = trial >= 0;
+      rem = fits ? trial : shifted;
+      quot = (quot << 1) | (fits ? 1 : 0);
+      out.push({ i, bit, shifted, trial, fits, rem, quot });
+    }
+    return out;
+  }
+
+  function draw() {
+    const rows = steps();
+    const last = rows[rows.length - 1];
+    const bin = (v, n) => v.toString(2).padStart(n, "0");
+
+    const body = rows.map((r) => `
+      <tr>
+        <td style="color:${VIZ_COLORS.faint}">${W - 1 - r.i}</td>
+        <td>${r.bit}</td>
+        <td>${r.shifted}</td>
+        <td style="color:${VIZ_COLORS.dim}">${r.shifted} &minus; ${divisor} = ${r.trial}</td>
+        <td style="color:${r.fits ? VIZ_COLORS.high : VIZ_COLORS.bad}">
+          ${r.fits ? "fits &rarr; 1" : "negative &rarr; 0"}
+        </td>
+        <td style="color:${VIZ_COLORS.warn}">${r.rem}</td>
+      </tr>`).join("");
+
+    wrap.innerHTML = `
+      <div class="viz-note" style="margin-bottom:10px">
+        <b>${dividend}</b> &divide; <b>${divisor}</b> &nbsp;&middot;&nbsp;
+        quotient <b style="color:${VIZ_COLORS.high}">${last.quot}</b>
+        (${bin(last.quot, W)}), remainder
+        <b style="color:${VIZ_COLORS.warn}">${last.rem}</b>
+        &nbsp;&middot;&nbsp; ${W} steps, one quotient bit each
+      </div>
+      <table class="viz-table">
+        <tr>
+          <th>step</th>
+          <th>bit in</th>
+          <th>remainder&lt;&lt;1 | bit</th>
+          <th>trial subtract</th>
+          <th>quotient bit</th>
+          <th>remainder out</th>
+        </tr>
+        ${body}
+      </table>
+      <div class="viz-note">
+        Read the last column down, then across into the next row's third
+        column. <b>That is the dependency.</b> Every row's remainder is the
+        next row's input, so no step can begin before the one above it has
+        finished &mdash; which is why this is ${W} clock cycles and not a
+        grid of gates. A multiplier has no such chain: every partial
+        product is known from the operands alone, so they all form at once.
+        <br><br>
+        Note the fourth column is where <b>the extra bit</b> comes from.
+        <code>remainder&lt;&lt;1 | bit</code> can reach nearly twice the
+        divisor before the subtraction pulls it back, so the working
+        register needs WIDTH+1 bits. Size it at WIDTH and small test
+        values still pass &mdash; it is only large operands that overflow.
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "dividend", min: 1, max: 255, step: 1, value: dividend,
+      onChange: (v) => { dividend = v; draw(); } },
+    { type: "slider", label: "divisor", min: 1, max: 63, step: 1, value: divisor,
+      onChange: (v) => { divisor = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* ============================================================
+   commaAlign — M31.3, the receiver's real problem: no punctuation.
+
+   A serial link carries bits, not bytes. Nothing in the stream says
+   where one word ends and the next begins, and a receiver that guesses
+   wrong by a single bit produces a steady flow of plausible garbage --
+   every byte a blend of two real ones, no errors reported anywhere.
+
+   Shows both readings of the same bits at once, because the point is
+   that they are the SAME BITS. The offset slider is the receiver's
+   guess; only one value of it is right, and nothing in the data says
+   which without the comma.
+   ============================================================ */
+VIZ_RENDERERS.commaAlign = function (root, cfg) {
+  // K28.5's comma octet, then two payload bytes. The comma is chosen so
+  // its bit pattern cannot occur in encoded data, including across a
+  // word boundary -- which is a large part of why line codes exist.
+  const COMMA = 0b10111100;                  // 0xBC
+  const PAYLOAD = [0x4A, 0xD2];
+  const bytes = [COMMA].concat(PAYLOAD);
+  const bits = [];
+  bytes.forEach((b) => { for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); });
+
+  let offset = 3;                            // the receiver's guess
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const hex = (v) => "0x" + v.toString(16).toUpperCase().padStart(2, "0");
+    // Where the comma actually starts, and what the receiver reads if it
+    // slices the stream `offset` bits later than that.
+    const words = [];
+    for (let start = offset; start + 8 <= bits.length; start += 8) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) v = (v << 1) | bits[start + k];
+      words.push({ start, v });
+    }
+    const aligned = offset === 0;
+
+    const cell = (b, i) => {
+      const inWord = words.some((w) => i >= w.start && i < w.start + 8);
+      const isBoundary = words.some((w) => i === w.start);
+      return `<span class="viz-bitrow" style="
+          display:inline-block;width:15px;text-align:center;
+          font-family:var(--font-mono);font-size:11px;
+          color:${inWord ? VIZ_COLORS.text : VIZ_COLORS.faint};
+          border-left:${isBoundary ? "2px solid " + VIZ_COLORS.warn : "none"};
+          background:${i < 8 ? "rgba(79,184,255,0.12)" : "transparent"}">${b}</span>`;
+    };
+
+    wrap.innerHTML = `
+      <div class="viz-note" style="margin-bottom:6px">
+        The wire, ${bits.length} bits. The blue span is the comma
+        <b>${hex(COMMA)}</b>; the orange rules are where the receiver has
+        decided a byte begins.
+      </div>
+      <div style="line-height:1.9;margin-bottom:10px">${bits.map(cell).join("")}</div>
+      <div class="viz-note">
+        <div style="margin-bottom:6px">
+          Receiver reads:
+          ${words.map((w) => `<b style="color:${aligned ? VIZ_COLORS.high : VIZ_COLORS.bad}">${hex(w.v)}</b>`).join(" &middot; ")}
+          &nbsp;&nbsp;<span style="color:${VIZ_COLORS.faint}">(sent:
+          ${bytes.map((b) => hex(b)).join(" &middot; ")})</span>
+        </div>
+        ${aligned
+          ? `<b style="color:${VIZ_COLORS.high}">Aligned.</b> The comma is
+             found where it was sent, and every byte after it is the byte
+             that was transmitted.`
+          : `<b style="color:${VIZ_COLORS.bad}">Off by ${offset} bit${offset === 1 ? "" : "s"}.</b>
+             Every byte the receiver produces is the tail of one transmitted
+             byte glued to the head of the next. The link is not dropping
+             anything and nothing reports an error &mdash; the bits are all
+             arriving, correctly, and being cut in the wrong places. This is
+             what a working link with no alignment looks like, and it is
+             why the receiver hunts for a pattern that cannot occur in data
+             rather than trusting a counter.`}
+      </div>`;
+  };
+
+  vizControls(root, [
+    { type: "slider", label: "receiver's guess", min: 0, max: 7, step: 1, value: offset,
+      fmt: (v) => v + " bits", onChange: (v) => { offset = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* ============================================================
+   lineBufferWindow — M33.2 and M33.3, the two line buffers and the
+   bug that turns a window into a diagonal.
+
+   Two claims from the module, both hard to believe from prose alone:
+
+   1. A streaming 3x3 filter needs two rows of history, not a frame.
+      The grid shows exactly which pixels are still needed: everything
+      before the window's top-left is spent and can be discarded.
+
+   2. Feed the second line buffer from an already-registered signal and
+      the three taps end up 0, W and 2W+1 registers behind instead of
+      0, W and 2W. The "window" is then a diagonal stripe -- and it
+      still produces a plausible, smooth, roughly right-sized output,
+      which is why the bug survives eyeballing. Toggle it and watch the
+      shape shear rather than break.
+   ============================================================ */
+VIZ_RENDERERS.lineBufferWindow = function (root, cfg) {
+  const W = 8, H = 5;
+  // Starts where the window is FULLY populated. At pos 13 three of the
+  // nine taps are still negative, the working set reads 11 rather than
+  // 19, and the diagram quietly understates its own argument on arrival
+  // -- which is the one view most readers will ever see.
+  let pos = 2 * W + 5;          // index of the pixel currently arriving
+  let skewed = false;           // the 2W+1 bug
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    // Taps as offsets BACK from the newest pixel. A streaming window
+    // trails the arriving pixel -- it cannot contain anything that has
+    // not been received yet, which the first version of this got wrong
+    // by indexing forward and claiming a 9-pixel working set for what
+    // is really a bit over two rows.
+    //
+    // Correct: the window's bottom-right corner IS the arriving pixel,
+    // so the rows sit 2W, W and 0 behind it, each spanning the two
+    // columns before it. Skewed: the second line buffer is fed from an
+    // already-registered signal and inherits one extra cycle, so its
+    // row lands at 2W+1.
+    const lag = skewed ? [2 * W + 1, W, 0] : [2 * W, W, 0];
+    const taps = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        taps.push(pos - lag[r] - (2 - c));
+      }
+    }
+    const inWindow = new Set(taps.filter((i) => i >= 0 && i < W * H));
+    const oldestNeeded = Math.min.apply(null, taps.filter((i) => i >= 0));
+
+    let cells = "";
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const arrived = i <= pos;
+        const held = arrived && i >= oldestNeeded;
+        const win = inWindow.has(i);
+        const bg = win
+          ? (skewed ? "rgba(255,107,107,0.30)" : "rgba(57,255,159,0.28)")
+          : held ? "rgba(79,184,255,0.14)" : "transparent";
+        const fg = !arrived ? VIZ_COLORS.faint
+          : win ? (skewed ? VIZ_COLORS.bad : VIZ_COLORS.high)
+          : held ? VIZ_COLORS.clk : VIZ_COLORS.dim;
+        cells += `<span style="display:inline-block;width:26px;height:22px;
+            line-height:22px;text-align:center;margin:1px;border-radius:3px;
+            font-family:var(--font-mono);font-size:10.5px;
+            background:${bg};color:${fg};
+            outline:${i === pos ? "1px solid " + VIZ_COLORS.warn : "none"}">${i}</span>`;
+      }
+      cells += "<br>";
+    }
+
+    const held = pos - oldestNeeded + 1;
+    wrap.innerHTML = `
+      <div style="margin-bottom:10px">${cells}</div>
+      <div class="viz-note">
+        Pixel <b style="color:${VIZ_COLORS.warn}">${pos}</b> is arriving.
+        <b style="color:${skewed ? VIZ_COLORS.bad : VIZ_COLORS.high}">Green/red</b>
+        is the 3&times;3 window,
+        <b style="color:${VIZ_COLORS.clk}">blue</b> is what must still be
+        held to form it &mdash; <b>${held} pixels</b>, about two rows, not a
+        frame. Everything grey is spent and can be dropped. That is the
+        whole argument for a line buffer: a 1080p frame is 2 MB, and two
+        rows of it are 3.8 kB.
+        <br><br>
+        ${skewed
+          ? `<b style="color:${VIZ_COLORS.bad}">Taps at 0, W and 2W+1.</b>
+             The second line buffer is fed from an already-registered
+             signal, so it inherits one extra cycle. The window is now a
+             diagonal stripe. Notice what it is <em>not</em>: it is not
+             empty, not out of range, not an error. It still reads nine
+             real neighbouring-ish pixels and still produces a smooth,
+             plausible, roughly right-sized output. Nothing downstream can
+             tell. Only a comparison against a reference model finds it.`
+          : `<b style="color:${VIZ_COLORS.high}">Taps at 0, W and 2W.</b>
+             Three rows, aligned in the same three columns. Turn on the
+             skew to see what one stray register does to that shape.`}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "pixel arriving", min: 2 * W + 2, max: W * H - 1,
+      step: 1, value: pos, onChange: (v) => { pos = v; draw(); } },
+    { type: "toggle", label: "skew the taps (2W+1)", value: skewed,
+      onChange: (v) => { skewed = v; draw(); } },
+  ]);
+  draw();
+};

@@ -89,9 +89,19 @@ function textOf(name) {
     // places, and a regex written with a hyphen will not match them.
     .replace(/&mdash;|&minus;/g, "-")
     .replace(/[\u2212\u2013\u2014]/g, "-")
-    .replace(/&middot;/g, " ")
-    .replace(/&nbsp;/g, " ")
+    .replace(/&middot;|&nbsp;/g, " ")
+    // Decode the rest rather than writing regexes around raw entities.
+    // The first version of these checks failed on "183 &divide; 13"
+    // because the assertion was looking for "183 / 13" -- a test that
+    // fails on presentation rather than on content is a test nobody
+    // trusts.
+    .replace(/&divide;/g, "/")
+    .replace(/&times;/g, "x")
+    .replace(/&rarr;/g, "->")
     .replace(/&sup2;/g, "2")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -365,6 +375,71 @@ function num(text, re, label) {
     // transform, so the leakage is numerical noise, not a real sidelobe.
     chk("spectralLeakage: an on-bin tone leaks essentially nothing", side < -60, true);
   }
+}
+
+/* --------------------------------------------- M15 restoring divide */
+
+// The strongest check available needs no model of the algorithm: the
+// diagram prints its own operands, quotient and remainder, and
+// division has a definition. q*d + r must be the dividend, and r must
+// be less than d, or the table is wrong however plausible it reads.
+{
+  const t = textOf("restoringDivide");
+  const a = num(t, /^(\d+) \//, "divide dividend");
+  const b = num(t, /^\d+ \/ (\d+)/, "divide divisor");
+  const q = num(t, /quotient (\d+)/, "divide quotient");
+  const r = num(t, /remainder (\d+)/, "divide remainder");
+  chk("restoringDivide: quotient x divisor + remainder is the dividend",
+    q * b + r, a, 0);
+  chk("restoringDivide: the remainder is smaller than the divisor", r < b, true);
+  chk("restoringDivide: one step per bit of the operand",
+    (t.match(/negative -> 0|fits -> 1/g) || []).length, 8);
+}
+
+/* ------------------------------------------------ M31 comma alignment */
+
+// Self-consistent again: the bits are printed, and so is what the
+// receiver claims to read from them. Slice the one and compare with the
+// other, so a change to either has to change both.
+{
+  const t = textOf("commaAlign");
+  const offset = num(t, /Off by (\d+) bit/, "commaAlign offset");
+  const bitRun = (t.match(/((?:[01] ){20,})/) || [])[1] || "";
+  const bits = bitRun.trim().split(/\s+/).map(Number);
+  chk("commaAlign: three bytes of stream are drawn", bits.length, 24);
+
+  const read = (t.match(/Receiver reads: ([^(]*)/) || [])[1] || "";
+  const got = (read.match(/0x[0-9A-F]{2}/g) || []).map((h) => parseInt(h, 16));
+  const want = [];
+  for (let start = offset; start + 8 <= bits.length; start += 8) {
+    let v = 0;
+    for (let k = 0; k < 8; k++) v = (v << 1) | bits[start + k];
+    want.push(v);
+  }
+  chk("commaAlign: the bytes shown really are the stream cut at that offset",
+    got, want);
+  chk("commaAlign: and at a non-zero offset they are NOT the bytes sent",
+    offset === 0 || got.join() !== "188,74,210", true);
+}
+
+/* --------------------------------------------- M33 line buffer window */
+
+// The module's headline claim is "two rows, not a frame". A 3x3 window
+// whose corner is the arriving pixel spans 2W+3 pixels of history, so
+// that number is checkable rather than rhetorical -- and it was 11
+// rather than 19 on arrival until the default position was moved to
+// where the window is fully populated.
+{
+  const t = textOf("lineBufferWindow");
+  const held = num(t, /held to form it\D*(\d+) pixels/, "lineBuffer held");
+  const pos = num(t, /Pixel (\d+) is arriving/, "lineBuffer position");
+  const W = 8;
+  chk("lineBufferWindow: the working set is 2W+3, a bit over two rows",
+    held, 2 * W + 3, 0);
+  chk("lineBufferWindow: opens where the window is fully populated",
+    pos >= 2 * W + 2, true);
+  chk("lineBufferWindow: opens on the correct taps, not the skewed ones",
+    /Taps at 0, W and 2W\./.test(t), true);
 }
 
 console.log(`\n${fails} failure(s).`);

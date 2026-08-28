@@ -64,6 +64,13 @@ const M31: ModuleInput = {
       words being checked are not the words that were sent.</p>`,
     },
     {
+      kind: "viz",
+      viz: "commaAlign",
+      config: {},
+      title: "INTERACTIVE — THE SAME BITS, CUT IN THE WRONG PLACES",
+      caption: "Drag the receiver's guess. The bits on the wire never change; only where the receiver decides a byte starts. At every offset but zero it produces a steady stream of plausible bytes, each one the tail of a real byte glued to the head of the next — no errors, no dropped data, nothing to alarm anyone. That is what a link with no alignment looks like, and why the receiver hunts for a pattern that cannot occur in data.",
+    },
+    {
       kind: "callout",
       tone: "foundation",
       label: "The comma",

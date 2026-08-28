@@ -123,6 +123,22 @@ M18 `fftScaling`, `windowCompare`, `spectralLeakage`, M19
 `filterDesign`, M20 `decimationAlias`, M24 `dds`, M30 `pwmDutyCycle` —
 plus the eight already in `test_visuals_math.js`.
 
+The three modules that had no diagram at all — M15, M31, M33 — now
+have one, and all three were written with a claims check alongside:
+
+* **M15 `restoringDivide`** — every step of a long division, so that
+  "each row's remainder is the next row's input" is something you read
+  off the table rather than take on trust. Checked by definition:
+  quotient x divisor + remainder must be the dividend.
+* **M31 `commaAlign`** — the same bits cut at eight different offsets.
+  Checked by slicing the drawn bit string and comparing it against the
+  bytes the diagram claims the receiver reads.
+* **M33 `lineBufferWindow`** — the 3x3 window and the two rows behind
+  it, with a toggle for the 2W+1 skew that shears it into a diagonal.
+  Checked against 2W+3, which caught the diagram opening at a position
+  where three of its nine taps were still negative: it showed a working
+  set of 11 and quietly understated its own argument.
+
 Still unchecked:
 
 | module | diagram | claim that is currently unchecked |
