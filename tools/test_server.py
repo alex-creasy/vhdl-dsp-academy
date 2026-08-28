@@ -24,6 +24,7 @@ button in the app and see whether a transcript comes back.
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -1239,6 +1240,52 @@ def test_enum_signals_and_ghw():
     check("no waveform requested means neither file is written",
           "--vcd=" not in plain and "--wave=" not in plain)
 
+def test_bundled_ghdl_lookup():
+    """A GHDL shipped with the app must be found without any setup.
+
+    This is the difference between "packaging is a decision" and
+    "packaging is a rewrite". A bundled build drops GHDL in vendor/ and
+    it works with no config file, no PATH edit, no install step.
+
+    Order matters and is not arbitrary: the bundled copy wins over PATH,
+    so a package uses the version it was tested against rather than
+    whatever the machine happens to have lying around. Config and the
+    environment variable still win over the bundle, so someone who
+    deliberately points at their own build still gets it.
+    """
+    print("\n[12] a GHDL bundled with the app is found without configuration")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_bundle", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    vendor = os.path.join(ws.ROOT, "vendor", "ghdl", "bin")
+    fake = os.path.join(vendor, ws.GHDL_EXE)
+    existed = os.path.exists(fake)
+    try:
+        os.makedirs(vendor, exist_ok=True)
+        if not existed:
+            open(fake, "w").close()
+        found = ws.find_ghdl()
+        check("finds the bundled copy",
+              found is not None and os.path.abspath(found) == os.path.abspath(fake),
+              repr(found))
+
+        # An explicit path still overrides it -- someone pointing at
+        # their own build must not silently get the bundle instead.
+        other = os.path.join(ws.ROOT, "vendor", "ghdl", "other" + (".exe" if ws.IS_WINDOWS else ""))
+        open(other, "w").close()
+        check("an explicit path still wins over the bundle",
+              os.path.abspath(ws.find_ghdl(other)) == os.path.abspath(other))
+        check("and a path that does not exist is refused, not guessed at",
+              ws.find_ghdl(os.path.join(ws.ROOT, "nope", "ghdl")) is None)
+    finally:
+        shutil.rmtree(os.path.join(ws.ROOT, "vendor"), ignore_errors=True)
+
+    check("with no bundle present, nothing is invented",
+          ws.find_ghdl() is None or "vendor" not in ws.find_ghdl())
+
 
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
@@ -1374,6 +1421,7 @@ def main():
     test_stimulus_verdict()
     test_structural_hints()
     test_enum_signals_and_ghw()
+    test_bundled_ghdl_lookup()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

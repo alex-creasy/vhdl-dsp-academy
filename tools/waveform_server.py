@@ -187,6 +187,9 @@ def vivado_available_on_path():
 # Locating GHDL
 # ----------------------------------------------------------------------------
 
+GHDL_EXE = "ghdl.exe" if IS_WINDOWS else "ghdl"
+
+
 def find_ghdl(explicit=None):
     """Path to a ghdl executable, or None.
 
@@ -215,6 +218,29 @@ def find_ghdl(explicit=None):
                 return p
         except Exception:
             pass
+
+    # A GHDL shipped alongside the app, before falling back to PATH.
+    #
+    # This is what makes packaging a choice rather than a rewrite. If a
+    # bundled build drops GHDL in vendor/ghdl/, it is found with no
+    # config file, no PATH edit and no install step -- and if it is not
+    # there, nothing changes and the PATH lookup below runs as before.
+    # Checked ahead of PATH deliberately: a bundle should use the
+    # version it was tested against rather than whatever the machine
+    # happens to have.
+    #
+    # GHDL is GPL-2.0, so a build that ships it also has to ship its
+    # source or a written offer for it (GPLv2 section 3). Calling it as
+    # a separate process is mere aggregation under section 2, so this
+    # app's own licence is unaffected either way -- but the obligation
+    # to carry the source is real, and it is the reason a bundle is a
+    # decision rather than a default.
+    for rel in (os.path.join("vendor", "ghdl", "bin", GHDL_EXE),
+                os.path.join("vendor", "ghdl", GHDL_EXE),
+                os.path.join("tools", "ghdl", "bin", GHDL_EXE)):
+        cand = os.path.join(ROOT, rel)
+        if os.path.exists(cand):
+            return cand
 
     return shutil.which("ghdl")
 

@@ -152,6 +152,40 @@ If either tool is installed somewhere unusual, name it in
 
 (That file is gitignored, since the paths are specific to your machine.)
 
+### How each one is found
+
+**Vivado** is found by `settings64.bat`, in this order, first hit wins:
+
+1. `--vivado-settings` on the command line
+2. the `WAVEFORM_VIVADO_SETTINGS` environment variable
+3. `vivado_settings` in `waveform_config.json`
+4. a glob of the usual install locations —
+   `C:\Xilinx\Vivado\*\settings64.bat`, the same on `D:`,
+   `C:\Program Files\Xilinx\Vivado\*`, and `C:\Xilinx\*\Vivado\*`
+   (on Linux, `/opt/Xilinx`, `/tools/Xilinx` and `~/Xilinx`). Several
+   versions installed sorts by name and takes the last, which is the
+   newest.
+5. nothing — in which case the run just relies on `xvhdl` already being
+   on PATH.
+
+Note it looks for `settings64.bat` rather than for `xvhdl` directly. The
+generated script *calls* that file first, and it prepends Vivado's own
+bin to PATH, so the rest of the script gets a consistent toolchain
+regardless of what was on PATH before. `--vivado-settings none` disables
+the search entirely, which is how the tests get a mock toolchain to
+survive.
+
+**GHDL** is found in this order:
+
+1. `--ghdl` on the command line
+2. the `WAVEFORM_GHDL` environment variable
+3. `ghdl` in `waveform_config.json`
+4. **a copy bundled with the app**, at `vendor/ghdl/bin/ghdl.exe`
+5. `ghdl` on PATH
+
+Step 4 is what makes packaging a choice rather than a rewrite — see
+below.
+
 ### Option 0 — The RUN button in the app (easiest, needs the helper)
 
 If you started via `start_waveform.bat`, every Examples/Coursework section has
@@ -339,6 +373,44 @@ Every module has 1–2 interactive diagrams or animations built into its Theory 
 through, an FSM you can clock manually, clickable fixed-point bits, a draggable filter-coefficient explorer, an
 animated CORDIC rotation, a clickable AXI handshake, a QPSK constellation, and so on. They live in `visuals.js`
 as hand-written inline SVG with no libraries or image files, so the app stays a single offline folder.
+
+## 3.6. If you package this for other people
+
+Two questions come up immediately, and they have different answers.
+
+**Vivado can never be bundled.** It is a ~100 GB proprietary install
+behind an AMD account, and its licence does not permit redistribution.
+A packaged build finds an existing install by the search above, or it
+does not, and falls back to GHDL. There is no third option.
+
+**GHDL can be bundled, and it is a deliberate decision rather than a
+default.** The helper looks in `vendor/ghdl/bin/` before it looks at
+PATH, so dropping GHDL there is all the wiring required — no config
+file, no install step, no PATH edit for the person receiving it.
+
+What that costs you: **GHDL is GPL-2.0.** This app runs it as a separate
+process rather than linking against it, which is "mere aggregation"
+under GPLv2 §2 — so bundling it does not put this app's own code under
+the GPL. But GPLv2 §3 does require that anyone distributing the binary
+also provides the corresponding source, or a written offer for it valid
+three years. In practice that means shipping the GHDL source archive
+alongside, or a link plus the offer.
+
+So there are two honest shapes for a release:
+
+| | size | what the user does | your obligation |
+|---|---|---|---|
+| **thin** | ~15 MB | `winget install ghdl.ghdl.ucrt64.mcode`, once | none beyond your own licence |
+| **bundled** | ~45 MB | nothing | carry GHDL's source or a written offer, and its licence text |
+
+The thin build is the better default: one documented command, no
+licensing paperwork, and the user gets security updates through their
+package manager rather than whatever version you froze. The bundled
+build is worth it only if "it must work with zero setup on a machine
+with no internet" is a requirement you actually have.
+
+*Not legal advice — if this ever ships commercially, have someone check
+the GPL obligations properly.*
 
 ## 4. Extending the course
 
