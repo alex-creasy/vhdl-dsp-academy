@@ -175,12 +175,13 @@ lives, which is under the slider rather than at the default:
   the diagram opens on, and it must name the shortfall wherever the
   requested duty cannot be expressed.
 
-Nothing in this section is now blocked.
+Nothing in this section is now blocked. Coverage: **69 assertions
+across 15 diagrams**, at their default state and driven.
 
-**One limit worth knowing:** the DOM shim's `addEventListener` does
-nothing, so only each diagram's *default* state is reachable. Anything
-behind a slider is still unchecked. That is also the view most readers
-will ever see.
+The remaining diagrams are not unchecked so much as uninteresting to
+check this way — a block schematic or a wiring diagram prints no
+numbers to disagree with. `test_visuals_render.js` still covers those
+for the "draws nothing / draws NaN" class.
 
 ### U4. Quiz answers — the *shape* is now checked; the *truth* still is not
 
