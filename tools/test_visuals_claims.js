@@ -30,10 +30,14 @@
 // internal consistency instead of against a constant, it is -- a test
 // that hard-codes 0.8750 only proves someone typed 0.8750 twice.
 //
-// LIMIT WORTH KNOWING: the shim's addEventListener does nothing, so
-// only each visual's DEFAULT state is reachable. Everything below is
-// therefore about the view a reader gets on arrival, which is also the
-// view most of them will ever see.
+// DRIVING THE CONTROLS. This file used to carry a note saying only each
+// visual's default state was reachable, because the shim's
+// addEventListener did nothing. That was true and it was also the wrong
+// diagnosis: vizControls does not use addEventListener. It hangs real
+// oninput/onclick handlers off the elements and appends them to the
+// renderer's root, where they sat, reachable, the whole time. Three
+// diagrams were filed as "blocked, needs a browser" on the strength of
+// it. `stateOf(name, actions)` drives them.
 // ============================================================
 
 import { readFileSync } from "node:fs";
@@ -58,11 +62,69 @@ class El {
   get innerHTML() { return this._html; }
   set textContent(v) { this._text = String(v); }
   get textContent() { return this._text || ""; }
-  appendChild(c) { this.children.push(c); return c; }
+  appendChild(c) { this.children.push(c); c.parent = this; return c; }
   querySelectorAll() { return []; }
-  querySelector() { return null; }
+  // vizControls' toggle handler does
+  //   b.querySelector(".viz-toggle-state").textContent = ...
+  // and that span lives inside an innerHTML string, so there is no
+  // child element to find. Returning null threw and made every toggle
+  // undriveable; a stub lets the handler finish, which is all it needs.
+  querySelector() { return { textContent: "" }; }
   addEventListener() {}
   setAttribute(k, v) { this[k] = v; }
+}
+
+/** Every control vizControls built, flattened out of the element tree.
+ *
+ *  This is what removes the harness's original limit. The controls were
+ *  always there -- vizControls appends its bar to the renderer's root
+ *  and hangs the real oninput/onclick handlers off the elements. The
+ *  shim simply never gave anything a way to reach them, so every check
+ *  was written against each diagram's arrival state and the rest was
+ *  filed as unverifiable. It was not; it was unreached.
+ */
+function controlsOf(root) {
+  const found = [];
+  const strip = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  (function walk(el) {
+    for (const c of el.children || []) {
+      if (typeof c.oninput === "function") {
+        // A slider: the label sits in the parent wrap's innerHTML.
+        found.push({ kind: "slider", el: c, label: strip(el._html) });
+      } else if (typeof c.onclick === "function") {
+        found.push({ kind: "button", el: c, label: strip(c._html) || strip(c._text) });
+      }
+      walk(c);
+    }
+  })(root);
+  return found;
+}
+
+/**
+ * Render a visual, drive its controls, and return what it then shows.
+ *
+ * actions: [{ label, value }]  for a slider (matched on a substring of
+ *          its label), or { label, press: n } for a button or toggle.
+ */
+function stateOf(name, actions) {
+  const root = new El("div");
+  VIZ_RENDERERS[name](root, {});
+  const controls = controlsOf(root);
+  for (const a of actions || []) {
+    const c = controls.find((x) => x.label.toLowerCase().includes(a.label.toLowerCase()));
+    if (!c) throw new Error(
+      `${name}: no control matching ${JSON.stringify(a.label)}; saw ` +
+      JSON.stringify(controls.map((x) => x.kind + ":" + x.label)));
+    if (a.value !== undefined) {
+      c.el.value = a.value;
+      c.el.oninput();
+    } else {
+      for (let i = 0; i < (a.press || 1); i++) c.el.onclick(c.el);
+    }
+  }
+  let html = root._html || "";
+  root.children.forEach((c) => { html += c._html || ""; });
+  return flatten(html);
 }
 
 global.document = {
@@ -78,10 +140,10 @@ const VIZ_RENDERERS = eval(readFileSync(join(HERE, "..", "visuals.js"), "utf8") 
 
 /** Everything one renderer puts on screen, as plain text. */
 function textOf(name) {
-  const root = new El("div");
-  VIZ_RENDERERS[name](root, {});
-  let html = root._html || "";
-  root.children.forEach((c) => { html += c._html || ""; });
+  return stateOf(name, []);
+}
+
+function flatten(html) {
   return html
     .replace(/<[^>]+>/g, " ")
     // Both the entities and the literal typographic characters: the
@@ -440,6 +502,212 @@ function num(text, re, label) {
     pos >= 2 * W + 2, true);
   chk("lineBufferWindow: opens on the correct taps, not the skewed ones",
     /Taps at 0, W and 2W\./.test(t), true);
+}
+
+/* ==================================================================
+   DRIVEN STATES
+
+   Everything above reads each diagram as it arrives. These four were
+   listed in UNTESTED as blocked on a browser, because their whole
+   content sits behind a button or a slider. It never needed a browser.
+   ================================================================== */
+
+/* ------------------------------------------------- M13 CIC decimation */
+
+// The module's "boxcar equivalence": a single-stage CIC decimating by R
+// is exactly an R-point sum of consecutive inputs. The diagram draws
+// the integrator running away without bound and the comb pulling it
+// back, and the outputs it lands on are checkable against the inputs
+// drawn directly above them.
+{
+  const t = stateOf("cicDecimate", [{ label: "STEP", press: 8 }]);
+  const xs = (t.match(/x_in ([\d ]+?) integrator/) || [])[1] || "";
+  const ints = (t.match(/integrator ([\d ]+?) y_out/) || [])[1] || "";
+  const inputs = xs.trim().split(/\s+/).map(Number);
+  const integ = ints.trim().split(/\s+/).map(Number);
+
+  chk("cicDecimate: the integrator is a running sum of the inputs",
+    integ, inputs.map(((a) => (v) => (a += v))(0)));
+
+  // Every completed output is the plain sum of its R inputs.
+  const R = 4;
+  const sums = [];
+  for (let i = 0; i + R <= inputs.length; i += R) {
+    sums.push(inputs.slice(i, i + R).reduce((a, b) => a + b, 0));
+  }
+  const shown = (t.match(/(\d+)\+(\d+)\+(\d+)\+(\d+) = (\d+)/g) || [])
+    .map((e) => Number(e.split("= ")[1]));
+  chk("cicDecimate: each output is the boxcar sum of R inputs",
+    shown.length > 0 && shown.every((v, i) => v === sums[i]), true,
+    undefined);
+  chk("cicDecimate: and the sums it prints really do add up",
+    (t.match(/(\d+)\+(\d+)\+(\d+)\+(\d+) = (\d+)/g) || []).every((e) => {
+      const n = e.match(/\d+/g).map(Number);
+      return n[0] + n[1] + n[2] + n[3] === n[4];
+    }), true);
+}
+
+/* ----------------------------------------------- M16 DFT correlation */
+
+// A DFT bin is a correlation, and the mechanism is cancellation: test
+// at the signal's own frequency and every product has the same sign, so
+// the sum is large; test anywhere else and the products swing either
+// side of zero and cancel. Both halves are driven here, because either
+// one alone proves nothing about the other.
+{
+  // Written literally rather than assembled from a string. The first
+  // version built this with new RegExp() and ended up with four
+  // backslashes where it needed one, so the pattern was hunting for a
+  // literal backslash and matched nothing -- which reads as "the
+  // diagram printed no magnitude" rather than as a broken test.
+  const mag = (txt) => {
+    const m = txt.match(/\|X\[\d+\]\| = ([\d.]+)/);
+    return m ? Number(m[1]) : NaN;
+  };
+  const matched = stateOf("dftCorrelation", []);
+  const signalBin = num(matched, /cosine at bin (\d+)/, "dft signal bin");
+  const testBin = num(matched, /Testing for bin (\d+)/, "dft test bin");
+  chk("dftCorrelation: opens with the test frequency on the signal",
+    signalBin, testBin, 0);
+
+  const onSignal = mag(matched);
+  chk("dftCorrelation: a matched bin sums to something substantial",
+    onSignal > 1, true, undefined);
+
+  const other = signalBin + 4;
+  const mismatched = stateOf("dftCorrelation", [{ label: "testing bin", value: other }]);
+  const offSignal = mag(mismatched);
+  chk("dftCorrelation: an unmatched bin cancels to nothing",
+    offSignal, 0, 0.01);
+  chk("dftCorrelation: which is the whole mechanism, and it says so",
+    /cancel/.test(mismatched), true);
+}
+
+/* -------------------------------------------------- M17 twiddle wheel */
+
+// W^k = e^(-j2*pi*k/N), and the half-wave symmetry W^(k+N/2) = -W^k is
+// what lets a butterfly compute a pair with one multiply instead of
+// two. Checked against the definition rather than against the diagram's
+// own arithmetic.
+{
+  const t = stateOf("twiddleWheel", []);
+  const N = num(t, /N = (\d+)/, "twiddle N");
+  const k = num(t, /W\^(\d+) =/, "twiddle k");
+  const re = num(t, /W\^\d+ = ([-\d.]+) -/, "twiddle real part");
+  const im = num(t, /W\^\d+ = [-\d.]+ - j ([-\d.]+)/, "twiddle imaginary part");
+  chk("twiddleWheel: the real part is cos(2*pi*k/N)",
+    re, Math.cos((2 * Math.PI * k) / N), 0.001);
+  chk("twiddleWheel: and the imaginary part is -sin(2*pi*k/N)",
+    -im, -Math.sin((2 * Math.PI * k) / N), 0.001);
+  chk("twiddleWheel: the partner it draws is half a turn away",
+    /W\^5/.test(t) && k + N / 2 === 5, true);
+}
+
+/* ------------------------------------------------- M17 butterfly step */
+
+// A +/- W*B, with the complex multiply written out. Every number the
+// diagram prints is recomputed here from the three it started with, so
+// a wrong sign anywhere in the renderer fails rather than merely
+// looking plausible -- which, per M16's own quiz, is exactly what a
+// flipped imaginary sign does.
+{
+  const t = stateOf("butterflyStep", [{ label: "STEP", press: 2 }]);
+  const pair = (label) => {
+    const m = t.match(new RegExp(label + " ([-\\d.]+) ([-+]) ([\\d.]+)j"));
+    return m ? [Number(m[1]), (m[2] === "-" ? -1 : 1) * Number(m[3])] : [NaN, NaN];
+  };
+  const [ar, ai] = pair("A");
+  const [br, bi] = pair("B");
+  const [wr, wi] = pair("W");
+  const [pr, pi] = pair("W B");
+  const [sr, si] = pair("A \\+ W B");
+  const [dr, di] = pair("A - W B");
+
+  chk("butterflyStep: W*B is the complex product of W and B",
+    [Math.round(pr * 1000) / 1000, Math.round(pi * 1000) / 1000],
+    [Math.round((wr * br - wi * bi) * 1000) / 1000,
+     Math.round((wr * bi + wi * br) * 1000) / 1000]);
+  chk("butterflyStep: the sum output is A + W*B", [sr, si],
+    [Math.round((ar + pr) * 1000) / 1000, Math.round((ai + pi) * 1000) / 1000]);
+  chk("butterflyStep: the difference output is A - W*B", [dr, di],
+    [Math.round((ar - pr) * 1000) / 1000, Math.round((ai - pi) * 1000) / 1000]);
+}
+
+/* --------------------------- M19: the caption's promise, at every tap count */
+
+// M19's caption says more taps sharpen the TRANSITION and do not change
+// the stopband depth, because depth is set by the window. That sentence
+// was false for months: the diagram measured its "stopband" at a fixed
+// offset past fc, which at low tap counts lands on the slope, so the
+// number improved by 45 dB as taps were added and showed Hamming as
+// worse than rectangular.
+//
+// It was fixed by measuring past the first null instead. Checking it at
+// the default proves nothing -- the claim is about what happens when
+// you MOVE the slider, which is exactly what could not be reached
+// before. Textbook figures: about -21 dB rectangular, -54 Hamming,
+// -75 Blackman, flat in tap count once there are enough taps to have a
+// first sidelobe at all.
+{
+  const sidelobe = (t) => {
+    const m = t.match(/peak sidelobe ([-\d.]+) dB/);
+    return m ? Number(m[1]) : NaN;
+  };
+  for (const [win, want, tol] of [["NO WINDOW", -21, 2], ["HAMMING", -54, 3],
+                                  ["BLACKMAN", -75, 4]]) {
+    const at = (taps) => sidelobe(stateOf("filterDesign", [
+      { label: win }, { label: "taps", value: taps },
+    ]));
+    const vals = [21, 41, 61, 81].map(at);
+    chk(`filterDesign: ${win} sits near ${want} dB at every tap count`,
+      vals.every((v) => Math.abs(v - want) <= tol), true,
+      undefined);
+    const spread = Math.max.apply(null, vals) - Math.min.apply(null, vals);
+    chk(`filterDesign: ...and barely moves as taps are added (${win})`,
+      spread < 3, true, undefined);
+  }
+
+  // The other half of the same sentence: a window must beat no window.
+  const rect = sidelobe(stateOf("filterDesign", [{ label: "NO WINDOW" }, { label: "taps", value: 41 }]));
+  const hamm = sidelobe(stateOf("filterDesign", [{ label: "HAMMING" }, { label: "taps", value: 41 }]));
+  chk("filterDesign: a window is better than none, which the old measure denied",
+    hamm < rect - 20, true);
+}
+
+/* --------------------- M30: the PWM caption, across the whole slider */
+
+// The bug that started all of this printed the slider's value where the
+// waveform showed the counter's. One setting proved the fix at one
+// point; this proves it everywhere, including the settings where the
+// two genuinely differ and the diagram has to say so.
+{
+  let mismatches = 0, honest = 0;
+  for (let duty = 0; duty <= 100; duty += 5) {
+    for (const period of [4, 7, 16, 32]) {
+      const t = stateOf("pwmDutyCycle", [
+        { label: "duty", value: duty }, { label: "period", value: period },
+      ]);
+      const m = t.match(/duty = (\d+) \/ (\d+) \((\d+\.\d)%\)/);
+      if (!m) { mismatches++; continue; }
+      const [, d, p, pct] = m;
+      // Compare against the SAME one-decimal rounding the caption does.
+      // Comparing against the exact ratio with a 0.05 tolerance sits
+      // precisely on the boundary -- 3/16 prints as 18.8 and is 18.75,
+      // a difference that floating point makes 0.05000000000000071 --
+      // so four honest settings were reported as arithmetic errors.
+      const shown = Math.round((1000 * Number(d)) / Number(p)) / 10;
+      if (Number(pct) !== shown) mismatches++;
+      // Where the request cannot be expressed, it must say so rather
+      // than rounding the evidence away.
+      const exact = Math.abs(Number(pct) - duty) < 0.05;
+      if (!exact && /cannot express it/.test(t)) honest++;
+      if (!exact && !/cannot express it/.test(t)) mismatches++;
+    }
+  }
+  chk("pwmDutyCycle: the printed percentage matches the waveform at every setting",
+    mismatches, 0, 0);
+  chk("pwmDutyCycle: and it names the shortfall wherever one exists",
+    honest > 10, true);
 }
 
 console.log(`\n${fails} failure(s).`);

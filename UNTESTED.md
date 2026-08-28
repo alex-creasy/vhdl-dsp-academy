@@ -139,17 +139,43 @@ have one, and all three were written with a claims check alongside:
   where three of its nine taps were still negative: it showed a working
   set of 11 and quietly understated its own argument.
 
-Still unchecked:
+**The "blocked on a browser" limit was a wrong diagnosis, and it is
+gone.** This section said the last four diagrams could not be checked
+because the test harness's DOM shim ignored `addEventListener`. True,
+and beside the point: `vizControls` does not use `addEventListener`. It
+hangs ordinary `oninput`/`onclick` handlers off its elements and appends
+them to the renderer's own root, where they had been sitting, reachable,
+the whole time. One helper — `stateOf(name, actions)` — drives them.
 
-| module | diagram | claim that is currently unchecked |
-|---|---|---|
-| M13 | `cicDecimate` | the gain is R^N, and where the bits go |
-| M16 | `dftCorrelation`, `twiddleWheel` | the DFT-as-correlation sums |
-| M17 | `butterflyStep` | Q1.15 twiddles, the ±1 LSB story |
+So the remaining three are done, and checked against the definitions
+rather than against their own arithmetic:
 
-These three print little or nothing numeric on arrival — their figures
-appear only once you step them — so they are blocked on the same limit
-as everything else behind a control.
+* **M13 `cicDecimate`** — stepped eight times; the integrator must be a
+  running sum of the inputs drawn above it, and each output the plain
+  boxcar sum of its R inputs.
+* **M16 `dftCorrelation`** — driven twice, because either half alone
+  proves nothing: on the signal's own bin the sum must be substantial,
+  and four bins away it must cancel to zero.
+* **M16/M17 `twiddleWheel`** — real and imaginary parts against
+  cos and −sin of 2πk/N.
+* **M17 `butterflyStep`** — every number recomputed from the three it
+  started with, so a flipped imaginary sign fails instead of merely
+  looking plausible, which per M16's own quiz is exactly what it does.
+
+And two earlier fixes can now be checked where the claim actually
+lives, which is under the slider rather than at the default:
+
+* **M19 `filterDesign`** — the caption promises that more taps sharpen
+  the transition and do not move the stopband depth. Now asserted across
+  21, 41, 61 and 81 taps for three windows: about −21 dB rectangular,
+  −54 Hamming, −75 Blackman, each varying by under 3 dB. Checking that
+  at one tap count proved nothing; the claim was always about moving.
+* **M30 `pwmDutyCycle`** — the printed percentage is checked against the
+  waveform at all 84 combinations of duty and period, not just the one
+  the diagram opens on, and it must name the shortfall wherever the
+  requested duty cannot be expressed.
+
+Nothing in this section is now blocked.
 
 **One limit worth knowing:** the DOM shim's `addEventListener` does
 nothing, so only each diagram's *default* state is reachable. Anything
