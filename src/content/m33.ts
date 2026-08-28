@@ -88,8 +88,7 @@ const M33: ModuleInput = {
       label: "Try this yourself",
       html: `<p>Add row and column counters to the coursework design and a <code>valid_out</code> that is high only
       when the whole window sits inside the image. That turns it from a block that produces some meaningless
-      outputs into one that produces only meaningful ones — and it is exactly the controller work from Module
-      23.</p>`,
+      outputs into one that produces only meaningful ones — and it is exactly the controller work from Module 8.</p>`,
     },
   ],
 

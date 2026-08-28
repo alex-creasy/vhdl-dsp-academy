@@ -55,8 +55,7 @@ const M13: ModuleInput = {
     { kind: "heading", level: 2, text: "13.3 — Decimation: keeping only every R'th sample" },
     { kind: "prose", html: `<p>Decimating by a factor <code>R</code> means discarding all but every <code>R</code>'th sample — in hardware,
     a simple counter (Module 4's familiar pattern) that produces a single-cycle pulse every <code>R</code> cycles,
-    used to gate whether the comb stage actually updates this cycle. This is also where this module reuses Module
-    6's <code>valid</code> convention again: the comb stage's output is only meaningful on the cycles that pulse
+    used to gate whether the comb stage actually updates this cycle. This is also where this module reuses Module 10's <code>valid</code> convention again: the comb stage's output is only meaningful on the cycles that pulse
     fires, so a <code>valid_out</code> signal — high exactly on those cycles — tells downstream logic when to
     actually pay attention.</p>` },
     {
@@ -229,8 +228,7 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
       tone: "warn",
       label: "WHY A VARIABLE HERE",
       html: `<code>new_integrator</code> is deliberately a variable, not a signal — you need its NEW value usable
-      immediately, in the same process execution, for the comb calculation. A signal wouldn't give you that (Module
-      2's core lesson, reapplied in a genuinely useful place this time).`,
+      immediately, in the same process execution, for the comb calculation. A signal wouldn't give you that (Module 4's core lesson, reapplied in a genuinely useful place this time).`,
     },
     {
       kind: "fileRef",

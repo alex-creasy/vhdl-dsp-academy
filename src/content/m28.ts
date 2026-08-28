@@ -18,8 +18,7 @@ const M28: ModuleInput = {
 
   theory: [
     { kind: "heading", level: 2, text: "28.1 — What SPI is, and how it differs from UART" },
-    { kind: "prose", html: `<p><strong>SPI</strong> (Serial Peripheral Interface) is a synchronous serial protocol — unlike UART (Module
-    16), there IS a shared clock wire. Four signals: <strong>SCLK</strong> (the shared clock, driven by the
+    { kind: "prose", html: `<p><strong>SPI</strong> (Serial Peripheral Interface) is a synchronous serial protocol — unlike UART (Module 26), there IS a shared clock wire. Four signals: <strong>SCLK</strong> (the shared clock, driven by the
     master), <strong>MOSI</strong> (Master Out, Slave In), <strong>MISO</strong> (Master In, Slave Out), and
     <strong>CS_N/SS_N</strong> (Chip Select, active low — the master asserts this to say "this transaction is for
     you specifically"). Because there's a shared clock, SPI needs no start/stop bits and no baud-rate agreement at

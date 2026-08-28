@@ -687,6 +687,135 @@ def write_runner(data):
     print("Wrote run_test.bat — %d exercises." % len(keys))
 
 
+
+# ---------------------------------------------------------------- [17]
+
+# Terms that name ONE module and no other.
+#
+# The first version of this built the list from the module titles and
+# was useless: it decided "what", "where", "image" and "signal"
+# identified modules, and reported thirty findings of which none were
+# real. A check that cries wolf is worse than no check, so this list is
+# short, hand-picked, and holds only words that cannot reasonably belong
+# to a second module. "Handshake" is deliberately NOT here -- module 8
+# teaches it and module 23 standardises it, and either reference is
+# legitimate. "Pipelining" is not here either, for the same reason.
+TOPIC_OWNER = {
+    "cordic": 14,
+    "barker": 21,
+    "polyphase": 20,
+    "qpsk": 25,
+    "lfsr": 24,
+    "uart": 26,
+    "i2c": 29,
+    "pwm": 30,
+    "metastab": 22,
+    "clock domain": 22,
+    "block ram": 7,
+}
+# Matched with word boundaries: "cic" is inside "specific", "spi"
+# inside "inspired".
+TOPIC_RE = dict(
+    (w, re.compile(r"\b" + re.escape(w), re.I)) for w in TOPIC_OWNER)
+
+MODULE_REF = re.compile(r"\bModule\s+(\d{1,2})\b|\bM(\d{2})\b")
+
+# How far either side of a reference to look for the topic it names.
+# Bounded by the nearest other reference so that "Module 26's UART and
+# Module 28's SPI" cannot blame the first for the second's subject.
+LOOK_AHEAD, LOOK_BEHIND = 60, 80
+
+
+# A reference that is the tail of a range -- "M26-M30" -- speaks for
+# every module in the span, so a topic owned by any of them is fine.
+RANGE_RE = re.compile(r"M(\d{2})\s*[-\u2013\u2014]\s*M?(\d{2})\s*$")
+
+# `export default M27;` is an identifier, not a cross-reference.
+IDENT_RE = re.compile(r"(export\s+default|const|=)\s*$")
+
+# Where one clause's claim ends and the next begins. The dominant false
+# alarm was a reference inheriting the topic of the reference before it:
+# "Module 22's clock domain crossing and Module 23's AXI4-Stream
+# handshake" blamed module 23 for the words module 22 had just claimed.
+CLAUSE_END = re.compile(r"[,;:.]|\s(?:and|or|but|then|while|unlike|versus|vs)\s")
+
+
+def misdirected_refs(path, own):
+    """Cross-references sitting next to another module's subject.
+
+    `own` is the module the text belongs to, and skipping it is not a
+    detail. Module 14 is the CORDIC module, so its prose says "CORDIC"
+    constantly, including right beside references to modules 3 and 15 --
+    entirely correctly. Without this the check reported six such
+    sentences and nothing else, which is the failure mode that gets a
+    check deleted rather than fixed.
+    """
+    text = re.sub(r"\s+", " ", open(path, encoding="utf-8").read())
+    refs = list(MODULE_REF.finditer(text))
+    out = []
+    for i, m in enumerate(refs):
+        n = int(m.group(1) or m.group(2))
+        if not 1 <= n <= 33:
+            continue
+        before_text = text[max(0, m.start() - 24):m.start()]
+        if IDENT_RE.search(before_text):
+            continue
+
+        span = {n}
+        rng = RANGE_RE.search(text[max(0, m.start() - 12):m.end()])
+        if rng:
+            span = set(range(int(rng.group(1)), int(rng.group(2)) + 1))
+
+        lo = max(m.start() - LOOK_BEHIND, refs[i - 1].end() if i else 0)
+        # ...and past whatever the previous reference already claimed.
+        behind = text[lo:m.start()]
+        cuts = list(CLAUSE_END.finditer(behind))
+        if i and cuts:
+            lo += cuts[-1].end()
+        hi = min(m.end() + LOOK_AHEAD,
+                 refs[i + 1].start() if i + 1 < len(refs) else len(text))
+        # A reference claims the clause it sits in, not the one after
+        # it. "...the same bit order as SPI (Module 28), the opposite of
+        # UART" is a contrast with a third protocol, not a statement
+        # about what module 28 covers.
+        ahead = text[m.end():hi]
+        cut = CLAUSE_END.search(ahead)
+        if cut:
+            ahead = ahead[:cut.start()]
+        window = text[lo:m.start()] + " " + ahead
+
+        for word, owner in TOPIC_OWNER.items():
+            if owner in span or owner == own or not TOPIC_RE[word].search(window):
+                continue
+            out.append((m.group(0), word, owner, text[lo:hi]))
+            break
+    return out
+
+
+# "M10 sits before this one", in a module numbered 7.
+ORDER_BEFORE = re.compile(
+    r"(Module\s+\d{1,2}|M\d{2})[^.]{0,70}?"
+    r"\b(?:sits before|comes before|before this one|earlier than this)\b", re.I)
+ORDER_AFTER = re.compile(
+    r"(Module\s+\d{1,2}|M\d{2})[^.]{0,70}?"
+    r"\b(?:sits after|comes after|after this one|later than this)\b", re.I)
+
+
+def false_order_claims(path, own):
+    """Claims that another module comes before or after this one, wrongly."""
+    text = re.sub(r"\s+", " ", open(path, encoding="utf-8").read())
+    out = []
+    for rx, before in ((ORDER_BEFORE, True), (ORDER_AFTER, False)):
+        for m in rx.finditer(text):
+            n = int(re.search(r"\d+", m.group(1)).group(0))
+            if not 1 <= n <= 33:
+                continue
+            if (before and n > own) or (not before and n < own):
+                out.append((m.group(1), "before" if before else "after",
+                            text[max(0, m.start() - 30):m.end() + 30]))
+    return out
+
+
 def main():
     if not os.path.exists(MANIFEST):
         print("ERROR: exercises.json is missing.")
@@ -919,6 +1048,46 @@ def main():
             stale += 1
     if not stale:
         ok("%d exercises, every label agrees with its module" % len(data))
+
+    # 17. a cross-reference has to point at the module that covers it
+    #
+    # The renumbering rewrote 266 cross-references correctly and left
+    # seven at their old numbers. One of them read:
+    #
+    #   "...must be pipelined to match -- which is Module 6's lesson
+    #    arriving from a different direction, and the reason M10 sits
+    #    before this one."
+    #
+    # Two errors in one sentence, from one cause. Both halves pointed at
+    # old module 6 (MAC and pipelining, now module 10); the M06 form was
+    # rewritten to M10 and the "Module 6" form was not. So the sentence
+    # named two different modules for one idea AND claimed module 10
+    # comes before module 7, which it does not.
+    #
+    # Nothing caught either half. Check [14] looks for a module talking
+    # about a LATER one in the past tense, and this sentence is in the
+    # present. So: check that the topic named next to a reference is one
+    # that module actually covers, and that any ordering claim is true.
+    print("\n[17] cross-references point at the module that covers the topic")
+    content_dir = os.path.join(ROOT, "src", "content")
+    bad_ref = 0
+    for f in sorted(os.listdir(content_dir)):
+        m = re.fullmatch(r"m(\d\d)\.ts", f)
+        if not m:
+            continue
+        own = int(m.group(1))
+        path = os.path.join(content_dir, f)
+        for ref, word, owner, ctx in misdirected_refs(path, own):
+            fail("%s says %r next to %r, which is module %d's subject\n      ...%s..."
+                 % (f, ref, word, owner, ctx.strip()))
+            bad_ref += 1
+        for ref, direction, ctx in false_order_claims(path, own):
+            fail("%s claims %s comes %s module %d, and it does not\n      ...%s..."
+                 % (f, ref, direction, own, ctx.strip()))
+            bad_ref += 1
+    if not bad_ref:
+        ok("%d topic words, every cross-reference lands on the right module"
+           % len(TOPIC_OWNER))
 
     # 14. a module cannot remember what a later module will say
     print("\n[14] no module refers to a later one in the past tense")

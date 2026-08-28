@@ -44,8 +44,9 @@ const M07: ModuleInput = {
       beginner tries to optimise this away and it cannot be done: that register <em>is</em> the block RAM's output
       stage. It is not overhead around the memory, it is part of the memory.</p>
       <p>What this really costs you is a change in how you write everything downstream. An address computed this
-      cycle produces data next cycle, so any logic that consumes it must be pipelined to match — which is Module
-      6's lesson arriving from a completely different direction, and the reason M10 sits before this one.</p>`,
+      cycle produces data next cycle, so any logic that consumes it must be pipelined to match. Module 10 will take
+      that up as a subject in its own right; here it arrives as a consequence of where the register sits, which is
+      the more common way you meet it in practice.</p>`,
     },
     {
       kind: "code",

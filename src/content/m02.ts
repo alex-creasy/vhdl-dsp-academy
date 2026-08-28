@@ -88,8 +88,7 @@ set_property IOSTANDARD  LVCMOS33 [get_ports clk]`,
       label: "Never divide a clock in fabric",
       html: `<p>Writing <code>if rising_edge(clk) then slow_clk &lt;= not slow_clk;</code> produces a signal that
       toggles. It is not a clock: it does not travel on the clock network, it arrives at different flip-flops at
-      noticeably different times, and every register it drives becomes a separate clock domain with all of Module
-      11's hazards.</p>
+      noticeably different times, and every register it drives becomes a separate clock domain with all of Module 22's hazards.</p>
       <p>Use a <strong>clock enable</strong> instead — one clock everywhere, and a strobe that is high one cycle in
       N. Every flip-flop has an enable input already, so it costs nothing. This module's example and coursework are
       exactly that pattern, and it is worth noticing that the wrong version <em>simulates perfectly</em>.</p>`,

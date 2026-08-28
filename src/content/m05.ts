@@ -172,8 +172,7 @@ end process p_comb;`,
   examples: [
     { kind: "heading", level: 2, text: "Example 1 — Moore traffic light controller" },
     { kind: "prose", html: `<p>A minimal Moore FSM: three states, cycling every clock edge (deliberately simplified — a real controller
-    would gate each transition behind a timer, which you now have everything you need to add yourself using Module
-    2's counter). The point here is purely the two-process structure and the concurrent Moore outputs.</p>` },
+    would gate each transition behind a timer, which you now have everything you need to add yourself using Module 4's counter). The point here is purely the two-process structure and the concurrent Moore outputs.</p>` },
     {
       kind: "fileRef",
       files: [
