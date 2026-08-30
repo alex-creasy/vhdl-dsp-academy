@@ -27,6 +27,13 @@ export default defineConfig({
     // The Python helper owns simulation. Proxying keeps the browser on one
     // origin so there's no CORS setup and no second URL to remember.
     proxy: {
+      // Waveform files. WORK_DIR is allowed to sit outside the repo --
+      // it should, if the repo is inside OneDrive -- so Vite cannot
+      // serve these off disk and the helper has to.
+      "/sim": {
+        target: "http://127.0.0.1:8756",
+        changeOrigin: false,
+      },
       "/api": {
         target: "http://127.0.0.1:8756",
         changeOrigin: false,

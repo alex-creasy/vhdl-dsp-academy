@@ -110,7 +110,46 @@ def load_exercises(force=False):
     return _ex_cache["data"]
 EXERCISES_PATH = os.path.join(ROOT, "exercises.json")
 CONFIG_PATH = os.path.join(ROOT, "waveform_config.json")
-WORK_DIR = os.path.join(ROOT, ".sim_work")
+
+
+def _resolve_work_dir():
+    """Where simulator scratch goes. Default is inside the repo.
+
+    Overridable because the default is actively bad in one common
+    setup, and this repo is in it. A sweep writes hundreds of files per
+    exercise -- xsim.dir alone is 78 directories and 1200+ files after a
+    full run -- and then prune_work_dir deletes them again. Put that
+    inside OneDrive, Dropbox or Google Drive and every one of those
+    creations and deletions is a sync event.
+
+    Three consequences, in rising order of seriousness. It burns cloud
+    quota on files that are regenerated in seconds. It produces alarming
+    "delete these 322 items?" prompts, which is the sync client
+    correctly reporting that the app did exactly what it meant to do.
+    And it holds file handles open on a directory the simulator is
+    trying to write, so the NEXT elaboration can fail to open its own
+    output -- a real failure, with a cause nothing in the transcript
+    points at.
+
+    Set `work_dir` in waveform_config.json, or WAVEFORM_WORK_DIR, to
+    somewhere outside the synced tree. On Windows %LOCALAPPDATA% is the
+    natural home.
+    """
+    env = os.environ.get("WAVEFORM_WORK_DIR")
+    if env:
+        return os.path.abspath(os.path.expanduser(os.path.expandvars(env)))
+    if os.path.exists(CONFIG_PATH):
+        try:
+            cfg = json.load(open(CONFIG_PATH, encoding="utf-8"))
+            p = cfg.get("work_dir")
+            if p:
+                return os.path.abspath(os.path.expanduser(os.path.expandvars(p)))
+        except Exception:
+            pass
+    return os.path.join(ROOT, ".sim_work")
+
+
+WORK_DIR = _resolve_work_dir()
 
 IS_WINDOWS = os.name == "nt"
 SIM_TIMEOUT_SEC = 180
@@ -731,7 +770,11 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     # its size rather than its contents: these can reach megabytes, and the
     # viewer will fetch it separately when it wants it.
     if vcd_path and os.path.exists(vcd_path):
-        result["vcd"] = os.path.relpath(vcd_path, ROOT).replace("\\", "/")
+        # A route rather than a path relative to ROOT. WORK_DIR is now
+        # allowed to live outside the repo, where a relative path would
+        # come out as "../../AppData/..." and be both unservable and a
+        # traversal attempt from the browser's point of view.
+        result["vcd"] = "sim/" + os.path.basename(vcd_path)
         result["vcdBytes"] = os.path.getsize(vcd_path)
 
     if backend == "ghdl" and vcd_path and os.path.exists(vcd_path):
@@ -817,6 +860,26 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return full
 
+    def _sim_path(self, url_path):
+        """Map /sim/<name> to a file in WORK_DIR. Basenames only.
+
+        Held to the same rule as _safe_path and for the same reason:
+        this process can execute simulators and is reachable by any tab
+        in the browser. A leading component of "sim/" must not become a
+        second, laxer way to read the disk, so anything with a separator
+        or a parent reference is refused outright rather than
+        normalised. Nothing legitimate needs one -- every artifact this
+        serves sits directly in WORK_DIR.
+        """
+        rel = url_path.split("?", 1)[0]
+        name = rel[len("/sim/"):]
+        if not name or "/" in name or "\\" in name or name.startswith("."):
+            return None
+        full = os.path.normpath(os.path.join(WORK_DIR, name))
+        if os.path.dirname(full) != os.path.normpath(WORK_DIR):
+            return None
+        return full
+
     # -- routes -----------------------------------------------------------
     def do_GET(self):
         if self.path.startswith("/api/ping"):
@@ -835,7 +898,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/progress"):
             return self._do_progress_get()
 
-        full = self._safe_path(self.path)
+        if self.path.startswith("/sim/"):
+            full = self._sim_path(self.path)
+        else:
+            full = self._safe_path(self.path)
         if not full or not os.path.isfile(full):
             self.send_error(404, "Not found")
             return

@@ -1286,6 +1286,46 @@ def test_bundled_ghdl_lookup():
     check("with no bundle present, nothing is invented",
           ws.find_ghdl() is None or "vendor" not in ws.find_ghdl())
 
+def test_sim_route_is_as_narrow_as_the_rest():
+    """/sim/ must not become a laxer second way to read the disk.
+
+    Added so the scratch directory can live outside the repo -- which it
+    should, if the repo is inside OneDrive, because sync clients hold
+    handles on a folder the simulator is trying to write. But a new GET
+    route on a process that can execute simulators, reachable by any tab
+    in the browser, is exactly where a project acquires a directory
+    traversal. Basenames in WORK_DIR only; anything with a separator or
+    a parent reference is refused rather than normalised.
+    """
+    print("\n[13] the /sim waveform route refuses anything but a basename")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_sim", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    class Fake(ws.Handler):
+        def __init__(self):        # no socket, no request
+            pass
+
+    h = Fake()
+    ok = h._sim_path("/sim/mealy_sim.vcd")
+    check("a plain name resolves inside the work dir",
+          ok is not None and os.path.dirname(ok) == os.path.normpath(ws.WORK_DIR),
+          repr(ok))
+
+    for bad in ("/sim/../waveform_config.json",
+                "/sim/../../Windows/System32/drivers/etc/hosts",
+                "/sim/sub/dir.vcd",
+                "/sim/..\\waveform_config.json",
+                "/sim/.hidden",
+                "/sim/"):
+        check("refused: %s" % bad, h._sim_path(bad) is None, repr(h._sim_path(bad)))
+
+    # And the query string must not be a way to smuggle one past.
+    check("a query string is stripped, not treated as part of the name",
+          h._sim_path("/sim/a.vcd?x=../../y") is not None)
+
 
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
@@ -1422,6 +1462,7 @@ def main():
     test_structural_hints()
     test_enum_signals_and_ghw()
     test_bundled_ghdl_lookup()
+    test_sim_route_is_as_narrow_as_the_rest()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

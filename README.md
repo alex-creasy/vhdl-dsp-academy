@@ -152,6 +152,43 @@ If either tool is installed somewhere unusual, name it in
 
 (That file is gitignored, since the paths are specific to your machine.)
 
+### If this folder is inside OneDrive (or Dropbox, or Google Drive)
+
+**Move the scratch directory out of it.** A full sweep writes hundreds
+of files per exercise — `xsim.dir` alone ends up 78 directories and
+1200+ files — and then prunes them again. Inside a synced folder, every
+one of those is a sync event.
+
+Three consequences, in rising order of seriousness:
+
+1. It burns cloud quota on files regenerated in seconds.
+2. It produces alarming *"Delete these 322 items?"* prompts. Those are
+   safe to accept — the listed `xsim.*`, `.vdb` and `.vcd` files are
+   simulator scratch, and the next run recreates whatever it needs. But
+   you should not have to make that judgement call repeatedly.
+3. **It can break runs.** The sync client holds handles open on a
+   directory the simulator is writing, so a later elaboration fails to
+   open its own output — with nothing in the transcript pointing at the
+   cause.
+
+Add `work_dir` to `waveform_config.json`:
+
+```json
+{ "work_dir": "%LOCALAPPDATA%\\waveform\\sim_work" }
+```
+
+Environment variables are expanded, so that path works as written. Or
+set `WAVEFORM_WORK_DIR`. Then delete the old `.sim_work` folder once and
+let OneDrive settle.
+
+Waveforms still reach the browser: the helper serves them from
+`/sim/<name>`, which is why the work directory is free to live anywhere.
+(That route accepts basenames only — no separators, no `..` — for the
+same reason `/api/run` accepts an exercise key and nothing else.)
+
+Moving the whole repo out of OneDrive fixes this too, and also fixes
+`node_modules` being synced, which is worse.
+
 ### How each one is found
 
 **Vivado** is found by `settings64.bat`, in this order, first hit wins:
