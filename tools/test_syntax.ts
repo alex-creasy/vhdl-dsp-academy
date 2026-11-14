@@ -16,6 +16,7 @@
 
 import { SYNTAX, allSyntax } from "../src/content/syntax.ts";
 import { MODULE_BY_ID } from "../src/content/index.ts";
+import { computeAll, shownSource } from "./sync_syntax_seen.ts";
 
 let fails = 0;
 const check = (name: string, cond: unknown, detail = "") => {
@@ -57,6 +58,45 @@ check("...and distinguishes assignment from comparison",
 check("...and warns that it is not immediate",
   /delta|next|old value/i.test(tok("<=")?.gotcha ?? ""));
 check(":= is covered and contrasted with <=", Boolean(tok(":=")));
+
+console.log("\n[4] the reference agrees with the code the reader is shown");
+
+/*
+ * "First seen in module N" used to be typed by hand, and said `report`
+ * and `wait for` arrived in module 6 while both sat in module 1's first
+ * testbench. It is computed now, and this is what holds it there.
+ */
+const computed = computeAll();
+const stale = all.filter((e, i) => e.detect && e.seenIn !== computed[i]);
+check("every seenIn is the first module whose code uses it", stale.length === 0,
+  stale.map((e) => e.token).join(" | ") +
+  " -- run: node --experimental-strip-types tools/sync_syntax_seen.ts");
+
+/*
+ * And the other direction, which is the one that was actually failing:
+ * code using a word the reference never mentions. Twenty-three entries
+ * were missing -- `for ... loop`, `variable`, `constant`, `procedure`,
+ * every integer type -- several of them in the first file a reader is
+ * ever shown. So: every VHDL reserved word and every common library
+ * function that appears in shown code must appear SOMEWHERE in the
+ * reference -- token, meaning, example or gotcha.
+ */
+const WORDS = ("abs after alias all and architecture array assert begin block body case component " +
+  "constant downto else elsif end entity exit file for function generate generic if impure in " +
+  "inout is library loop map mod nand next nor not of or others out package port procedure " +
+  "process range record rem report return select severity signal subtype then to type until " +
+  "use variable wait when while with xnor xor " +
+  "rising_edge falling_edge to_integer to_unsigned to_signed resize shift_left shift_right " +
+  "to_string std_logic std_logic_vector signed unsigned integer natural positive boolean " +
+  "real time string").split(" ");
+const code = [...shownSource().values()].join("\n").replace(/"[^"\n]*"/g, '""').toLowerCase();
+const refText = all.map((e) => [e.token, e.meaning, e.example ?? "", e.gotcha ?? ""].join(" "))
+  .join(" ").toLowerCase();
+const used = WORDS.filter((w) => new RegExp("\\b" + w + "\\b").test(code));
+const uncovered = used.filter((w) => !new RegExp("\\b" + w + "\\b").test(refText));
+console.log(`       ${used.length} of ${WORDS.length} tracked words appear in shown code`);
+check("every one of them appears somewhere in the reference", uncovered.length === 0,
+  "missing: " + uncovered.join(", "));
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);
