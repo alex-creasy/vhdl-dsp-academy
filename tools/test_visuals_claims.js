@@ -726,5 +726,79 @@ function num(text, re, label) {
     /LINES 10\b/.test(at(2)) && /y <= a and b;/.test(at(2)), true);
 }
 
+/* ================= the five animated visuals added for M08 and M09 */
+
+// samplingAlias: above fs/2 the alias is 1 - f; below it there is none.
+{
+  for (const f of [0.55, 0.70, 0.93]) {
+    const t = stateOf("samplingAlias", [{ label: "frequency", value: f }]);
+    const alias = num(t, /those of a sine at ([\d.]+) fs/, "alias at " + f);
+    chk(`samplingAlias: ${f} fs aliases to 1 - f`, alias, 1 - f, 0.005);
+  }
+  const low = stateOf("samplingAlias", [{ label: "frequency", value: 0.2 }]);
+  chk("samplingAlias: below fs/2 it claims no alias", /Below fs\/2/.test(low) && !/identical/.test(low), true);
+  // And the claim itself, not just the label: the samples really coincide.
+  let worst = 0;
+  for (let n = 0; n <= 20; n++) worst = Math.max(worst, Math.abs(Math.sin(2 * Math.PI * 0.7 * n) + Math.sin(2 * Math.PI * 0.3 * n)));
+  chk("samplingAlias: a 0.7 fs sine and an inverted 0.3 fs sine share every sample", worst, 0, 1e-9);
+}
+
+// convolutionSlide: the sum it prints must be the sum of the products it prints.
+{
+  for (const kernel of ["SMOOTH", "DIFFERENCE", "ECHO"]) {
+    for (const steps of [1, 4, 9]) {
+      const t = stateOf("convolutionSlide", [{ label: kernel }, { label: "STEP", press: steps }]);
+      const m = t.match(/y\[\d+\] = (.*?) = (-?\d+)/);
+      const sum = m ? m[1].split(" + ").reduce((a, term) => {
+        const [c, x] = term.split("x").map(Number); return a + c * x; }, 0) : NaN;
+      chk(`convolutionSlide: ${kernel} after ${steps} step(s) adds up`, sum, m ? Number(m[2]) : NaN, 0);
+    }
+  }
+}
+
+// poleZero: the verdict must follow the radius, and the decay time the pole.
+{
+  const at = (r) => stateOf("poleZero", [{ label: "pole radius", value: r }]);
+  chk("poleZero: inside the circle is STABLE", /\bSTABLE\b/.test(at(0.9)) && !/UNSTABLE/.test(at(0.9)), true);
+  chk("poleZero: on the circle is MARGINAL", /MARGINAL/.test(at(1.0)), true);
+  chk("poleZero: outside the circle is UNSTABLE", /UNSTABLE/.test(at(1.05)), true);
+  for (const r of [0.6, 0.9, 0.98]) {
+    chk(`poleZero: 1/e time at r=${r} is -1/ln(r)`,
+      num(at(r), /in about ([\d.]+) samples/, "tau"), -1 / Math.log(r), 0.06);
+  }
+  const ang = stateOf("poleZero", [{ label: "pole angle", value: 90 }]);
+  chk("poleZero: 90 degrees rings at fs/4", num(ang, /is ([\d.]+) fs/, "ring freq"), 0.25, 0.001);
+}
+
+// freqProbe: [1,2,1]/4 has gain cos^2(pi f), and a null at fs/2.
+{
+  for (const f of [0, 0.1, 0.25, 0.4]) {
+    const t = stateOf("freqProbe", [{ label: "input frequency", value: f }]);
+    chk(`freqProbe: gain at ${f} fs is cos^2(pi f)`,
+      num(t, /gain ([\d.]+)/, "gain"), Math.pow(Math.cos(Math.PI * f), 2), 0.001);
+  }
+  chk("freqProbe: nothing comes out at fs/2",
+    num(stateOf("freqProbe", [{ label: "input frequency", value: 0.5 }]), /gain ([\d.]+)/, "gain"), 0, 0.001);
+}
+
+// streamPipeline: the whole argument is a count, so check the count.
+{
+  const parse = (t) => ({
+    got: ((t.match(/received: ([\d ]*)/) || [])[1] || "").trim().split(/\s+/).filter(Boolean).map(Number),
+    lost: /lost: none/.test(t) ? [] : ((t.match(/lost: ([\d ]*)/) || [])[1] || "").trim().split(/\s+/).filter(Boolean).map(Number),
+  });
+  const naive = parse(stateOf("streamPipeline", [{ label: "STEP", press: 30 }]));
+  chk("streamPipeline: registering ready alone loses data", naive.lost.length > 0, true);
+  chk("streamPipeline: ...and nothing is both lost and received",
+    naive.lost.every((x) => !naive.got.includes(x)), true);
+
+  const skid = parse(stateOf("streamPipeline", [{ label: "skid" }, { label: "STEP", press: 30 }]));
+  chk("streamPipeline: the skid buffer loses nothing", skid.lost, []);
+  chk("streamPipeline: and delivers every item, in order, exactly once",
+    skid.got, skid.got.map((_, i) => i + 1));
+  chk("streamPipeline: it is not achieving that by sending less",
+    skid.got.length >= naive.got.length, true);
+}
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

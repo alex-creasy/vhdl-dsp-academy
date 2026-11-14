@@ -49,6 +49,13 @@ const M08: ModuleInput = {
       html: `<p>The first thing everyone writes to pass back-pressure upstream is this:</p>`,
     },
     {
+      kind: "viz",
+      viz: "streamPipeline",
+      config: {},
+      title: "ANIMATED — WHERE THE DATA GOES WHEN THE CONSUMER STALLS",
+      caption: "Numbered items leave the producer; the consumer stalls three cycles in every five. With ready merely registered, watch the received list skip numbers — nothing reports an error, the items are simply gone. Add the skid buffer and step through the same stall: one spare slot catches the one item already in flight.",
+    },
+    {
       kind: "code",
       name: "the obvious version",
       lang: "vhdl",

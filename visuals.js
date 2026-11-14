@@ -4575,3 +4575,391 @@ VIZ_RENDERERS.codeAnatomy = function (root, cfg) {
   ]);
   draw();
 };
+
+/* ============================================================
+   samplingAlias — M09.2. The samples of a sine above fs/2 are, number
+   for number, the samples of a different sine below it. Prose can state
+   that; watching the two curves pass through the same dots is what
+   makes it impossible to un-know. PLAY sweeps the frequency so the
+   alias can be seen walking back down as the signal goes up.
+   ============================================================ */
+VIZ_RENDERERS.samplingAlias = function (root, cfg) {
+  let f = 0.70;                       // signal frequency, in units of fs
+  const N = 20;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const W = 620, H = 200, padL = 20, padR = 12, mid = 100, amp = 70;
+    const sx = (t) => padL + (t / N) * (W - padL - padR);
+    const above = f > 0.5;
+    const fa = above ? 1 - f : f;
+    const curve = (freq, sign) => {
+      let d = "";
+      for (let i = 0; i <= 600; i++) {
+        const t = (i / 600) * N;
+        d += `${i ? "L" : "M"}${sx(t).toFixed(1)},${(mid - sign * amp * Math.sin(2 * Math.PI * freq * t)).toFixed(1)}`;
+      }
+      return d;
+    };
+    let stems = "";
+    for (let n = 0; n <= N; n++) {
+      const y = mid - amp * Math.sin(2 * Math.PI * f * n);
+      stems += `<line x1="${sx(n)}" y1="${mid}" x2="${sx(n)}" y2="${y.toFixed(1)}" stroke="${VIZ_COLORS.high}" stroke-width="1.2"/>
+                <circle cx="${sx(n)}" cy="${y.toFixed(1)}" r="3.4" fill="${VIZ_COLORS.high}"/>`;
+    }
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="viz-svg">
+        <line x1="${padL}" y1="${mid}" x2="${W - padR}" y2="${mid}" stroke="${VIZ_COLORS.grid}"/>
+        <path d="${curve(f, 1)}" fill="none" stroke="${VIZ_COLORS.dim}" stroke-width="1.1" opacity="0.75"/>
+        ${above ? `<path d="${curve(fa, -1)}" fill="none" stroke="${VIZ_COLORS.warn}" stroke-width="1.8"/>` : ""}
+        ${stems}
+      </svg>
+      <div class="viz-note">
+        <span style="color:${VIZ_COLORS.dim}">grey</span> the real signal &nbsp;&middot;&nbsp;
+        <span style="color:${VIZ_COLORS.high}">green</span> the samples you actually have
+        ${above ? `&nbsp;&middot;&nbsp; <span style="color:${VIZ_COLORS.warn}">orange</span> what those samples look like` : ""}
+        <br><br>
+        Signal at <b>${f.toFixed(2)}&middot;fs</b>.
+        ${above
+          ? `<b style="color:${VIZ_COLORS.bad}">Above fs/2.</b> The samples are identical, number for number,
+             to those of a sine at <b style="color:${VIZ_COLORS.warn}">${fa.toFixed(2)}&middot;fs</b>. Nothing
+             downstream can tell which one was really there &mdash; the information that would have
+             distinguished them was never captured. That is why the anti-alias filter has to come
+             <em>before</em> the sampler, and why no amount of processing afterwards can repair it.`
+          : `<b style="color:${VIZ_COLORS.high}">Below fs/2.</b> Only one sine this slow fits through these
+             dots, so the samples describe the signal completely. Push the frequency past 0.50 and watch a
+             second, slower sine appear that fits them just as well.`}
+      </div>`;
+  }
+
+  vizPlayback(root, {
+    intervalMs: 110,
+    onTick: () => { f = f >= 0.97 ? 0.03 : Math.round((f + 0.01) * 100) / 100; draw(); },
+    onReset: () => { f = 0.70; draw(); },
+    extraControls: [
+      { type: "slider", label: "frequency", min: 0.03, max: 0.97, step: 0.01, value: f,
+        fmt: (v) => v.toFixed(2) + " fs", onChange: (v) => { f = v; draw(); } },
+    ],
+  });
+  draw();
+};
+
+/* ============================================================
+   convolutionSlide — M09.3. Convolution as the thing it mechanically
+   is: a short list of weights sliding along a signal, multiplied and
+   summed at each stop. Every product is written out so the output
+   sample can be checked by hand, because "flip and slide" described in
+   words is where most people lose the thread.
+   ============================================================ */
+VIZ_RENDERERS.convolutionSlide = function (root, cfg) {
+  const X = [0, 0, 1, 3, 2, 4, 1, 0, 0, 2, 0, 0];
+  const KERNELS = [
+    { name: "SMOOTH [1,2,1]", h: [1, 2, 1], what: "a weighted average of three neighbours. Bumps spread and soften" },
+    { name: "DIFFERENCE [1,-1]", h: [1, -1], what: "each sample minus the one before. Flat regions vanish; only changes survive" },
+    { name: "ECHO [1,0,0,1]", h: [1, 0, 0, 1], what: "the signal plus a copy of itself three samples late" },
+  ];
+  let k = 0, n = 5;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  const yAt = (h, i) => h.reduce((a, c, j) => a + c * (i - j >= 0 ? X[i - j] : 0), 0);
+
+  function draw() {
+    const h = KERNELS[k].h;
+    const cw = 44, x0 = 96, W = x0 + X.length * cw + 10;
+    const cell = (i, y, text, colour, bg) =>
+      `<rect x="${x0 + i * cw + 2}" y="${y}" width="${cw - 4}" height="26" rx="3" fill="${bg}" stroke="${VIZ_COLORS.grid}"/>
+       <text x="${x0 + i * cw + cw / 2}" y="${y + 18}" text-anchor="middle" class="viz-tick" fill="${colour}"
+             style="font-size:12px">${text}</text>`;
+    let rows = "";
+    X.forEach((v, i) => {
+      const used = i <= n && i > n - h.length;
+      rows += cell(i, 22, v, used ? VIZ_COLORS.text : VIZ_COLORS.dim, used ? "rgba(79,184,255,0.16)" : "transparent");
+    });
+    h.forEach((c, j) => { if (n - j >= 0) rows += cell(n - j, 62, c, VIZ_COLORS.warn, "rgba(255,180,84,0.14)"); });
+    X.forEach((_, i) => {
+      rows += cell(i, 116, i <= n ? yAt(h, i) : "", i === n ? VIZ_COLORS.high : VIZ_COLORS.text,
+                   i === n ? "rgba(57,255,159,0.18)" : "transparent");
+    });
+    const terms = h.map((c, j) => `${c}&times;${n - j >= 0 ? X[n - j] : 0}`).join(" + ");
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} 156" class="viz-svg">
+        <text x="${x0 - 10}" y="40" text-anchor="end" class="viz-tick" fill="${VIZ_COLORS.dim}">input x[n]</text>
+        <text x="${x0 - 10}" y="80" text-anchor="end" class="viz-tick" fill="${VIZ_COLORS.warn}">kernel h</text>
+        <text x="${x0 - 10}" y="134" text-anchor="end" class="viz-tick" fill="${VIZ_COLORS.high}">output y[n]</text>
+        ${X.map((_, i) => `<text x="${x0 + i * cw + cw / 2}" y="14" text-anchor="middle" class="viz-tick"
+                                  fill="${VIZ_COLORS.faint}">${i}</text>`).join("")}
+        ${rows}
+      </svg>
+      <div class="viz-note">
+        <b>y[${n}]</b> = ${terms} = <b style="color:${VIZ_COLORS.high}">${yAt(h, n)}</b>
+        <br><br>
+        The kernel sits <em>backwards</em> under the signal: its first weight is under the newest sample,
+        its last under the oldest. That reversal is the "flip" in flip-and-slide, and it falls straight
+        out of the hardware &mdash; a delay line holds the newest sample at tap 0 and older ones further
+        along. Multiply each pair, add them up, write one output, then everything moves one place.
+        <br><br>
+        This kernel is ${KERNELS[k].what}. It is the same structure in every case; only the numbers in the
+        orange row change. That is the whole of a FIR filter, and Module 11 builds exactly this.
+      </div>`;
+  }
+
+  vizPlayback(root, {
+    intervalMs: 900,
+    onTick: () => { n = n >= X.length - 1 ? 0 : n + 1; draw(); },
+    onReset: () => { n = 0; draw(); },
+    extraControls: KERNELS.map((kk, i) => ({
+      type: "button", label: kk.name, onClick: () => { k = i; draw(); },
+    })),
+  });
+  draw();
+};
+
+/* ============================================================
+   poleZero — M09.5 and 9.6. A pair of poles on the z-plane beside the
+   impulse response they produce. The claim under test is "stable if
+   and only if every pole is inside the unit circle"; dragging the
+   radius through 1.00 and watching the response stop decaying, then
+   start growing, is that sentence as an experience.
+   ============================================================ */
+VIZ_RENDERERS.poleZero = function (root, cfg) {
+  let r = 0.90, deg = 45;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const th = (deg * Math.PI) / 180, M = 48;
+    // y[n] = 2r cos(th) y[n-1] - r^2 y[n-2] + x[n], impulse in.
+    const hh = [];
+    let y1 = 0, y2 = 0;
+    for (let n = 0; n < M; n++) {
+      const y = 2 * r * Math.cos(th) * y1 - r * r * y2 + (n === 0 ? 1 : 0);
+      hh.push(y); y2 = y1; y1 = y;
+    }
+    const peak = Math.max(1e-9, ...hh.map(Math.abs));
+    const cx = 105, cy = 105, R = 78;
+    const px = cx + r * R * Math.cos(th), py = cy - r * R * Math.sin(th), qy = cy + r * R * Math.sin(th);
+    const state = r < 0.9995 ? "stable" : r <= 1.0005 ? "marginal" : "unstable";
+    const col = state === "stable" ? VIZ_COLORS.high : state === "marginal" ? VIZ_COLORS.warn : VIZ_COLORS.bad;
+    const cross = (x, y) => `<path d="M${x - 5},${y - 5}L${x + 5},${y + 5}M${x - 5},${y + 5}L${x + 5},${y - 5}"
+                                   stroke="${col}" stroke-width="2.2"/>`;
+    const X0 = 240, PW = 360, mid = 105;
+    let stems = "";
+    hh.forEach((v, n) => {
+      const x = X0 + (n / (M - 1)) * PW, y = mid - (v / peak) * 78;
+      stems += `<line x1="${x.toFixed(1)}" y1="${mid}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+                <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="${col}"/>`;
+    });
+    const tau = r < 1 ? -1 / Math.log(r) : NaN;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 620 210" class="viz-svg">
+        <line x1="${cx - R - 14}" y1="${cy}" x2="${cx + R + 14}" y2="${cy}" stroke="${VIZ_COLORS.grid}"/>
+        <line x1="${cx}" y1="${cy - R - 14}" x2="${cx}" y2="${cy + R + 14}" stroke="${VIZ_COLORS.grid}"/>
+        <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${VIZ_COLORS.dim}" stroke-dasharray="4 3"/>
+        <text x="${cx + R + 4}" y="${cy - 4}" class="viz-tick" fill="${VIZ_COLORS.faint}">1</text>
+        <text x="${cx}" y="14" text-anchor="middle" class="viz-tick" fill="${VIZ_COLORS.faint}">z-plane</text>
+        ${cross(px, py)}${deg > 0 && deg < 180 ? cross(px, qy) : ""}
+        <line x1="${X0}" y1="${mid}" x2="${X0 + PW}" y2="${mid}" stroke="${VIZ_COLORS.grid}"/>
+        <text x="${X0}" y="14" class="viz-tick" fill="${VIZ_COLORS.faint}">impulse response, first ${M} samples</text>
+        ${stems}
+      </svg>
+      <div class="viz-note">
+        Poles at radius <b>${r.toFixed(2)}</b>, angle &plusmn;<b>${deg}&deg;</b> &nbsp;&middot;&nbsp;
+        <b style="color:${col}">${state === "stable" ? "STABLE" : state === "marginal" ? "MARGINAL" : "UNSTABLE"}</b>
+        <br><br>
+        ${state === "stable"
+          ? `Inside the unit circle. Every sample the response shrinks by a factor of ${r.toFixed(2)}, so it
+             dies away &mdash; to 1/e of its size in about <b>${tau.toFixed(1)} samples</b>. The nearer the
+             pole sits to the circle, the longer it rings.`
+          : state === "marginal"
+            ? `Exactly on the unit circle. The response neither decays nor grows: one impulse in, and it
+               rings at the same amplitude for ever. This is an oscillator, not a filter.`
+            : `Outside the unit circle. Every sample the response GROWS by a factor of ${r.toFixed(2)}. In
+               hardware that means the registers overflow within a few dozen clocks, whatever the input.
+               No input caused this; the feedback alone did.`}
+        The angle sets the ringing frequency: &plusmn;${deg}&deg; is <b>${(deg / 360).toFixed(3)}&middot;fs</b>,
+        because one full turn of the circle is one whole sample rate.
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "slider", label: "pole radius", min: 0.5, max: 1.1, step: 0.01, value: r,
+      fmt: (v) => v.toFixed(2), onChange: (v) => { r = v; draw(); } },
+    { type: "slider", label: "pole angle", min: 0, max: 180, step: 5, value: deg,
+      fmt: (v) => v + "°", onChange: (v) => { deg = v; draw(); } },
+  ]);
+  draw();
+};
+
+/* ============================================================
+   freqProbe — M09.4. "Frequency response" made literal: put one sine
+   into a real three-tap filter and look at what comes out. It is the
+   same frequency, a different size, and shifted in time -- and those
+   last two are all a linear filter can ever do to a sine. The curve on
+   the right is nothing more than this measurement repeated at every
+   frequency.
+   ============================================================ */
+VIZ_RENDERERS.freqProbe = function (root, cfg) {
+  const h = [0.25, 0.5, 0.25];
+  let f = 0.15, phase = 0;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const gainAt = (ff) => {
+    let re = 0, im = 0;
+    h.forEach((c, k) => { re += c * Math.cos(-2 * Math.PI * ff * k); im += c * Math.sin(-2 * Math.PI * ff * k); });
+    return Math.hypot(re, im);
+  };
+
+  function draw() {
+    const N = 40, X0 = 14, PW = 340, mid = 95, amp = 62;
+    const xin = (n) => Math.sin(2 * Math.PI * f * n + phase);
+    const yout = (n) => h.reduce((a, c, k) => a + c * xin(n - k), 0);
+    const path = (fn) => {
+      let d = "";
+      for (let i = 0; i <= 400; i++) {
+        const n = (i / 400) * N;
+        d += `${i ? "L" : "M"}${(X0 + (n / N) * PW).toFixed(1)},${(mid - amp * fn(n)).toFixed(1)}`;
+      }
+      return d;
+    };
+    const g = gainAt(f);
+    const C0 = 400, CW = 200, cyTop = 30, cyBot = 160;
+    let curve = "";
+    for (let i = 0; i <= 100; i++) {
+      const ff = (i / 100) * 0.5;
+      curve += `${i ? "L" : "M"}${(C0 + (ff / 0.5) * CW).toFixed(1)},${(cyBot - gainAt(ff) * (cyBot - cyTop)).toFixed(1)}`;
+    }
+    const mx = C0 + (f / 0.5) * CW, my = cyBot - g * (cyBot - cyTop);
+    wrap.innerHTML = `
+      <svg viewBox="0 0 620 190" class="viz-svg">
+        <line x1="${X0}" y1="${mid}" x2="${X0 + PW}" y2="${mid}" stroke="${VIZ_COLORS.grid}"/>
+        <path d="${path(xin)}" fill="none" stroke="${VIZ_COLORS.dim}" stroke-width="1.3"/>
+        <path d="${path(yout)}" fill="none" stroke="${VIZ_COLORS.high}" stroke-width="1.9"/>
+        <text x="${X0}" y="14" class="viz-tick" fill="${VIZ_COLORS.faint}">grey in, green out &mdash; filter [1,2,1]/4</text>
+        <line x1="${C0}" y1="${cyBot}" x2="${C0 + CW}" y2="${cyBot}" stroke="${VIZ_COLORS.grid}"/>
+        <line x1="${C0}" y1="${cyTop}" x2="${C0}" y2="${cyBot}" stroke="${VIZ_COLORS.grid}"/>
+        <path d="${curve}" fill="none" stroke="${VIZ_COLORS.clk}" stroke-width="1.6"/>
+        <line x1="${mx.toFixed(1)}" y1="${cyBot}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${VIZ_COLORS.warn}" stroke-dasharray="3 3"/>
+        <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.5" fill="${VIZ_COLORS.warn}"/>
+        <text x="${C0}" y="14" class="viz-tick" fill="${VIZ_COLORS.faint}">gain at every frequency</text>
+        <text x="${C0}" y="176" class="viz-tick" fill="${VIZ_COLORS.faint}">0</text>
+        <text x="${C0 + CW}" y="176" text-anchor="end" class="viz-tick" fill="${VIZ_COLORS.faint}">fs/2</text>
+      </svg>
+      <div class="viz-note">
+        Input at <b>${f.toFixed(2)}&middot;fs</b> &nbsp;&middot;&nbsp; gain
+        <b style="color:${VIZ_COLORS.high}">${g.toFixed(3)}</b>
+        (${g > 1e-4 ? (20 * Math.log10(g)).toFixed(1) + " dB" : "nothing left"})
+        &nbsp;&middot;&nbsp; delay <b>1.0 sample</b>
+        <br><br>
+        The output is a sine at <em>exactly the same frequency</em>. A linear filter cannot create a new
+        one. All it can do is change the size and slide it in time &mdash; and here the slide is one sample
+        at every frequency, which is what "linear phase" means and why a symmetric kernel gives it.
+        The blue curve is not a separate idea: it is this one measurement, repeated across the band, with
+        the orange dot marking where you are. At fs/2 the three taps see +1, &minus;1, +1 and cancel
+        exactly, which is why the curve ends on zero.
+      </div>`;
+  }
+
+  vizPlayback(root, {
+    intervalMs: 60,
+    onTick: () => { phase += 0.18; draw(); },
+    onReset: () => { phase = 0; f = 0.15; draw(); },
+    extraControls: [
+      { type: "slider", label: "input frequency", min: 0, max: 0.5, step: 0.01, value: f,
+        fmt: (v) => v.toFixed(2) + " fs", onChange: (v) => { f = v; draw(); } },
+    ],
+  });
+  draw();
+};
+
+/* ============================================================
+   streamPipeline — M08. Back-pressure, with the data visible. Numbered
+   items leave a producer, cross one register stage and reach a
+   consumer that stalls three cycles in every five.
+
+   Two wirings. Registering `ready` on its own -- the first thing
+   everyone tries to fix the timing path -- means the producer learns
+   of a stall one cycle late, and the item already in flight lands on a
+   full register and is destroyed. A skid buffer adds exactly one spare
+   slot to catch it. The count of lost items is the argument.
+   ============================================================ */
+VIZ_RENDERERS.streamPipeline = function (root, cfg) {
+  let skid = false, cycle = 0, st;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+  const consumerReady = (c) => c % 5 < 2;
+
+  function reset() {
+    cycle = 0;
+    st = { main: null, spare: null, readySeen: true, next: 1, got: [], lost: [], note: "" };
+  }
+  function tick() {
+    const cr = consumerReady(cycle);
+    st.note = "";
+    if (st.main !== null && cr) { st.got.push(st.main); st.main = null; }
+    if (skid && st.main === null && st.spare !== null) { st.main = st.spare; st.spare = null; }
+    if (st.readySeen) {
+      const it = st.next++;
+      if (st.main === null) st.main = it;
+      else if (skid && st.spare === null) { st.spare = it; st.note = `item ${it} caught by the spare slot`; }
+      else { st.lost.push(it); st.note = `item ${it} arrived at a full register and was destroyed`; }
+    }
+    // What the producer will believe NEXT cycle: one clock stale.
+    st.readySeen = skid ? st.spare === null : cr;
+    cycle++;
+  }
+  function run(n) { reset(); for (let i = 0; i < n; i++) tick(); }
+
+  function draw() {
+    const cr = consumerReady(cycle);
+    const box = (x, label, val, colour, w) => `
+      <rect x="${x}" y="46" width="${w || 86}" height="50" rx="5" fill="${VIZ_COLORS.panel}" stroke="${colour}"/>
+      <text x="${x + (w || 86) / 2}" y="38" text-anchor="middle" class="viz-tick" fill="${VIZ_COLORS.dim}">${label}</text>
+      <text x="${x + (w || 86) / 2}" y="78" text-anchor="middle" fill="${colour}"
+            style="font-family:var(--font-mono);font-size:18px">${val === null ? "&middot;" : val}</text>`;
+    const arrow = (x1, x2, on, lab) => `
+      <line x1="${x1}" y1="71" x2="${x2}" y2="71" stroke="${on ? VIZ_COLORS.high : VIZ_COLORS.faint}" stroke-width="2"/>
+      <text x="${(x1 + x2) / 2}" y="116" text-anchor="middle" class="viz-tick"
+            fill="${on ? VIZ_COLORS.high : VIZ_COLORS.bad}">${lab}</text>`;
+    wrap.innerHTML = `
+      <svg viewBox="0 0 620 130" class="viz-svg">
+        <text x="12" y="16" class="viz-tick" fill="${VIZ_COLORS.faint}">cycle ${cycle}</text>
+        ${box(12, "PRODUCER", "#" + st.next, VIZ_COLORS.clk, 100)}
+        ${arrow(112, 196, st.readySeen, st.readySeen ? "sees ready" : "sees stall")}
+        ${box(196, "REGISTER", st.main, VIZ_COLORS.text)}
+        ${skid ? box(296, "SPARE SLOT", st.spare, VIZ_COLORS.stretch) : ""}
+        ${arrow(skid ? 382 : 282, 496, cr, cr ? "ready" : "STALLED")}
+        ${box(496, "CONSUMER", st.got.length ? st.got[st.got.length - 1] : null, cr ? VIZ_COLORS.high : VIZ_COLORS.bad, 110)}
+      </svg>
+      <div class="viz-note">
+        <div style="font-family:var(--font-mono);font-size:11.5px;margin-bottom:8px">
+          received: <span style="color:${VIZ_COLORS.high}">${st.got.join(" ") || "&mdash;"}</span><br>
+          lost: <b style="color:${st.lost.length ? VIZ_COLORS.bad : VIZ_COLORS.high}">${st.lost.length ? st.lost.join(" ") : "none"}</b>
+          ${st.note ? `<br><span style="color:${VIZ_COLORS.warn}">${st.note}</span>` : ""}
+        </div>
+        ${skid
+          ? `<b style="color:${VIZ_COLORS.high}">Skid buffer.</b> The producer still hears about a stall one
+             cycle late, so one item is still already on its way when the stall begins. The difference is
+             that it now has somewhere to land. Exactly one spare slot is enough, because exactly one item
+             can be in flight &mdash; and <b>${st.lost.length} of ${st.next - 1}</b> have been lost.`
+          : `<b style="color:${VIZ_COLORS.bad}">Ready registered, nothing else.</b> Putting a flip-flop on
+             <code>ready</code> fixes the long combinational path, and it means the producer acts on what
+             the consumer said <em>last</em> cycle. When a stall begins, one more item is already on its
+             way, and it lands on a register that is still full. <b>${st.lost.length} of ${st.next - 1}</b>
+             items destroyed so far, with no error anywhere &mdash; the stream is simply missing numbers.`}
+      </div>`;
+  }
+
+  vizPlayback(root, {
+    intervalMs: 800,
+    onTick: () => { tick(); draw(); },
+    onReset: () => { reset(); draw(); },
+    extraControls: [
+      { type: "toggle", label: "add the skid buffer", value: skid,
+        onChange: (v) => { skid = v; run(12); draw(); } },
+    ],
+  });
+  run(12);
+  draw();
+};
