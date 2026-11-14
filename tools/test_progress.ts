@@ -9,7 +9,7 @@
    adoption rule is the part worth pinning down.
    ============================================================ */
 
-import { isEmpty, chooseProgress, type ProgressMap } from "../src/lib/progress.ts";
+import { isEmpty, chooseProgress, quizStamp, dropStaleQuizAnswers, type ProgressMap } from "../src/lib/progress.ts";
 
 let fails = 0;
 function chk(name: string, got: unknown, want: unknown) {
@@ -91,6 +91,66 @@ chk("an empty disk copy doesn't clobber an empty browser",
   chooseProgress({ m01: {} }, {}), { m01: {} });
 chk("visited-only browser still adopts the disk copy",
   chooseProgress({ m01: {}, m02: {} }, work), work);
+
+/* ---- answers given to a quiz that has since changed ---- */
+
+/*
+ * A stored answer is an option INDEX. It means nothing on its own --
+ * it is an answer only in combination with the option list it indexed
+ * into. When every question's options were reordered in August to
+ * remove a position tell, six modules of correct answers silently
+ * became wrong ones: 31 of 36 started reporting as misses, and the
+ * stored scores, which are recomputed only when an answer is given,
+ * kept their old values indefinitely.
+ *
+ * So the fix is a stamp, not a one-off cleanup: change the questions
+ * and the answers are discarded rather than reinterpreted.
+ */
+const quizOf = (...opts: string[][]) =>
+  opts.map((options, i) => ({ q: "question " + i, options }));
+
+const QUIZ = quizOf(["a", "b", "c"], ["d", "e", "f"]);
+const SAME = quizOf(["a", "b", "c"], ["d", "e", "f"]);
+const REORDERED = quizOf(["c", "b", "a"], ["d", "e", "f"]);
+const REWORDED = quizOf(["a", "b", "c"], ["d", "e", "f!"]);
+
+chk("the same quiz stamps the same way", quizStamp(QUIZ), quizStamp(SAME));
+chk("reordering the options changes the stamp",
+  quizStamp(QUIZ) !== quizStamp(REORDERED), true);
+chk("rewording an option changes the stamp",
+  quizStamp(QUIZ) !== quizStamp(REWORDED), true);
+chk("a different question count changes the stamp",
+  quizStamp(QUIZ) !== quizStamp(quizOf(["a", "b", "c"])), true);
+
+const answered = {
+  m01: { theory: true, quizAnswers: { 0: 1, 1: 2 }, quizScore: 2,
+         quizStamp: quizStamp(QUIZ) },
+};
+
+chk("answers to the current quiz survive",
+  dropStaleQuizAnswers(answered, [{ id: "m01", quiz: QUIZ }]).cleared, []);
+
+chk("answers to a reordered quiz are cleared",
+  dropStaleQuizAnswers(answered, [{ id: "m01", quiz: REORDERED }]).cleared, ["m01"]);
+
+// The case that actually happened: progress written before stamps
+// existed. No stamp is not "unchanged", it is "unknown", and unknown
+// has to mean discard or the whole mechanism is decorative.
+const unstamped = { m01: { theory: true, quizAnswers: { 0: 1 }, quizScore: 6 } };
+chk("answers with no stamp at all are cleared",
+  dropStaleQuizAnswers(unstamped, [{ id: "m01", quiz: QUIZ }]).cleared, ["m01"]);
+
+// ...and everything that is not an index into a changed list stays.
+chk("clearing a quiz leaves the rest of the module alone",
+  dropStaleQuizAnswers(
+    { m01: { theory: true, examples: true, checks: { a: true }, quizAnswers: { 0: 1 }, quizScore: 6 } },
+    [{ id: "m01", quiz: QUIZ }],
+  ).progress.m01,
+  { theory: true, examples: true, checks: { a: true },
+    quizAnswers: {}, quizScore: undefined, quizStamp: undefined });
+
+chk("a module with no quiz answers is not reported as cleared",
+  dropStaleQuizAnswers({ m01: { theory: true } }, [{ id: "m01", quiz: QUIZ }]).cleared, []);
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

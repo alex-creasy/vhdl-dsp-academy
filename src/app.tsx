@@ -64,7 +64,15 @@ function readHash(): { view: View; id: string; tab: Tab } {
 
 export default function App() {
   const [route, setRoute] = useState(readHash);
-  const [progress, setProgress] = useState<P.ProgressMap>(() => P.load());
+  // Answers given to a quiz that has since changed are discarded on the
+  // way in. Everything else in a module survives -- only quiz answers
+  // are stored as bare indices into a list that can be reordered.
+  const [staleQuiz, setStaleQuiz] = useState<string[]>([]);
+  const [progress, setProgress] = useState<P.ProgressMap>(() => {
+    const { progress: p, cleared } = P.dropStaleQuizAnswers(P.load(), MODULES);
+    if (cleared.length) setTimeout(() => setStaleQuiz(cleared), 0);
+    return p;
+  });
 
   // Restore from the disk mirror when this browser has nothing stored --
   // a cleared cache or a fresh profile. Runs once, and only adopts the
@@ -75,7 +83,12 @@ export default function App() {
       .then((disk) => {
         if (cancelled) return;
         setProgress((local) => {
-          const chosen = P.chooseProgress(local, disk);
+          // The mirror on disk predates stamps just as localStorage does,
+          // so it gets the same treatment rather than reintroducing what
+          // was just cleared.
+          const merged = P.chooseProgress(local, disk);
+          const { progress: chosen, cleared } = P.dropStaleQuizAnswers(merged, MODULES);
+          if (cleared.length) setStaleQuiz((prev) => [...new Set([...prev, ...cleared])]);
           // Adopt before unlocking the mirror, so the first thing written
           // to disk is the merged state and not whatever this session has
           // happened to touch so far.
@@ -200,11 +213,14 @@ export default function App() {
     update(mod.id, (m) => {
       const answers = { ...(m.quizAnswers ?? {}), [qi]: oi };
       const score = mod.quiz.reduce((n, q, i) => n + (answers[i] === q.correct ? 1 : 0), 0);
-      return { ...m, quizAnswers: answers, quizScore: score };
+      // Stamped with the quiz as it stands right now, so a later edit to
+      // these questions invalidates the answers instead of quietly
+      // reinterpreting them against a different option order.
+      return { ...m, quizAnswers: answers, quizScore: score, quizStamp: P.quizStamp(mod.quiz) };
     });
 
   const resetQuiz = () =>
-    update(mod.id, (m) => ({ ...m, quizAnswers: {}, quizScore: 0 }));
+    update(mod.id, (m) => ({ ...m, quizAnswers: {}, quizScore: 0, quizStamp: undefined }));
 
   const blocksFor = (tab: Tab) =>
     tab === "theory" ? mod.theory : tab === "examples" ? mod.examples : mod.coursework;
@@ -289,6 +305,16 @@ export default function App() {
         </div>
 
         <section class="panel">
+          {route.tab === "quiz" && staleQuiz.includes(mod.id) && (
+            <div class="quiz-reset-note">
+              <b>Your previous answers to this quiz were cleared.</b> The
+              questions or their options have changed since you took it, and a
+              saved answer is an option <em>number</em> — once the options
+              move, that number points at something you did not choose. Rather
+              than quietly rescore you against a quiz you never sat, they have
+              been discarded. Everything else in this module is untouched.
+            </div>
+          )}
           {route.tab === "quiz" ? (
             <Quiz
               questions={mod.quiz}

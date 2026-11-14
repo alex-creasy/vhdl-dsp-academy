@@ -35,6 +35,24 @@ export interface ModuleProgress {
   /** question index -> chosen option index */
   quizAnswers?: Record<number, number>;
   quizScore?: number;
+  /**
+   * Fingerprint of the quiz these answers were given to.
+   *
+   * A stored answer is an option INDEX, which means nothing on its own
+   * — it is only an answer in combination with the list it indexed
+   * into. In August every question's options were reordered to remove
+   * a position tell (the right answer sat at index 1 in 214 of 241
+   * questions). Stored answers were not migrated, so six modules of
+   * genuinely correct answers silently became wrong ones: 31 of 36
+   * started reporting as misses in the review page, and the stored
+   * scores — which are only recomputed when an answer is given —
+   * stayed at their old values for ever.
+   *
+   * Hence a stamp rather than a one-off cleanup. If the questions or
+   * their options change at all, the stamp stops matching and the
+   * answers are discarded instead of being silently reinterpreted.
+   */
+  quizStamp?: string;
   lastSeen?: string; // ISO timestamp
 }
 
@@ -44,6 +62,61 @@ export interface ProgressFile {
   version: 2;
   exportedAt: string;
   modules: ProgressMap;
+}
+
+/* ---------- quiz fingerprints ---------- */
+
+/**
+ * A short, stable fingerprint of a module's quiz AS PRESENTED.
+ *
+ * Covers the question text and the full option list in order, because
+ * all three can invalidate a stored answer: reword a question and it
+ * is a different question; reorder the options and index 1 means
+ * something else; edit an option's text and the reader was choosing
+ * something other than what is there now.
+ *
+ * Not cryptographic and does not need to be — this distinguishes "the
+ * quiz I answered" from "some other quiz", and a collision would
+ * require two different quizzes hashing alike, which costs a stale
+ * answer rather than anything worse.
+ */
+export function quizStamp(questions: { q: string; options: string[] }[]): string {
+  const text = questions.map((q) => q.q + "\u0000" + q.options.join("\u0001")).join("\u0002");
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + c, 0x85ebca6b) >>> 0;
+  }
+  return h1.toString(36) + "-" + h2.toString(36) + "-" + questions.length;
+}
+
+/**
+ * Drop quiz answers that were given to a different version of the quiz.
+ *
+ * Applied on load, so it catches progress written before stamps
+ * existed (no stamp at all) as well as progress whose quiz has since
+ * been edited. Everything else in the module — theory, examples,
+ * checklist ticks — is untouched: those are not index-based and stay
+ * meaningful across a content edit.
+ */
+export function dropStaleQuizAnswers(
+  p: ProgressMap,
+  modules: { id: string; quiz: { q: string; options: string[] }[] }[],
+): { progress: ProgressMap; cleared: string[] } {
+  const cleared: string[] = [];
+  const out: ProgressMap = { ...p };
+  for (const mod of modules) {
+    const mp = out[mod.id];
+    if (!mp) continue;
+    const answered = Object.keys(mp.quizAnswers ?? {}).length > 0;
+    if (!answered && mp.quizScore === undefined) continue;
+    const want = quizStamp(mod.quiz);
+    if (mp.quizStamp === want) continue;
+    out[mod.id] = { ...mp, quizAnswers: {}, quizScore: undefined, quizStamp: undefined };
+    cleared.push(mod.id);
+  }
+  return { progress: out, cleared };
 }
 
 /* ---------- load / save ---------- */
@@ -231,11 +304,26 @@ export function mergeProgress(a: ProgressMap, b: ProgressMap): ProgressMap {
       theory: Boolean(am.theory || bm.theory),
       examples: Boolean(am.examples || bm.examples),
       checks: { ...(bm.checks ?? {}), ...(am.checks ?? {}) },
-      quizAnswers:
-        Object.keys(am.quizAnswers ?? {}).length >= Object.keys(bm.quizAnswers ?? {}).length
-          ? am.quizAnswers
-          : bm.quizAnswers,
-      quizScore: Math.max(am.quizScore ?? 0, bm.quizScore ?? 0) || undefined,
+      // Answers, score and stamp travel as ONE unit, from one side.
+      //
+      // This used to take the answers from whichever side had more, the
+      // score as the max of both, and the stamp from wherever the spread
+      // left it -- three fields describing one quiz attempt, assembled
+      // from two different attempts. A score that does not belong to
+      // the answers beside it is precisely the inconsistency the stamp
+      // exists to rule out, so the merge must not manufacture one.
+      ...(() => {
+        const na = Object.keys(am.quizAnswers ?? {}).length;
+        const nb = Object.keys(bm.quizAnswers ?? {}).length;
+        const pick =
+          na !== nb ? (na > nb ? am : bm)
+          : (am.quizScore ?? 0) >= (bm.quizScore ?? 0) ? am : bm;
+        return {
+          quizAnswers: pick.quizAnswers,
+          quizScore: pick.quizScore,
+          quizStamp: pick.quizStamp,
+        };
+      })(),
     };
   }
   return out;
