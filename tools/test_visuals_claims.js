@@ -800,5 +800,26 @@ function num(text, re, label) {
     skid.got.length >= naive.got.length, true);
 }
 
+/* ------------------------------------------------ M06 checkTooEarly */
+
+// The design is y = not a and is correct. Without a wait every check
+// reads the previous answer, so it must fail exactly where consecutive
+// answers differ and pass -- by luck -- exactly where they agree.
+{
+  const A = [0, 1, 1, 0, 1, 1];
+  const want = A.map((a) => (a ? 0 : 1));
+  const expectFail = want.filter((w, i) => (i === 0 ? true : want[i - 1] !== w)).length;
+  const t = textOf("checkTooEarly");
+  chk("checkTooEarly: all six vectors are checked", num(t, /(\d+) checked/, "checked"), 6, 0);
+  chk("checkTooEarly: it fails exactly where the answer changed",
+    num(t, /(\d+) false failure/, "false failures"), expectFail, 0);
+  chk("checkTooEarly: and passes by luck wherever it did not",
+    num(t, /(\d+) passed by luck/, "lucky"), 6 - expectFail, 0);
+  const w = stateOf("checkTooEarly", [{ label: "wait before checking" }]);
+  chk("checkTooEarly: with the wait, a correct design is never accused",
+    num(w, /(\d+) false failure/, "false failures"), 0, 0);
+  chk("checkTooEarly: and nothing is passing by luck any more", /passed by luck/.test(w), false);
+}
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

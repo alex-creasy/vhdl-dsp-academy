@@ -244,6 +244,13 @@ if to_integer(signed(y_out)) = expected(i) then`,
       general lesson is the one from Module 4: a signal assigned twice in one process execution keeps the second
       value, not the sum.</p>`,
     },
+    {
+      kind: "viz",
+      viz: "checkTooEarly",
+      config: {},
+      title: "ANIMATED — CHECKING BEFORE THE DESIGN HAS RUN",
+      caption: "The design is a single inverter and it is correct. Step through the log with the wait switched off: four of six checks fail, and two pass only because consecutive answers happen to match. Switch the wait on and every check reads the answer to its own input.",
+    },
   ],
 
   examples: [

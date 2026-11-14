@@ -4963,3 +4963,92 @@ VIZ_RENDERERS.streamPipeline = function (root, cfg) {
   run(12);
   draw();
 };
+
+/* ============================================================
+   checkTooEarly — M06.7. The commonest testbench mistake, replayed one
+   event at a time: drive an input and check the output on the next
+   line, with no wait between. The design has not run yet, so the check
+   reads the answer to the PREVIOUS input.
+
+   The detail worth showing rather than telling is that this does not
+   fail every time. Where two consecutive answers happen to agree, the
+   stale value is also the right one and the check passes by luck --
+   which is exactly why the bug survives a casual look at the log.
+   ============================================================ */
+VIZ_RENDERERS.checkTooEarly = function (root, cfg) {
+  const A = [0, 1, 1, 0, 1, 1];             // stimulus; the design is y = not a
+  let waitFirst = false, step = 0, log;
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  // Three events per vector: drive, (time passes | nothing), check.
+  function build() {
+    const ev = [];
+    let y = "U";                            // what the design's output currently is
+    A.forEach((a, i) => {
+      ev.push({ i, kind: "drive", text: `a <= '${a}';`, y });
+      const fresh = a ? 0 : 1;
+      if (waitFirst) { y = fresh; ev.push({ i, kind: "wait", text: "wait for 1 ns;", y }); }
+      const seen = y, ok = String(seen) === String(fresh);
+      ev.push({ i, kind: "check", text: `check(y = '${fresh}');`, y: seen, ok,
+                lucky: ok && !waitFirst });
+      if (!waitFirst) y = fresh;            // the design runs only once the process yields
+    });
+    return ev;
+  }
+
+  function draw() {
+    log = build();
+    const upto = Math.min(step, log.length - 1);
+    const cur = log[upto];
+    const done = log.slice(0, upto + 1).filter((e) => e.kind === "check");
+    const fails = done.filter((e) => !e.ok).length, lucky = done.filter((e) => e.lucky).length;
+    const lo = Math.max(0, upto - 5);
+    const rows = log.slice(lo, upto + 1).map((e, k) => {
+      const on = lo + k === upto;
+      const col = e.kind !== "check" ? VIZ_COLORS.text : e.ok ? VIZ_COLORS.high : VIZ_COLORS.bad;
+      return `<tr class="${on ? "hot" : ""}">
+        <td style="color:${VIZ_COLORS.faint}">${e.i}</td>
+        <td style="color:${col};white-space:pre">${esc(e.text)}</td>
+        <td>${e.y}</td>
+        <td style="color:${col}">${e.kind !== "check" ? "" : e.ok ? (e.lucky ? "PASS (by luck)" : "PASS") : "FAIL"}</td>
+      </tr>`;
+    }).join("");
+    wrap.innerHTML = `
+      <table class="viz-table">
+        <tr><th>vector</th><th>testbench line</th><th>y, as the testbench sees it</th><th>verdict</th></tr>
+        ${rows}
+      </table>
+      <div class="viz-note">
+        <b>${done.length}</b> checked &nbsp;&middot;&nbsp;
+        <b style="color:${fails ? VIZ_COLORS.bad : VIZ_COLORS.high}">${fails} false failure${fails === 1 ? "" : "s"}</b>
+        ${lucky ? `&nbsp;&middot;&nbsp; <b style="color:${VIZ_COLORS.warn}">${lucky} passed by luck</b>` : ""}
+        <br><br>
+        ${waitFirst
+          ? `<b style="color:${VIZ_COLORS.high}">Waiting first.</b> <code>wait for 1 ns</code> suspends the
+             testbench process, and suspending is what lets the design's own processes run. By the time the
+             check executes, <code>y</code> holds the answer to <em>this</em> input. The design is
+             <code>y &lt;= not a</code> and it was correct all along.`
+          : `<b style="color:${VIZ_COLORS.bad}">Checking on the very next line.</b> A signal assignment does
+             not take effect until the process that made it stops and lets the simulator move on. The check
+             runs before that, so it reads the answer to the <em>previous</em> input &mdash;
+             ${cur.kind === "check" && cur.lucky
+                ? `and here that stale answer happens to equal the right one, so it passes. That is not the
+                   design being correct. It is two consecutive answers agreeing.`
+                : `a correct design, reported as broken. The first check reads <code>'U'</code> because
+                   nothing has run at all yet.`}`}
+      </div>`;
+  }
+
+  vizPlayback(root, {
+    intervalMs: 900,
+    onTick: () => { step = step >= build().length - 1 ? 0 : step + 1; draw(); },
+    onReset: () => { step = 0; draw(); },
+    extraControls: [
+      { type: "toggle", label: "wait before checking", value: waitFirst,
+        onChange: (v) => { waitFirst = v; step = build().length - 1; draw(); } },
+    ],
+  });
+  step = build().length - 1;       // arrive on the full picture, not an empty table
+  draw();
+};
