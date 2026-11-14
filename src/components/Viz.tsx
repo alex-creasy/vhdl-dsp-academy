@@ -14,6 +14,7 @@
    ============================================================ */
 
 import { useEffect, useRef } from "preact/hooks";
+import { hasVhdl, vhdlSource } from "~/lib/vhdl";
 
 type Renderer = (root: HTMLElement, cfg: Record<string, unknown>) => void;
 
@@ -49,7 +50,12 @@ export default function Viz({ viz, config = {}, title, caption }: Props) {
     }
     el.innerHTML = "";
     try {
-      fn(el, config);
+      // A visual that annotates a source file names it in `file` and is
+      // handed the text of the one real copy -- never a pasted excerpt,
+      // which would drift from what the RUN button compiles.
+      const file = typeof config.file === "string" ? config.file : "";
+      const cfg = file && hasVhdl(file) ? { ...config, source: vhdlSource(file) } : config;
+      fn(el, cfg);
     } catch (err) {
       el.innerHTML = `<div class="viz-error">Visual "${viz}" failed to render: ${
         err instanceof Error ? err.message : String(err)

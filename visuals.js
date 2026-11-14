@@ -4477,3 +4477,101 @@ VIZ_RENDERERS.lineBufferWindow = function (root, cfg) {
   ]);
   draw();
 };
+
+/* ============================================================
+   codeAnatomy — a real source file, read aloud one region at a time.
+
+   WHY THIS EXISTS. Computed from the course's own VHDL: 37 of the 55
+   constructs in the syntax reference first appear in MODULE 1. The
+   first file a reader is ever shown uses fifteen of them and was
+   introduced by two sentences, neither about how to read it. A
+   reference tab does not fix that -- you cannot look up a word you do
+   not know is a word. This walks the actual file instead.
+
+   The source is NOT stored here. Viz.tsx injects cfg.source from the
+   file named in cfg.file, the same single copy the listing and the RUN
+   button use, and regions address it by line number. Each region
+   carries an `expect` string that must appear on its first line, which
+   verify_exercises checks -- so editing the file without moving the
+   annotations is a test failure rather than a walkthrough that
+   confidently describes the wrong line.
+   ============================================================ */
+VIZ_RENDERERS.codeAnatomy = function (root, cfg) {
+  const FALLBACK = {
+    source: [
+      "entity and_gate is",
+      "    port (",
+      "        a, b : in  std_logic;",
+      "        y    : out std_logic",
+      "    );",
+      "end entity and_gate;",
+      "",
+      "architecture rtl of and_gate is",
+      "begin",
+      "    y <= a and b;",
+      "end architecture rtl;",
+    ].join("\n"),
+    regions: [
+      { from: 1, to: 6, title: "The entity — the outside of the box",
+        body: "Names the block and lists its pins. Nothing here says what the block does; " +
+              "it is the symbol on a schematic, not the circuit inside it." },
+      { from: 8, to: 11, title: "The architecture — the inside",
+        body: "What the block does. Everything between <code>begin</code> and <code>end</code> " +
+              "describes hardware that exists all at once, not steps run in order." },
+      { from: 10, to: 10, title: "One wire, driven",
+        body: "<code>&lt;=</code> reads as <em>is driven by</em>. y is permanently connected " +
+              "to the output of an AND gate; this is a description of a wire, not an instruction." },
+    ],
+  };
+  const source = String(cfg.source || FALLBACK.source).replace(/\r\n/g, "\n");
+  const regions = (cfg.regions && cfg.regions.length ? cfg.regions : FALLBACK.regions);
+  const lines = source.split("\n");
+  let cur = 0;
+
+  const wrap = document.createElement("div");
+  root.appendChild(wrap);
+
+  function draw() {
+    const r = regions[cur];
+    // Show the region with a few lines of context either side, so a
+    // 70-line file does not have to be scrolled to follow the cursor.
+    const lo = Math.max(1, r.from - 3), hi = Math.min(lines.length, r.to + 3);
+    let code = "";
+    for (let n = lo; n <= hi; n++) {
+      const on = n >= r.from && n <= r.to;
+      code += `<div style="display:flex;background:${on ? "rgba(57,255,159,0.10)" : "transparent"};
+                           border-left:3px solid ${on ? VIZ_COLORS.high : "transparent"}">
+          <span style="width:34px;flex-shrink:0;text-align:right;padding-right:10px;
+                       color:${VIZ_COLORS.faint};user-select:none">${n}</span>
+          <span style="white-space:pre;color:${on ? VIZ_COLORS.text : VIZ_COLORS.dim}">${esc(lines[n - 1] || " ")}</span>
+        </div>`;
+    }
+    const dots = regions.map((_, i) =>
+      `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;
+                    background:${i === cur ? VIZ_COLORS.high : i < cur ? VIZ_COLORS.dim : VIZ_COLORS.grid}"></span>`).join("");
+
+    wrap.innerHTML = `
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:0.08em;
+                  color:${VIZ_COLORS.faint};margin-bottom:8px">
+        ${dots} STEP ${cur + 1} OF ${regions.length}
+        &nbsp;&middot;&nbsp; LINES ${r.from}${r.to > r.from ? "&ndash;" + r.to : ""}
+        ${lo > 1 ? "&nbsp;&middot;&nbsp; file continues above" : ""}
+      </div>
+      <div style="font-family:var(--font-mono);font-size:12px;line-height:1.65;
+                  background:${VIZ_COLORS.panel};border:1px solid ${VIZ_COLORS.grid};
+                  border-radius:4px;padding:8px 0;overflow-x:auto;margin-bottom:12px">${code}</div>
+      <div class="viz-note">
+        <div style="color:${VIZ_COLORS.high};font-weight:600;margin-bottom:6px">${r.title}</div>
+        <div>${r.body}</div>
+        ${r.readAs ? `<div style="margin-top:8px;color:${VIZ_COLORS.clk}">
+            <b>Read it as:</b> &ldquo;${r.readAs}&rdquo;</div>` : ""}
+      </div>`;
+  }
+
+  vizControls(root, [
+    { type: "button", label: "‹ BACK", onClick: () => { cur = Math.max(0, cur - 1); draw(); } },
+    { type: "button", label: "NEXT ›", onClick: () => { cur = Math.min(regions.length - 1, cur + 1); draw(); } },
+    { type: "button", label: "↺ START", onClick: () => { cur = 0; draw(); } },
+  ]);
+  draw();
+};

@@ -5,8 +5,8 @@ use ieee.numeric_std.all;
 -- A 4-input look-up table. This is not a model OF an FPGA's logic --
 -- it is what the logic actually IS.
 --
--- Every combinational function this course has written -- every AND,
--- every mux, every comparator, the whole of Module 3 -- ends up as
+-- Every combinational function you will write in this course -- every
+-- AND, every mux, every comparator, the whole of Module 3 -- ends up as
 -- tables like this one. The synthesiser does not build gates. It works
 -- out the truth table of whatever you wrote, splits it into chunks of
 -- at most however many inputs a LUT has, and loads the answers into

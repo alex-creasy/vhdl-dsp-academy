@@ -710,5 +710,21 @@ function num(text, re, label) {
     honest > 10, true);
 }
 
+/* ------------------------------------------------- codeAnatomy walker */
+
+// The walkthrough has to actually walk: NEXT advances, it stops at the
+// end instead of running off it, BACK does not go below the start, and
+// the highlighted lines are the ones the step counter names.
+{
+  const at = (n) => stateOf("codeAnatomy", [{ label: "NEXT", press: n }]);
+  chk("codeAnatomy: opens on step 1", /STEP 1 OF 3/.test(textOf("codeAnatomy")), true);
+  chk("codeAnatomy: NEXT advances", /STEP 2 OF 3/.test(at(1)), true);
+  chk("codeAnatomy: and stops at the last step", /STEP 3 OF 3/.test(at(9)), true);
+  chk("codeAnatomy: BACK cannot go before the start",
+    /STEP 1 OF 3/.test(stateOf("codeAnatomy", [{ label: "BACK", press: 4 }])), true);
+  chk("codeAnatomy: the last step shows the line it names",
+    /LINES 10\b/.test(at(2)) && /y <= a and b;/.test(at(2)), true);
+}
+
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

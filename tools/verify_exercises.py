@@ -1089,6 +1089,38 @@ def main():
         ok("%d topic words, every cross-reference lands on the right module"
            % len(TOPIC_OWNER))
 
+    # 18. a guided reading must be annotating the line it says it is
+    #
+    # codeAnatomy walks a real source file by LINE NUMBER and shows the
+    # file's own text, so the code can never drift. The annotations can:
+    # insert one line above and every explanation slides onto its
+    # neighbour, confidently describing the wrong thing. Each region
+    # therefore names a string that must sit on its first line.
+    print("\n[18] every guided-reading region still points at its line")
+    regions = bad_regions = 0
+    cdir = os.path.join(ROOT, "src", "content")
+    for f in sorted(os.listdir(cdir)):
+        if not re.fullmatch(r"m\d\d\.ts", f):
+            continue
+        text = open(os.path.join(cdir, f), encoding="utf-8").read()
+        for fm in re.finditer(r'file: "([^"]+\.vhd)",\s*regions: \[(.*?)\n\s*\],', text, re.S):
+            src = os.path.join(ROOT, fm.group(1))
+            if not os.path.exists(src):
+                fail("%s annotates %s, which does not exist" % (f, fm.group(1)))
+                bad_regions += 1
+                continue
+            lines = open(src, encoding="utf-8").read().split("\n")
+            for r in re.finditer(r'from: (\d+), to: (\d+), expect: "((?:[^"\\]|\\.)*)"', fm.group(2)):
+                a, b, want = int(r.group(1)), int(r.group(2)), r.group(3)
+                regions += 1
+                if b > len(lines) or a < 1 or a > b or want not in lines[a - 1]:
+                    fail("%s: %s line %d should contain %r and reads %r"
+                         % (f, fm.group(1), a, want,
+                            lines[a - 1].strip() if 0 < a <= len(lines) else "<past end>"))
+                    bad_regions += 1
+    if not bad_regions:
+        ok("%d regions, each anchored to the line it explains" % regions)
+
     # 14. a module cannot remember what a later module will say
     print("\n[14] no module refers to a later one in the past tense")
     fwd = 0
