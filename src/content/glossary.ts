@@ -552,6 +552,211 @@ const RAW: GlossaryEntry[] = [
     module: "m02",
     def: `The constraint that tells the tools two clocks are unrelated, so paths between them are neither analysed nor "fixed". Module 22's synchroniser is correct RTL and still fails on hardware without it — a bug that lives entirely in a file containing no VHDL.`,
   },
+  {
+    term: "DUT (device under test)",
+    module: "m01",
+    def: `The design a testbench is exercising. By convention the instance is labelled <code>dut</code>, which is the name to look for in a waveform hierarchy.`,
+  },
+  {
+    term: "flip-flop / register",
+    module: "m01",
+    def: `A one-bit memory that copies its input to its output on a clock edge and holds it until the next. A <em>register</em> is a row of them. Every clocked process in this course turns into these.`,
+  },
+  {
+    term: "self-checking testbench",
+    module: "m01",
+    def: `A testbench that compares the design's outputs against expected values itself and reports PASS or FAIL, so that nobody has to read a waveform to know whether it worked.`,
+  },
+  {
+    term: "stimulus",
+    module: "m02",
+    def: `The inputs a testbench drives into a design. Choosing stimulus that actually exercises the awkward cases is most of verification.`,
+  },
+  {
+    term: "clock skew",
+    module: "m02",
+    def: `The difference in arrival time of the same clock edge at two registers. The dedicated clock network exists to keep it small; routing a clock through ordinary logic destroys that.`,
+  },
+  {
+    term: "assertion",
+    module: "m03",
+    def: `A statement that a condition must hold — <code>assert cond report "..." severity error;</code>. It fires only when the condition is FALSE, which reads backwards the first few times.`,
+  },
+  {
+    term: "elaboration",
+    module: "m03",
+    def: `The step between compiling and running, when generics are resolved, <code>generate</code> loops are unrolled and constants are computed. Anything fixed at elaboration costs no hardware at run time.`,
+  },
+  {
+    term: "waveform / VCD",
+    module: "m03",
+    def: `A recording of every signal's value over simulated time, and the file format (value change dump) it is stored in. The in-app viewer reads the VCD the simulator wrote.`,
+  },
+  {
+    term: "LSB / MSB",
+    module: "m04",
+    def: `Least and most significant bit. With <code>(7 downto 0)</code> the MSB is bit 7 and sits on the left. In fixed-point work "one LSB" is also a unit: the smallest step the format can represent.`,
+  },
+  {
+    term: "overflow",
+    module: "m04",
+    def: `A result too large for the bits available. By default the extra bits are simply lost and the value wraps round, with no warning in simulation or hardware.`,
+  },
+  {
+    term: "reset (synchronous / asynchronous)",
+    module: "m04",
+    def: `Forces registers to a known value. A synchronous reset acts only on a clock edge; an asynchronous one acts immediately. Synchronous is the safer default on an FPGA, and the release of an asynchronous one must itself be synchronised.`,
+  },
+  {
+    term: "Moore / Mealy machine",
+    module: "m05",
+    def: `Two kinds of state machine. A Moore machine's outputs depend only on its state, so they change one clock after the input. A Mealy machine's also depend on the current inputs, so they respond in the same cycle — at the cost of a combinational path from input to output.`,
+  },
+  {
+    term: "inferred latch",
+    module: "m05",
+    def: `Memory the synthesiser builds because a combinational process failed to assign an output on some path, and so had to remember the old value. Almost never wanted; the cure is a default assignment at the top of the process.`,
+  },
+  {
+    term: "one-hot encoding",
+    module: "m05",
+    def: `A state encoding with one flip-flop per state, exactly one of them set. Uses more registers than binary but needs less decoding logic, which usually suits an FPGA.`,
+  },
+  {
+    term: "golden model",
+    module: "m06",
+    def: `An independent, trusted calculation of the right answer — often a plain function in the testbench — that the design's output is checked against. Its value is that it is written differently from the design, so the same mistake is unlikely in both.`,
+  },
+  {
+    term: "two's complement",
+    module: "m07",
+    def: `The way signed numbers are stored: the top bit carries a negative weight. Eight bits run from −128 to +127, which is asymmetric — there is one more negative value than positive, and that single fact causes several of this course's corner cases.`,
+  },
+  {
+    term: "headroom / guard bits",
+    module: "m07",
+    def: `Spare bits at the top of a word, kept so that a sum can grow without overflowing. Sizing them is a trade between never clipping and wasting dynamic range.`,
+  },
+  {
+    term: "accumulator",
+    module: "m08",
+    def: `A register that adds each new value to its own previous contents. The heart of a MAC, an integrator and a phase accumulator — and unbounded unless something limits it.`,
+  },
+  {
+    term: "sampling rate / Nyquist",
+    module: "m09",
+    def: `How many samples per second a signal is measured at (fs). A sampled signal can only represent frequencies below fs/2, the Nyquist frequency; anything above it is not lost but folded back down as an alias.`,
+  },
+  {
+    term: "aliasing",
+    module: "m09",
+    def: `A frequency above fs/2 reappearing as a lower one after sampling or decimation. It cannot be undone afterwards, which is why the filter has to come <em>before</em> the rate change.`,
+  },
+  {
+    term: "quantisation noise / SNR",
+    module: "m09",
+    def: `Rounding a value to a finite number of bits adds a small error that behaves like noise. For a full-scale sine it sits about <code>6.02·N + 1.76</code> dB below the signal for N bits — roughly 6 dB per bit.`,
+  },
+  {
+    term: "dynamic range",
+    module: "m09",
+    def: `The ratio between the largest signal a system can carry and the smallest it can distinguish from its own noise. Every bit of word width is worth about 6 dB of it.`,
+  },
+  {
+    term: "bit growth",
+    module: "m09",
+    def: `The extra width an operation needs to hold its exact result: adding two N-bit values needs N+1 bits, multiplying an N-bit by an M-bit value needs N+M.`,
+  },
+  {
+    term: "coefficient / tap",
+    module: "m09",
+    def: `One of the constants a filter multiplies its delayed samples by. A <em>tap</em> is one stage of the delay line together with its coefficient; an N-tap filter has N of each.`,
+  },
+  {
+    term: "impulse response",
+    module: "m09",
+    def: `What a system outputs when fed a single non-zero sample. For a FIR filter it is literally the coefficient list, which is why an impulse is the standard first test.`,
+  },
+  {
+    term: "frequency response",
+    module: "m09",
+    def: `How much a system amplifies or attenuates each frequency, and by how much it shifts its phase. It is the Fourier transform of the impulse response.`,
+  },
+  {
+    term: "z-transform / transfer function",
+    module: "m09",
+    def: `The algebra used to describe a discrete-time system: <code>z⁻¹</code> stands for a one-sample delay, and the transfer function H(z) is the ratio of output to input written in powers of it.`,
+  },
+  {
+    term: "pole / zero / unit circle",
+    module: "m09",
+    def: `Roots of the transfer function's denominator and numerator. A filter is stable only if every pole lies inside the unit circle — magnitude less than one.`,
+  },
+  {
+    term: "linear phase",
+    module: "m09",
+    def: `Every frequency delayed by the same amount of time, so a waveform's shape survives filtering. A FIR filter with symmetric coefficients has it exactly; IIR filters in general cannot.`,
+  },
+  {
+    term: "integrator / comb",
+    module: "m09",
+    def: `The two halves of a CIC filter. An integrator is a running sum (<code>y[n] = y[n−1] + x[n]</code>); a comb subtracts a delayed copy (<code>y[n] = x[n] − x[n−D]</code>). Each undoes the other's growth.`,
+  },
+  {
+    term: "correlation",
+    module: "m10",
+    def: `Sliding one sequence along another and summing the products at each offset, to measure how alike they are. The same hardware as a FIR filter with its coefficients reversed.`,
+  },
+  {
+    term: "passband / stopband",
+    module: "m13",
+    def: `The range of frequencies a filter is meant to pass, and the range it is meant to reject. The gap between them is the transition band, and narrowing it is what costs taps.`,
+  },
+  {
+    term: "FFT (fast Fourier transform)",
+    module: "m14",
+    def: `An algorithm that computes the DFT in N·log₂N operations instead of N². Not an approximation — the same numbers, reached by reusing shared intermediate results.`,
+  },
+  {
+    term: "bin",
+    module: "m14",
+    def: `One output of a DFT: the amount of the signal at one frequency. Bin k corresponds to k·fs/N, so the spacing between bins is set by the block length alone.`,
+  },
+  {
+    term: "Karatsuba multiplication",
+    module: "m16",
+    def: `A rearrangement that computes a product with fewer multiplies and more additions. A complex multiply needs three real multiplies rather than four this way.`,
+  },
+  {
+    term: "noise floor",
+    module: "m18",
+    def: `The level, across a spectrum, below which nothing can be seen because it is buried in noise. Rounding and overflow inside an FFT both show up as a raised floor rather than as a visible spike.`,
+  },
+  {
+    term: "phase accumulator",
+    module: "m24",
+    def: `The counter at the centre of a DDS. It advances by a fixed increment every clock and wraps; the increment sets the output frequency, and the top bits address the sine table.`,
+  },
+  {
+    term: "baud rate",
+    module: "m26",
+    def: `Symbols per second on a serial link — for a UART, bits per second. Both ends must be configured to the same figure in advance, because no clock is sent.`,
+  },
+  {
+    term: "pull-up",
+    module: "m27",
+    def: `A resistor tying a line to the high level, so that it reads high whenever nothing is actively driving it low. What makes an open-drain bus work.`,
+  },
+  {
+    term: "PWM (pulse-width modulation)",
+    module: "m30",
+    def: `Encoding a value as the fraction of each fixed period a signal spends high. Averaged by a motor, an LED or a filter, that fraction becomes an analogue level.`,
+  },
+  {
+    term: "8b/10b",
+    module: "m31",
+    def: `A line code that sends every 8-bit byte as a 10-bit symbol, chosen so that the stream has frequent transitions, no DC bias, and a few reserved symbols — commas — that cannot occur in data.`,
+  },
 ];
 
 export const GLOSSARY: GlossaryEntry[] = RAW.map((e) => GlossaryEntry.parse(e));
