@@ -90,6 +90,13 @@ const M09: ModuleInput = {
     removing everything above <code>fs/2</code> before sampling even happens) — and it's the precise, practical
     reason Module 13's CIC decimator matters: dropping the sample rate by a factor of 4 also drops the new Nyquist
     frequency by 4, so without the comb stages filtering first, decimation itself would introduce aliasing.</p>` },
+    {
+      kind: "viz",
+      viz: "samplingAlias",
+      config: {},
+      title: "ANIMATED — THE SAME SAMPLES, TWO DIFFERENT SINES",
+      caption: "Press PLAY and the signal's frequency climbs. Below fs/2 one sine fits the green dots. Above it a second, slower sine fits them exactly as well — and as the real frequency rises, the impostor walks back down. Pause anywhere and check any dot against both curves.",
+    },
     { kind: "heading", level: 2, text: "9.3 — LTI systems and convolution" },
     { kind: "prose", html: `<p>Every filter in this course (and almost every filter you'll ever build) is a <strong>Linear Time-Invariant
     (LTI)</strong> system. Both properties are worth stating precisely, since together they're what makes the whole
@@ -114,6 +121,11 @@ const M09: ModuleInput = {
       source: `y[n] = Σ x[k]·h[n-k]   (equivalently:  y[n] = Σ h[k]·x[n-k])
         k                                       k`,
     },
+    { kind: "prose", html: `<p>This is <strong>convolution</strong> — and it's exactly Module 11's FIR equation. It isn't a coincidence or an
+    approximation; convolution is the <em>mathematically inevitable</em> consequence of any system being linear and
+    time-invariant. This is also precisely why Module 11's testbenches could verify a filter by feeding it a single
+    impulse and reading out the coefficients directly — the impulse response <em>is</em> the coefficient sequence,
+    by definition, for a FIR filter.</p>` },
     {
       kind: "viz",
       viz: "convolutionSlide",
@@ -121,18 +133,6 @@ const M09: ModuleInput = {
       title: "ANIMATED — CONVOLUTION, ONE OUTPUT SAMPLE AT A TIME",
       caption: "PLAY slides the kernel along; STEP moves it one place so you can check the arithmetic. Every product that makes up the highlighted output is written out underneath. Swap the kernel and the structure stays identical — only the three or four numbers in the orange row change.",
     },
-    {
-      kind: "viz",
-      viz: "samplingAlias",
-      config: {},
-      title: "ANIMATED — THE SAME SAMPLES, TWO DIFFERENT SINES",
-      caption: "Press PLAY and the signal's frequency climbs. Below fs/2 one sine fits the green dots. Above it a second, slower sine fits them exactly as well — and as the real frequency rises, the impostor walks back down. Pause anywhere and check any dot against both curves.",
-    },
-    { kind: "prose", html: `<p>This is <strong>convolution</strong> — and it's exactly Module 11's FIR equation. It isn't a coincidence or an
-    approximation; convolution is the <em>mathematically inevitable</em> consequence of any system being linear and
-    time-invariant. This is also precisely why Module 11's testbenches could verify a filter by feeding it a single
-    impulse and reading out the coefficients directly — the impulse response <em>is</em> the coefficient sequence,
-    by definition, for a FIR filter.</p>` },
     { kind: "heading", level: 2, text: "9.4 — Frequency response: what a filter actually does to a signal" },
     { kind: "prose", html: `<p>LTI systems have a remarkable property: feed one a pure sinusoid at some frequency, and the output is a
     sinusoid at <em>exactly the same frequency</em> — only scaled in amplitude and shifted in phase, never distorted
@@ -148,6 +148,13 @@ const M09: ModuleInput = {
     <code>[1,2,1]</code> kernel is exactly this shape. Plotting <code>|H(e^jω)|</code> against <code>ω</code> is
     literally "what does this filter do" made visual — this is what filter design tools show you, and it's the
     formal object behind every "lowpass/highpass/bandpass" description you'll ever read.</p>` },
+    {
+      kind: "viz",
+      viz: "freqProbe",
+      config: {},
+      title: "ANIMATED — ONE SINE IN, ONE SINE OUT",
+      caption: "Move the input frequency and compare the two waves: same frequency, different height, shifted by one sample. The curve on the right is this single measurement repeated across the band. Take it to fs/2 and the output disappears completely.",
+    },
     { kind: "heading", level: 2, text: "9.5 — The z-transform, transfer functions, poles, and zeros" },
     { kind: "prose", html: `<p>The <strong>z-transform</strong> generalizes frequency response into a tool for actually analyzing a filter's
     structure. For a sequence <code>x[n]</code>, its z-transform is
@@ -160,13 +167,6 @@ const M09: ModuleInput = {
       name: "transfer_function.txt",
       lang: "vhdl",
       source: `H(z) = (b0 + b1·z⁻¹ + b2·z⁻² + ...) / (1 + a1·z⁻¹ + a2·z⁻² + ...)`,
-    },
-    {
-      kind: "viz",
-      viz: "freqProbe",
-      config: {},
-      title: "ANIMATED — ONE SINE IN, ONE SINE OUT",
-      caption: "Move the input frequency and compare the two waves: same frequency, different height, shifted by one sample. The curve on the right is this single measurement repeated across the band. Take it to fs/2 and the output disappears completely.",
     },
     { kind: "prose", html: `<p>The roots of the numerator are the filter's <strong>zeros</strong> (frequencies where the output goes
     exactly to zero); the roots of the denominator are its <strong>poles</strong>. Poles and zeros between them
@@ -198,6 +198,13 @@ const M09: ModuleInput = {
     outside the circle would, but never settling either — precisely the unbounded growth (and eventual wraparound)
     your Example 2 testbench observed. A pole on the unit circle is the textbook boundary between stable and
     unstable, and this course's simplest possible example sits exactly on it.</p>` },
+    {
+      kind: "viz",
+      viz: "poleZero",
+      config: {},
+      title: "INTERACTIVE — DRAG A POLE ACROSS THE UNIT CIRCLE",
+      caption: "Take the radius slowly from 0.90 through 1.00 to 1.05. The response decays, then rings for ever, then grows without limit — and nothing about the input changed. The angle sets how fast it rings.",
+    },
     { kind: "heading", level: 2, text: "9.7 — Linear phase and symmetric coefficients" },
     { kind: "prose", html: `<p>One more concrete payoff: a FIR filter whose coefficients are <strong>symmetric</strong>
     (<code>h[k] = h[N-1-k]</code>, front-to-back mirror image) has exactly <strong>linear phase</strong> — its phase
@@ -226,13 +233,6 @@ const M09: ModuleInput = {
       html: `Not every datasheet or paper uses Qm.n the same way — some exclude the sign bit from <code>m</code> entirely.
       Always check how a specific source defines it before trusting a number; this course is internally consistent,
       but "Q1.15" in one document isn't guaranteed to mean the same bit layout in another.`,
-    },
-    {
-      kind: "viz",
-      viz: "poleZero",
-      config: {},
-      title: "INTERACTIVE — DRAG A POLE ACROSS THE UNIT CIRCLE",
-      caption: "Take the radius slowly from 0.90 through 1.00 to 1.05. The response decays, then rings for ever, then grows without limit — and nothing about the input changed. The angle sets how fast it rings.",
     },
     {
       kind: "viz",

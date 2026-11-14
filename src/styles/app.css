@@ -1082,3 +1082,22 @@
   color: var(--text-dim);
 }
 .quiz-reset-note b { color: var(--signal-warn); }
+
+/* ---------- narrow windows ----------
+   Found the first time the app was looked at in a real browser rather
+   than through a headless test, in a pane about 800px wide.
+
+   Below 900px the layout collapses to one column declared as `1fr`. A
+   bare 1fr track has an automatic MINIMUM of its content's widest
+   unbreakable run, so the column grew to 828px inside an 809px window
+   and the whole page gained a horizontal scrollbar. minmax(0, 1fr) says
+   the track may shrink.
+
+   The second half is ergonomic: stacked, the sidebar is 33 modules
+   tall, so every page began with a screen and a half of navigation to
+   scroll past. Capped, it scrolls inside itself. */
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { max-height: 38vh; overflow-y: auto; }
+  .main { min-width: 0; }
+}
