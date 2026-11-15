@@ -110,7 +110,18 @@ export function dropStaleQuizAnswers(
     const mp = out[mod.id];
     if (!mp) continue;
     const answered = Object.keys(mp.quizAnswers ?? {}).length > 0;
-    if (!answered && mp.quizScore === undefined) continue;
+    if (!answered) {
+      // No answers means nothing to reinterpret, so nothing to tell the
+      // reader about. This is the state RESET leaves behind -- it used to
+      // store `quizScore: 0` with no stamp, which this function then
+      // reported as "the questions have changed since you took it" on the
+      // next load, about a quiz the reader had cleared on purpose. A
+      // leftover score with no answers is tidied away silently.
+      if (mp.quizScore !== undefined || mp.quizStamp !== undefined) {
+        out[mod.id] = { ...mp, quizScore: undefined, quizStamp: undefined };
+      }
+      continue;
+    }
     const want = quizStamp(mod.quiz);
     if (mp.quizStamp === want) continue;
     out[mod.id] = { ...mp, quizAnswers: {}, quizScore: undefined, quizStamp: undefined };
@@ -154,12 +165,17 @@ function migrateV1(v1: Record<string, Record<string, unknown>>): ProgressMap {
   return out;
 }
 
+/** A plain object keyed by module id -- not null, not an array. */
+export function isProgressMap(v: unknown): v is ProgressMap {
+  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+}
+
 export function load(): ProgressMap {
   const cur = readRaw(KEY);
-  if (cur && typeof cur === "object") return cur as ProgressMap;
+  if (isProgressMap(cur)) return cur;
 
   const legacy = readRaw(LEGACY_KEY);
-  if (legacy && typeof legacy === "object") {
+  if (isProgressMap(legacy)) {
     const migrated = migrateV1(legacy as Record<string, Record<string, unknown>>);
     save(migrated);
     return migrated;
@@ -194,6 +210,41 @@ const DISK_URL = "/api/progress";
 const MIRROR_DELAY_MS = 800;
 
 let pending: ReturnType<typeof setTimeout> | undefined;
+let pendingBody: string | undefined;
+
+function postMirror(body: string, keepalive = false): void {
+  void fetch(DISK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    // keepalive lets the request outlive the page, which is the whole
+    // point of the pagehide flush below.
+    keepalive,
+  }).catch(() => {
+    /* helper not running — localStorage still holds everything */
+  });
+}
+
+/**
+ * Send a write that is still waiting out its debounce, now.
+ *
+ * Without this, closing the tab within MIRROR_DELAY_MS of the last tick
+ * cancelled the timer with the page, and that tick never reached disk.
+ * fetch(keepalive) rather than sendBeacon: the helper requires
+ * application/json, and Chrome refuses sendBeacon with that type.
+ */
+export function flushMirror(): void {
+  if (pending === undefined || pendingBody === undefined) return;
+  clearTimeout(pending);
+  pending = undefined;
+  const body = pendingBody;
+  pendingBody = undefined;
+  postMirror(body, true);
+}
+
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", flushMirror);
+}
 
 /** Write to disk, debounced. Best-effort: no helper, no mirror, no fuss. */
 /*
@@ -222,15 +273,12 @@ export function mirrorToDisk(p: ProgressMap): void {
   if (!hydrated) return;
   if (typeof fetch !== "function") return;
   if (pending !== undefined) clearTimeout(pending);
+  pendingBody = JSON.stringify({ modules: p });
   pending = setTimeout(() => {
     pending = undefined;
-    void fetch(DISK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ modules: p }),
-    }).catch(() => {
-      /* helper not running — localStorage still holds everything */
-    });
+    const body = pendingBody;
+    pendingBody = undefined;
+    if (body !== undefined) postMirror(body);
   }, MIRROR_DELAY_MS);
 }
 
@@ -243,8 +291,7 @@ export async function loadFromDisk(): Promise<ProgressMap | null> {
     const doc: unknown = await r.json();
     if (!doc || typeof doc !== "object") return null;
     const mods = (doc as { modules?: unknown }).modules;
-    if (!mods || typeof mods !== "object") return null;
-    return mods as ProgressMap;
+    return isProgressMap(mods) ? mods : null;
   } catch {
     return null;
   }
@@ -264,66 +311,65 @@ export function isEmpty(p: ProgressMap | null | undefined): boolean {
   );
 }
 
-/**
- * Which copy to start from.
- *
- * The rule is deliberately blunt: the disk copy is adopted ONLY when
- * there is nothing local to lose. That covers the case this exists for --
- * a cleared cache, a new browser profile -- while making it impossible
- * for a stale file to overwrite work done in this browser.
- *
- * The cost is that two browsers won't merge; the last one to save wins
- * the file. Preferring the newer timestamp would look smarter and would
- * silently discard whichever session happened to be behind, which is the
- * failure worth avoiding.
- */
 /*
  * At startup, take the union of what both stores know.
  *
- * The previous rule picked a winner: local if non-empty, else disk. That
- * is wrong whenever both hold something, which is exactly the case when
- * a browser has partial state and the file has the rest -- a new origin
- * (127.0.0.1 vs localhost have separate localStorage), a cleared cache
- * mid-course, or a save that raced the restore.
+ * Picking a single winner (local if non-empty, else disk) is wrong
+ * whenever both hold something, which is exactly the case when a browser
+ * has partial state and the file has the rest -- a new origin (127.0.0.1
+ * vs localhost have separate localStorage), a cleared cache mid-course,
+ * or a save that raced the restore.
  *
- * Merging is monotonic: a tick, a visit or a higher score is never
- * removed by combining. That is the right bias for a learning record,
- * where the failure modes are asymmetric -- wrongly keeping a tick costs
- * a moment's confusion, wrongly dropping one costs an evening's work.
+ * Visits and checklist ticks merge monotonically: a tick on either side
+ * survives. That is the right bias for a learning record, where wrongly
+ * keeping a tick costs a moment's confusion and wrongly dropping one
+ * costs an evening's work.
+ *
+ * A quiz attempt is different: answers and stamp are one unit and come
+ * from ONE side, never assembled from two attempts. Which side:
+ *
+ *   1. one whose answers belong to the quiz as it is now (`currentStamp`);
+ *   2. otherwise one that has a stamp at all;
+ *   3. otherwise the one with more answers.
+ *
+ * Rule 1 is what keeps a current attempt from losing to a longer stale
+ * one. Count alone used to decide, so three pre-stamp answers in an old
+ * progress.json beat one answer given this week -- and the stale three
+ * were then discarded on load, taking the real one with them.
  *
  * This runs at startup only, so resetting a quiz still works within a
  * session: later saves replace, they do not merge.
  */
-export function mergeProgress(a: ProgressMap, b: ProgressMap): ProgressMap {
+export function mergeProgress(
+  a: ProgressMap,
+  b: ProgressMap,
+  currentStamp: (id: string) => string | undefined = () => undefined,
+): ProgressMap {
   const out: ProgressMap = { ...a };
   for (const [id, bm] of Object.entries(b)) {
     const am = out[id];
     if (!am) { out[id] = bm; continue; }
+    const checks: Record<string, boolean> = { ...(am.checks ?? {}) };
+    for (const [k, v] of Object.entries(bm.checks ?? {})) checks[k] = Boolean(checks[k] || v);
+    const want = currentStamp(id);
+    // Compared element by element; the stored score only breaks a tie.
+    const rank = (m: ModuleProgress): number[] => {
+      const n = Object.keys(m.quizAnswers ?? {}).length;
+      return [n > 0 && want !== undefined && m.quizStamp === want ? 1 : 0,
+              n > 0 && m.quizStamp !== undefined ? 1 : 0, n, m.quizScore ?? 0];
+    };
+    const ra = rank(am), rb = rank(bm);
+    const k = ra.findIndex((v, i) => v !== rb[i]);
+    const pickA = k === -1 || (ra[k] ?? 0) > (rb[k] ?? 0);
+    const pick = pickA ? am : bm;
     out[id] = {
       ...am,
       theory: Boolean(am.theory || bm.theory),
       examples: Boolean(am.examples || bm.examples),
-      checks: { ...(bm.checks ?? {}), ...(am.checks ?? {}) },
-      // Answers, score and stamp travel as ONE unit, from one side.
-      //
-      // This used to take the answers from whichever side had more, the
-      // score as the max of both, and the stamp from wherever the spread
-      // left it -- three fields describing one quiz attempt, assembled
-      // from two different attempts. A score that does not belong to
-      // the answers beside it is precisely the inconsistency the stamp
-      // exists to rule out, so the merge must not manufacture one.
-      ...(() => {
-        const na = Object.keys(am.quizAnswers ?? {}).length;
-        const nb = Object.keys(bm.quizAnswers ?? {}).length;
-        const pick =
-          na !== nb ? (na > nb ? am : bm)
-          : (am.quizScore ?? 0) >= (bm.quizScore ?? 0) ? am : bm;
-        return {
-          quizAnswers: pick.quizAnswers,
-          quizScore: pick.quizScore,
-          quizStamp: pick.quizStamp,
-        };
-      })(),
+      checks,
+      quizAnswers: pick.quizAnswers,
+      quizScore: pick.quizScore,
+      quizStamp: pick.quizStamp,
     };
   }
   return out;
@@ -332,10 +378,11 @@ export function mergeProgress(a: ProgressMap, b: ProgressMap): ProgressMap {
 export function chooseProgress(
   local: ProgressMap,
   disk: ProgressMap | null,
+  currentStamp?: (id: string) => string | undefined,
 ): ProgressMap {
   if (!disk || isEmpty(disk)) return local;
   if (isEmpty(local)) return disk;
-  return mergeProgress(local, disk);
+  return mergeProgress(local, disk, currentStamp);
 }
 
 /* ---------- derived state ---------- */
@@ -349,10 +396,35 @@ export function courseworkDone(p: ProgressMap, mod: Module): boolean {
   return allItemsChecked(mod, moduleOf(p, mod.id).checks);
 }
 
-export const QUIZ_PASS_MARK = 4;
+/**
+ * Correct answers needed to pass a quiz of `n` questions: two thirds,
+ * rounded up.
+ *
+ * It was a flat 4, written when every quiz had six questions. Quizzes now
+ * run from 4 to 14, so "passed" meant 100% in M14 and 29% in M16. Two
+ * thirds keeps six-question quizzes at exactly the old 4.
+ */
+export function passMark(n: number): number {
+  return Math.max(1, Math.ceil((n * 2) / 3));
+}
+
+/**
+ * Score derived from the answers and the CURRENT answer key.
+ *
+ * The stored quizScore is not trusted for anything. It was only
+ * recomputed when an answer was given, so correcting a wrong key in the
+ * content -- the review NEXT_STEPS asks for -- left every stored score
+ * graded against the old key, and the sidebar disagreed with the quiz
+ * page, which grades live. The stamp deliberately does not cover the
+ * key: fixing a key should regrade answers, not throw them away.
+ */
+export function quizScoreOf(p: ProgressMap, mod: Pick<Module, "id" | "quiz">): number {
+  const answers = moduleOf(p, mod.id).quizAnswers ?? {};
+  return mod.quiz.reduce((n, q, i) => n + (answers[i] === q.correct ? 1 : 0), 0);
+}
 
 export function quizPassed(p: ProgressMap, mod: Module): boolean {
-  return (moduleOf(p, mod.id).quizScore ?? 0) >= QUIZ_PASS_MARK;
+  return mod.quiz.length > 0 && quizScoreOf(p, mod) >= passMark(mod.quiz.length);
 }
 
 export type LaneState = "low" | "progress-available" | "progress" | "high";
@@ -370,7 +442,7 @@ export function weakModules(p: ProgressMap, mods: Module[]): Module[] {
   return mods.filter((m) => {
     const mp = moduleOf(p, m.id);
     const attempted = Object.keys(mp.quizAnswers ?? {}).length > 0;
-    return attempted && (mp.quizScore ?? 0) < QUIZ_PASS_MARK;
+    return attempted && quizScoreOf(p, m) < passMark(m.quiz.length);
   });
 }
 
@@ -387,8 +459,11 @@ export function exportProgress(p: ProgressMap): string {
 
 export function importProgress(json: string): ProgressMap {
   const parsed = JSON.parse(json) as Partial<ProgressFile>;
-  if (parsed?.version !== 2 || typeof parsed.modules !== "object" || !parsed.modules) {
+  if (parsed?.version !== 2 || !isProgressMap(parsed.modules)) {
     throw new Error("Not a Waveform progress file (expected version 2).");
   }
+  // Callers must still pass the result through dropStaleQuizAnswers, as
+  // app.tsx does for everything it loads: an exported file can be older
+  // than the quiz it describes.
   return parsed.modules;
 }

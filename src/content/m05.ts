@@ -200,6 +200,18 @@ end process p_comb;`,
       state purely to hold that output steady for a cycle. That extra state is the concrete cost of Moore's
       glitch-free, fully-registered output.`,
     },
+    {
+      kind: "callout",
+      tone: "note",
+      label: "USING GHDL? THE STATE IS NOT IN THIS WAVEFORM",
+      html: `With GHDL, the in-app waveform comes from a VCD file, and VCD has no enumerated types. So
+      <code>state</code> and <code>next_state</code>, the signals this module is about, are simply missing
+      from it: you will see <code>clk</code>, <code>reset</code>, <code>bit_in</code> and <code>detected</code>,
+      and nothing else. GHDL also writes a <code>.ghw</code> file next to the VCD, which holds every VHDL type;
+      open it in GTKWave to watch the state change. Vivado's own waveform viewer shows the state directly.
+      A quick alternative: temporarily add a <code>std_logic_vector</code> debug signal driven from the state
+      (for example with a <code>case</code>) and it will appear in the VCD.`,
+    },
   ],
 
   coursework: [
@@ -284,6 +296,8 @@ end process p_comb;`,
         "Working out which state should come next, from the current state and inputs",
       ],
       correct: 1,
+      explain:
+        "The register process is the only place `state` is assigned: on each rising edge it copies `next_state` in, or loads the reset state. Choosing the next state and driving the outputs both live in the combinational process, which keeps the register a plain bank of flip-flops and the logic easy to read on its own.",
     },
     {
       q: "A Moore machine's outputs are a function of:",
@@ -294,6 +308,8 @@ end process p_comb;`,
         "The current state and the current inputs together",
       ],
       correct: 1,
+      explain:
+        "In a Moore machine the outputs are decoded from the state register alone, so they change only just after a clock edge and cannot follow a glitch on an input. If an input appears in an output's expression, the machine is Mealy.",
     },
     {
       q: "Compared to an equivalent Moore machine, a Mealy machine's output typically:",
@@ -304,6 +320,8 @@ end process p_comb;`,
         "Arrives one clock cycle later, because the output is registered state",
       ],
       correct: 1,
+      explain:
+        "A Mealy output reads the inputs directly, so it can respond in the same cycle the input arrives, and one state can give different outputs for different inputs, which often saves states. The price is a combinational path from input to output: it can glitch, and it lengthens the timing path.",
     },
     {
       q: "Why does a combinational process need a default assignment (e.g. `output <= '0';`) before a case statement that doesn't cover every output on every branch?",
@@ -314,6 +332,8 @@ end process p_comb;`,
         "The code will not compile, because every branch must assign every signal",
       ],
       correct: 0,
+      explain:
+        "In a combinational process, a path that leaves a signal unassigned means \"keep the old value\", and only storage can do that, so synthesis infers a latch. The code compiles and simulates without complaint; in simulation you simply see the signal hold its value. A default at the top of the process gives every path a value.",
     },
     {
       q: "Why use an enumerated type (`type state_t is (S_A, S_B, ...)`) for FSM states instead of manually chosen std_logic_vector constants?",
@@ -324,6 +344,8 @@ end process p_comb;`,
         "A std_logic_vector constant cannot legally appear in a case statement branch",
       ],
       correct: 0,
+      explain:
+        "An enumerated type names the states and leaves their bit patterns to the synthesis tool, which can then choose binary, one-hot or Gray (Vivado's FSM_ENCODING attribute overrides its choice). Hand-picked std_logic_vector constants are perfectly legal, even in case branches, but they fix the encoding and the waveform shows bit patterns instead of names.",
     },
     {
       q: "(Stretch) What's the key trade-off between binary and one-hot state encoding?",
@@ -334,6 +356,8 @@ end process p_comb;`,
         "Binary encoding is valid only for Moore machines, one-hot only for Mealy ones",
       ],
       correct: 0,
+      explain:
+        "Binary needs ceil(log2 N) flip-flops, but every \"am I in state k?\" test decodes several bits. One-hot spends N flip-flops, one per state, so that test is a single bit. FPGAs have flip-flops to spare, which is why tools often pick one-hot for small and medium state machines.",
     },
   ],
 };

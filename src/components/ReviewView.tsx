@@ -10,7 +10,7 @@
 
 import { MODULES } from "~/content";
 import type { ProgressMap } from "~/lib/progress";
-import { moduleOf, weakModules, QUIZ_PASS_MARK } from "~/lib/progress";
+import { moduleOf, weakModules } from "~/lib/progress";
 
 interface Props {
   progress: ProgressMap;
@@ -57,7 +57,7 @@ export default function ReviewView({ progress, onGoToModule }: Props) {
         {weak.length > 0 && (
           <>
             {" "}
-            · {weak.length} below the {QUIZ_PASS_MARK}-mark pass
+            · {weak.length} below the pass mark (two thirds)
           </>
         )}
         .

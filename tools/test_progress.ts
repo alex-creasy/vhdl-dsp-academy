@@ -9,7 +9,10 @@
    adoption rule is the part worth pinning down.
    ============================================================ */
 
-import { isEmpty, chooseProgress, quizStamp, dropStaleQuizAnswers, type ProgressMap } from "../src/lib/progress.ts";
+import {
+  isEmpty, chooseProgress, mergeProgress, quizStamp, dropStaleQuizAnswers, passMark, quizScoreOf,
+  isProgressMap, type ProgressMap,
+} from "../src/lib/progress.ts";
 
 let fails = 0;
 function chk(name: string, got: unknown, want: unknown) {
@@ -151,6 +154,63 @@ chk("clearing a quiz leaves the rest of the module alone",
 
 chk("a module with no quiz answers is not reported as cleared",
   dropStaleQuizAnswers({ m01: { theory: true } }, [{ id: "m01", quiz: QUIZ }]).cleared, []);
+
+/* ------------------------------------------------- found by the review */
+
+console.log("\n-- merge keeps a current attempt over a longer stale one --");
+// Local has one answer to the quiz as it is now; an old progress.json has
+// three pre-stamp answers. Count alone picked the stale three, which the
+// load then discarded, so the learner's real answer vanished.
+const Q3 = quizOf(["a", "b"], ["c", "d"], ["e", "f"]);
+const now = quizStamp(Q3);
+const cur: ProgressMap = { m01: { theory: true, quizAnswers: { 0: 1 }, quizStamp: now } };
+const stale: ProgressMap = { m01: { theory: true, quizAnswers: { 0: 0, 1: 0, 2: 0 }, quizScore: 3 } };
+const merged = chooseProgress(cur, stale, () => now);
+chk("the current answer wins the merge", merged.m01?.quizAnswers, { 0: 1 });
+chk("...and survives the stale-answer pass",
+  dropStaleQuizAnswers(merged, [{ id: "m01", quiz: Q3 }]).progress.m01?.quizAnswers, { 0: 1 });
+chk("the same holds with the sides swapped",
+  chooseProgress(stale, cur, () => now).m01?.quizAnswers, { 0: 1 });
+chk("with no current stamp known, a stamped attempt still beats an unstamped one",
+  mergeProgress(stale, cur).m01?.quizAnswers, { 0: 1 });
+chk("between two current attempts, the longer wins",
+  mergeProgress({ m01: { quizAnswers: { 0: 1 }, quizStamp: now } },
+                { m01: { quizAnswers: { 0: 1, 1: 0 }, quizStamp: now } }, () => now).m01?.quizAnswers,
+  { 0: 1, 1: 0 });
+
+console.log("\n-- a tick on either side survives the merge --");
+chk("a disk tick is not removed by a local false",
+  mergeProgress({ m01: { checks: { a: false, b: true } } },
+                { m01: { checks: { a: true } } }).m01?.checks, { a: true, b: true });
+
+console.log("\n-- RESET is not reported as a changed quiz --");
+const afterReset: ProgressMap = { m01: { theory: true, quizAnswers: {}, quizScore: 0 } };
+const r = dropStaleQuizAnswers(afterReset, [{ id: "m01", quiz: QUIZ }]);
+chk("a reset quiz is not listed as cleared", r.cleared, []);
+chk("...and its leftover score is tidied away", r.progress.m01?.quizScore, undefined);
+
+console.log("\n-- scores come from the answers and the current key --");
+const mod = { id: "m01", quiz: [
+  { q: "1", options: ["a", "b"], correct: 1 },
+  { q: "2", options: ["a", "b"], correct: 0 },
+  { q: "3", options: ["a", "b"], correct: 0 },
+] };
+const p1: ProgressMap = { m01: { quizAnswers: { 0: 1, 1: 1, 2: 0 }, quizScore: 99 } };
+chk("a stored score is ignored", quizScoreOf(p1, mod as never), 2);
+const fixedKey = { ...mod, quiz: mod.quiz.map((q, i) => (i === 1 ? { ...q, correct: 1 } : q)) };
+chk("correcting a key regrades the stored answers", quizScoreOf(p1, fixedKey as never), 3);
+
+console.log("\n-- the pass mark scales with the quiz --");
+chk("6 questions still need 4", passMark(6), 4);
+chk("4 questions need 3, not all 4", passMark(4), 3);
+chk("14 questions need 10, not 4", passMark(14), 10);
+chk("12 questions need 8", passMark(12), 8);
+chk("a one-question quiz needs 1", passMark(1), 1);
+
+console.log("\n-- shape checks on loaded progress --");
+chk("an array is not a progress map", isProgressMap([]), false);
+chk("null is not a progress map", isProgressMap(null), false);
+chk("an object is", isProgressMap({ m01: {} }), true);
 
 console.log(`\n${fails} failure(s).`);
 process.exit(fails ? 1 : 0);

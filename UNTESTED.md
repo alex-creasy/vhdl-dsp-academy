@@ -64,7 +64,7 @@ run against an actual GHDL** — only against a mock I wrote, which by
 construction agrees with my assumptions about GHDL's behaviour.
 
 ```
-winget install ghdl.ghdl
+winget install ghdl.ghdl.ucrt64.mcode
 python tools\waveform_server.py --run-all --backend ghdl
 ```
 
@@ -175,8 +175,9 @@ lives, which is under the slider rather than at the default:
   the diagram opens on, and it must name the shortfall wherever the
   requested duty cannot be expressed.
 
-Nothing in this section is now blocked. Coverage: **69 assertions
-across 15 diagrams**, at their default state and driven.
+Nothing in this section is now blocked. Coverage: **110 assertions
+across 28 diagrams** (counted from `node tools/test_visuals_claims.js`,
+15 Nov 2026), at their default state and driven.
 
 The remaining diagrams are not unchecked so much as uninteresting to
 check this way — a block schematic or a wiring diagram prints no
@@ -263,7 +264,7 @@ disagree on screen, that is a real bug.
 | then REVERT | original comes back |
 | Tick checklist items, answer quiz questions, close the browser, reopen | still there |
 | Clear browser data, reopen | restores from `progress.json` on disk |
-| Open `index.html` directly, no helper | works, RUN buttons become copy buttons |
+| Stop the helper with the app open | works, RUN buttons become copy buttons |
 
 `/api/save` has 21 automated tests covering what it *refuses*. What
 nothing has tested is the ordinary path through the actual editor.
@@ -277,8 +278,6 @@ Not gaps — decisions, recorded so they are not rediscovered as bugs.
 - **No synthesis or timing numbers.** M02 teaches the concepts; the app
   cannot run `synth_design`, and pretending otherwise would be worse
   than the honest gap.
-- **M33, M31, M15 have no diagram.** Three of the original five; M20 and
-  M21 now have one.
 - **M25 and M33 have no generated stimulus.** Reasons in
   `SYLLABUS_REVIEW.md` §9.
 - **Three analysis blocks cannot be checked until the coursework is
@@ -306,9 +305,11 @@ learner who is slow.
 
 ## If you only do one thing
 
-**U3.** Tier 1 is closed. The largest remaining gap is the forty
-diagrams whose arithmetic nothing checks -- the class of bug that had a
-caption claiming a sidelobe of 1 while the code produced 5.
+**U4, the quiz answers.** Tiers 1 and 2's diagram work are closed: U3
+says nothing there is blocked any more. What no tool can settle is
+whether each marked answer is right, and 210 of 241 questions still
+have no explanation to argue with (M05, M09 and M12 now have one for
+every question). Read them as you study each module.
 
 ---
 

@@ -323,7 +323,8 @@ def get_status(path):
 def raw_get(path):
     """Send an unnormalised path straight down the socket."""
     s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
-    s.sendall(("GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" % path).encode())
+    s.sendall(("GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n"
+               % (path, PORT)).encode())
     data = b""
     try:
         while True:
@@ -350,6 +351,193 @@ def post_to(path, body, timeout=15):
             return e.code, json.load(e)
         except Exception:
             return e.code, None
+
+
+def raw_request(method, path, headers, body=b""):
+    """(status, body) for a hand-built request, headers exactly as given."""
+    s = socket.create_connection(("127.0.0.1", PORT), timeout=10)
+    lines = ["%s %s HTTP/1.1" % (method, path)]
+    lines += ["%s: %s" % kv for kv in headers.items()]
+    lines += ["Connection: close", "", ""]
+    s.sendall("\r\n".join(lines).encode() + body)
+    data = b""
+    try:
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+    except socket.timeout:
+        pass
+    s.close()
+    head, _, rest = data.partition(b"\r\n\r\n")
+    try:
+        status = int(head.split(b" ", 2)[1])
+    except (IndexError, ValueError):
+        status = 0
+    return status, rest.decode("utf-8", "replace")
+
+
+def test_request_guard():
+    """Other websites must not be able to drive the helper.
+
+    The attack this exists for: a page on any site POSTs to
+    http://127.0.0.1:8756/api/save with Content-Type text/plain. That is a
+    CORS "simple request", so the browser sends it without a preflight and
+    the helper -- which used to read the body as JSON whatever it was
+    labelled -- overwrote a coursework file. A second POST to /api/run then
+    simulated it, and VHDL's std.textio can write anywhere. Every check
+    here is one leg of that chain.
+    """
+    print("\n[4c] requests from other websites are refused")
+    key, f = None, None
+    ex = json.load(open(os.path.join(ROOT, "exercises.json"), encoding="utf-8"))
+    for k, v in ex.items():
+        if "coursework" in k and v["files"]:
+            key, f = k, v["files"][0]
+            break
+    target = os.path.join(ROOT, f)
+    before = open(target, "rb").read()
+    host = "127.0.0.1:%d" % PORT
+    body = json.dumps({"key": key, "file": f, "content": "-- pwned\n"}).encode()
+
+    def attempt(label, headers):
+        h = {"Host": host, "Content-Length": str(len(body))}
+        h.update(headers)
+        st, _ = raw_request("POST", "/api/save", h, body)
+        check("refused: %s" % label, st == 403, "status %r" % st)
+
+    attempt("text/plain from another site (the no-preflight route)",
+            {"Origin": "https://evil.example", "Content-Type": "text/plain"})
+    attempt("application/json from another site",
+            {"Origin": "https://evil.example", "Content-Type": "application/json"})
+    attempt("text/plain with no Origin at all",
+            {"Content-Type": "text/plain"})
+    attempt("form encoding", {"Content-Type": "application/x-www-form-urlencoded"})
+    attempt("an opaque origin (sandboxed frame, file://)",
+            {"Origin": "null", "Content-Type": "application/json"})
+    attempt("a rebound hostname",
+            {"Host": "attacker.example:%d" % PORT, "Content-Type": "application/json"})
+    attempt("a lookalike origin",
+            {"Origin": "http://127.0.0.1.evil.example", "Content-Type": "application/json"})
+    check("...and the file was not touched", open(target, "rb").read() == before)
+
+    st, _ = raw_request("POST", "/api/run", {
+        "Host": host, "Origin": "https://evil.example", "Content-Type": "text/plain",
+        "Content-Length": "2"}, b"{}")
+    check("refused: /api/run from another site", st == 403, st)
+    st, _ = raw_request("POST", "/api/progress", {
+        "Host": host, "Origin": "https://evil.example", "Content-Type": "text/plain",
+        "Content-Length": "2"}, b"{}")
+    check("refused: /api/progress from another site", st == 403, st)
+    st, _ = raw_request("OPTIONS", "/api/save", {
+        "Host": host, "Origin": "https://evil.example",
+        "Access-Control-Request-Method": "POST"})
+    check("a CORS preflight is never approved", st == 403, st)
+
+    print("\n[4d] DNS rebinding cannot read the repo")
+    st, _ = raw_request("GET", "/exercises.json", {"Host": "attacker.example:%d" % PORT})
+    check("refused: GET with a foreign Host", st == 403, st)
+    st, _ = raw_request("GET", "/api/progress", {"Host": "attacker.example"})
+    check("refused: /api/progress with a foreign Host", st == 403, st)
+
+    print("\n[4e] the app itself still gets through")
+    for label, h in [("direct, no Origin", {}),
+                     ("helper origin", {"Origin": "http://127.0.0.1:%d" % PORT}),
+                     ("Vite dev server origin", {"Origin": "http://localhost:5173",
+                                                 "Host": "localhost:5173"}),
+                     ("IPv6 loopback", {"Origin": "http://[::1]:%d" % PORT,
+                                        "Host": "[::1]:%d" % PORT})]:
+        hh = {"Host": host, "Content-Type": "application/json; charset=utf-8",
+              "Content-Length": "2"}
+        hh.update(h)
+        st, txt = raw_request("POST", "/api/run", hh, b"{}")
+        # {} has no key, so 400 "Unknown exercise key" is the success case:
+        # the request reached the allowlist instead of being turned away.
+        check("allowed: %s" % label, st == 400 and "Unknown exercise" in txt, (st, txt[:80]))
+
+    print("\n[4f] private files are not served")
+    for path in ["/progress.json", "/waveform_config.json", "/run_log.jsonl",
+                 "/.git/config", "/.gitignore", "/.sim_work/x.vcd",
+                 "/modules/03-combinational-logic/coursework/coursework_skeleton.vhd.orig",
+                 "/node_modules/preact/package.json"]:
+        st, _ = raw_request("GET", path, {"Host": host})
+        check("not served: %s" % path, st == 404, st)
+
+    print("\n[4g] a bad Content-Length is refused, not trusted")
+    for label, cl in [("negative", "-1"), ("not a number", "abc")]:
+        t0 = time.time()
+        st, _ = raw_request("POST", "/api/progress", {
+            "Host": host, "Content-Type": "application/json", "Content-Length": cl})
+        check("refused: %s Content-Length" % label,
+              st == 400 and time.time() - t0 < 5, (st, round(time.time() - t0, 1)))
+    check("helper still answers afterwards", get_status("/api/ping") == 200)
+
+
+def test_vivado_newest():
+    print("\n[6c] the newest Vivado wins, by version not by path")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_viv", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+    paths = [r"D:\Xilinx\Vivado\2019.1\settings64.bat",
+             r"C:\Xilinx\Vivado\2023.1\settings64.bat",
+             r"C:\Program Files\Xilinx\Vivado\2025.2\settings64.bat",
+             r"C:\Xilinx\Vivado\2024.10\settings64.bat"]
+    check("2025.2 beats 2023.1, 2024.10 and a D: drive",
+          ws.newest_vivado(paths) == paths[2], ws.newest_vivado(paths))
+    check("2024.10 beats 2024.2 (numeric, not text)",
+          ws.newest_vivado([r"C:\X\2024.2\s.bat", r"C:\X\2024.10\s.bat"])
+          == r"C:\X\2024.10\s.bat")
+    check("AMDDesignTools layout is searched",
+          any("AMDDesignTools" in p for p in ws._vivado_patterns()))
+    check("nothing found -> None", ws.newest_vivado([]) is None)
+    check("off-drive work dir does not crash the GHW note",
+          isinstance(ws._display_path(r"Z:\elsewhere\x.ghw" if os.name == "nt"
+                                      else "/elsewhere/x.ghw"), str))
+
+
+def test_runs_are_serialised():
+    print("\n[6d] simulations do not share the library concurrently")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_lock", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+    import threading as _th
+    seen, inside, peak = [], [0], [0]
+    guard = _th.Lock()
+
+    def fake(run_dir, entry, *a):
+        with guard:
+            inside[0] += 1
+            peak[0] = max(peak[0], inside[0])
+        time.sleep(0.2)
+        with guard:
+            inside[0] -= 1
+        seen.append(run_dir)
+        return {"verdict": "pass"}
+
+    saved_run, saved_prune, saved_dir = ws._run_exercise_in, ws.prune_work_dir, ws.WORK_DIR
+    ws._run_exercise_in = fake
+    ws.prune_work_dir = lambda *a, **k: None
+    ws.WORK_DIR = tempfile.mkdtemp(prefix="waveform_lock_")
+    try:
+        e = {"snapshot": "s", "top": "t", "files": []}
+        ts = [_th.Thread(target=ws.run_exercise, args=(e, None)) for _ in range(4)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        check("four headless runs never overlap", peak[0] == 1, "peak %d" % peak[0])
+        check("they share the work dir", all(d == ws.WORK_DIR for d in seen))
+        seen.clear()
+        ws.run_exercise(e, None, gui=True, backend="vivado")
+        check("a Vivado GUI run gets a private directory",
+              seen and seen[0] != ws.WORK_DIR and os.path.dirname(seen[0]) == ws.WORK_DIR,
+              seen)
+    finally:
+        shutil.rmtree(ws.WORK_DIR, ignore_errors=True)
+        ws._run_exercise_in, ws.prune_work_dir, ws.WORK_DIR = saved_run, saved_prune, saved_dir
 
 
 def test_save_endpoint():
@@ -606,7 +794,9 @@ def test_backend_selection_and_scripts():
         except Exception:
             pass
         os.remove = real_remove
-        tcls = _glob.glob(os.path.join(ws.WORK_DIR, "*.tcl"))
+        # recursive: a Vivado GUI run works in a private gui_<snapshot>/
+        # directory so it cannot block or collide with headless runs.
+        tcls = _glob.glob(os.path.join(ws.WORK_DIR, "**", "*.tcl"), recursive=True)
         body = open(tcls[0]).read() if tcls else ""
         check("%s: VCD %s" % (label, "captured" if want_vcd else "not captured"),
               ("open_vcd" in body) == want_vcd, body[:80])
@@ -1407,7 +1597,15 @@ def main():
             return 1
 
         print("[1] static serving")
-        for path in ["/", "/visuals.js", "/styles.css", "/exercises.json"]:
+        # "/" is the BUILT page. dist/ is gitignored, so a fresh clone (and
+        # CI) has none, and the helper deliberately answers 503 with an
+        # explanation instead -- section [15] covers both cases. Expecting
+        # 200 here meant this suite only ever passed on a machine where
+        # someone had happened to run `npm run build`.
+        built = os.path.isfile(os.path.join(ROOT, "dist", "index.html"))
+        check("serves / (%s)" % ("built: 200" if built else "no dist/: 503 explanation"),
+              get_status("/") == (200 if built else 503))
+        for path in ["/visuals.js", "/styles.css", "/exercises.json"]:
             check("serves %s" % path, get_status(path) == 200)
         check("404 for missing file", get_status("/definitely-not-here.txt") == 404)
         check("survives a 404", get_status("/api/ping") == 200)
@@ -1442,6 +1640,7 @@ def main():
         test_save_endpoint()
         test_progress_endpoint()
         test_manifest_reload()
+        test_request_guard()
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m03"})
@@ -1510,6 +1709,8 @@ def main():
     test_bundled_ghdl_lookup()
     test_sim_route_is_as_narrow_as_the_rest()
     test_built_app_is_served()
+    test_vivado_newest()
+    test_runs_are_serialised()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

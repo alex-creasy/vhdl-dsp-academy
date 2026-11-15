@@ -553,6 +553,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "1 fractional bit and 7 integer bits, 8 bits total, so the range runs from -64 up to +63.5 in steps of a half",
       ],
       correct: 1,
+      explain:
+        "In this course's Qm.n, m counts the integer bits including the sign and n the fractional bits. Q1.7 is 8 bits weighted -1, 1/2, 1/4 ... 1/128, so it runs from -1.0 up to 1 - 1/128, about 0.992.",
     },
     {
       q: "What does VHDL's numeric_std actually store for a fixed-point signal — is the binary point represented in hardware?",
@@ -563,6 +565,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "Yes: numeric_std carries a dedicated binary-point field alongside the vector, and the simulator uses it to align operands automatically",
       ],
       correct: 0,
+      explain:
+        "`signed` and `unsigned` are arrays of bits read as two's complement or plain binary integers. Where the binary point sits is a convention you keep track of; the hardware adds and multiplies integers either way. (VHDL-2008's fixed_pkg does carry the point in the type, through negative indices, but numeric_std does not.)",
     },
     {
       q: "Multiplying a Q1.7 value by another Q1.7 value produces a full-precision result in what format?",
@@ -573,6 +577,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "Q1.14 — only the fractional bits add, since the sign bit is shared",
       ],
       correct: 2,
+      explain:
+        "A product's width is the sum of the operand widths: 8 x 8 gives 16 bits. Integer bits add (1 + 1 = 2) and fractional bits add (7 + 7 = 14), so Q2.14. The second integer bit is needed for one case only: -1 x -1 = +1, which Q1.14 cannot hold.",
     },
     {
       q: "Why does truncation (versus round-half-up) matter more as you chain more fixed-point operations together (e.g. many filter taps)?",
@@ -583,6 +589,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "Truncation only ever disturbs the sign bit, so the magnitude is unaffected and the error cannot grow with the number of stages",
       ],
       correct: 0,
+      explain:
+        "Truncation in two's complement always rounds down, so each operation's error averages about half an output LSB below zero instead of zero. Chained through many taps those errors add up into a DC offset. Rounding's errors average out close to zero, so only the noise grows, not a bias.",
     },
     {
       q: "In two's complement, dropping the low bits of a value rounds it which way?",
@@ -605,6 +613,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "From the exact midpoint, which has no partner on the other side to cancel against and always rounds up — about 1/512 LSB with 8 bits dropped",
       ],
       correct: 3,
+      explain:
+        "Every discarded bit pattern except one has a partner the same distance from the midpoint on the other side, and their errors cancel. The exact midpoint (discarded bits 1000...0) has no partner and always rounds up, by half an LSB. With 8 bits dropped it is 1 pattern in 256, so the mean error is 1/2 x 1/256 = 1/512 LSB.",
     },
     {
       q: "What does convergent (round-half-to-even) rounding do differently, and what does it buy?",
@@ -615,6 +625,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "It converges on the nearest representable value over several cycles, trading latency for an error that is smaller than one LSB",
       ],
       correct: 0,
+      explain:
+        "Convergent rounding changes only what happens at an exact tie: it goes to the even neighbour, so ties split evenly up and down and the 1/512 LSB bias of round-half-up disappears. Every other value rounds to nearest exactly as before, so no resolution is lost; the cost is a little extra logic to look at the LSB.",
     },
     {
       q: "Why is saturation generally preferred over silent wraparound for a real signal (e.g. audio), even though both are just different ways of handling overflow?",
@@ -625,6 +637,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "There is no real difference: both produce identical output for in-range values, and overflow is rare enough in practice not to matter",
       ],
       correct: 1,
+      explain:
+        "Saturation clamps an overflow to the nearest representable value, so the error is as small as it can be. Wraparound turns a slight overflow into a full-scale jump of the opposite sign, which in audio is a loud click. numeric_std itself wraps; saturation is logic you add.",
     },
     {
       q: "(Stretch) Using SNR(dB) = 6.02*N + 1.76, roughly how much does one additional bit of word width improve dynamic range?",
@@ -635,6 +649,8 @@ result <= std_logic_vector(rounded_full(14 downto 7));  -- now truncate — but 
         "No measurable effect on dynamic range",
       ],
       correct: 2,
+      explain:
+        "Each extra bit doubles the number of levels, and 20 log10(2) is about 6.02 dB. Strictly the formula is the quantisation SNR of a full-scale sine wave, which is the usual working figure for a datapath's dynamic range.",
     },
   ],
 };

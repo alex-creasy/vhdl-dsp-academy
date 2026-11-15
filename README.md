@@ -53,32 +53,25 @@ you work; closing it just turns the RUN buttons back into copy buttons.
 > don't need to install anything at all. If it still can't find one, run
 > `check_python.bat` for a report of what's actually on your machine.
 
-**Or: double-click `index.html`.** The app works completely standalone this
-way too — theory, examples, quizzes, progress and all the interactive
-visuals. The only thing you lose is the RUN buttons, because a page opened
-via `file://` isn't allowed to launch programs (browsers block that
-deliberately, and no amount of cleverness gets around it — that's exactly the
-gap the helper exists to close). You still get the copy-to-clipboard command
-buttons.
+**Not: double-clicking `index.html`, or `python -m http.server`.** Both used
+to be recommended here and neither works any more. The `index.html` in this
+folder loads `/src/main.tsx`, which is TypeScript: only Vite (`npm run dev`)
+or the build (`dist/`, served by the helper) can turn it into something a
+browser runs, so either route gives a blank page. `dist/index.html` does not
+open from `file://` either — it uses absolute `/assets/…` paths. Use
+`npm run dev` or `start_waveform.bat`.
 
-Either way it runs entirely locally, with no build step and no network
-dependency other than loading two Google Fonts on first load (everything
-still works fine offline; it just falls back to system fonts).
+Without a simulator the app still works fully — theory, examples, quizzes,
+progress and all the interactive visuals — and the RUN buttons become
+copy-to-clipboard command buttons instead.
+
+It runs entirely locally. The only network request is for two Google Fonts
+on first load; offline it falls back to system fonts.
 
 Your progress (which modules/tabs you've viewed, coursework checklist,
-quiz scores) is saved via `localStorage` in that browser, tied to this
-file's location on disk. If you ever see progress not saving (some
-browsers restrict `localStorage` for files opened directly via
-`file://`), the fix is to serve the folder over a trivial local HTTP
-server instead of double-clicking it, e.g. from a terminal in this
-folder:
-
-```
-python -m http.server 8000
-```
-
-then open `http://localhost:8000` in your browser. Entirely optional —
-try double-clicking `index.html` first.
+quiz answers) is saved in the browser's `localStorage`, and — while the
+helper is running — mirrored to `progress.json` in this folder, so
+clearing the browser does not reset the course.
 
 ---
 
@@ -213,10 +206,12 @@ Moving the whole repo out of OneDrive fixes this too, and also fixes
 3. `vivado_settings` in `waveform_config.json`
 4. a glob of the usual install locations —
    `C:\Xilinx\Vivado\*\settings64.bat`, the same on `D:`,
-   `C:\Program Files\Xilinx\Vivado\*`, and `C:\Xilinx\*\Vivado\*`
-   (on Linux, `/opt/Xilinx`, `/tools/Xilinx` and `~/Xilinx`). Several
-   versions installed sorts by name and takes the last, which is the
-   newest.
+   `C:\Program Files\Xilinx\Vivado\*`, `C:\Xilinx\*\Vivado\*`, and the
+   newer AMD layout `C:\AMDDesignTools\*\Vivado` (on Linux, `/opt/Xilinx`,
+   `/tools/Xilinx`, `~/Xilinx` and `/opt/AMDDesignTools`). With several
+   versions installed the highest version number wins, wherever it is
+   installed — it used to sort by path, so a `D:` install or an older
+   `C:\Xilinx` one beat a newer `C:\Program Files` one.
 5. nothing — in which case the run just relies on `xvhdl` already being
    on PATH.
 
@@ -282,7 +277,7 @@ Worth running after any batch of new modules.
 
 ### Option 0b — `run_test.bat` (no helper, still one double-click)
 
-Double-click `run_test.bat` for a numbered menu of all 36 exercises; pick one
+Double-click `run_test.bat` for a numbered menu of all 81 exercises; pick one
 and it compiles, elaborates and runs it in a console window. Or pass a key
 directly: `run_test.bat coursework_m11`. Useful if you'd rather not have a
 helper running, or if Python isn't available.
@@ -474,13 +469,18 @@ builds the page and writes `waveform-<version>.zip` (under 1 MB). The
 recipient unzips and double-clicks `start_waveform.bat`; they need
 Python 3 and a simulator.
 
-Three things it is careful about, each because the obvious version gets
-it wrong:
+Things it is careful about, each because the obvious version gets it
+wrong:
 
-- **Coursework skeletons come from git, not from disk.** You learn from
-  this same folder, so the skeleton files in your working tree are
-  part-finished answers. The zip takes the committed versions and lists
-  any it substituted.
+- **Coursework skeletons come from git, not from disk — in the files and
+  in the page.** You learn from this same folder, so the skeleton files
+  in your working tree are part-finished answers. The zip takes the
+  committed `modules/`, `common/` and `exercises.json`, and the page is
+  built with `WAVEFORM_RELEASE=1` so its code listings are the committed
+  text too (they are inlined into the JS at build time). It then checks
+  that none of your edited lines reached the bundle and that every file
+  `exercises.json` names is in the zip, and refuses to write the zip if
+  either check fails.
 - **Your progress, run history and install paths are left out** —
   `progress.json`, `run_log.jsonl`, `waveform_config.json`.
 - **It will tell you there is no LICENSE file**, which there currently

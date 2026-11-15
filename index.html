@@ -15,8 +15,8 @@
   module code below can read (see src/components/Viz.tsx). It must load
   first so renderers are registered before anything mounts.
 
-  It stays this way deliberately — it's 92 KB of working, twice-tested
-  renderers, and converting it would be churn for no gain.
+  It is now about 240 KB and untyped, so moving it into src/ as TypeScript
+  is worth doing; until then, its tests are tools/test_visuals_*.js.
 -->
 <script src="/visuals.js"></script>
 

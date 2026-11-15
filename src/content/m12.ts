@@ -377,6 +377,8 @@ end process;`,
         "There is no structural difference; the two names describe the same delay-line-and-multiplier arrangement from different points of view",
       ],
       correct: 0,
+      explain:
+        "Feedback is the defining feature: y[n] depends on y[n-1], so an impulse keeps circulating and the response can go on for ever. A FIR filter only combines delayed inputs, so its impulse response ends after as many samples as it has taps. Both use multipliers and adders.",
     },
     {
       q: "Why is Example 1's leaky integrator guaranteed to converge (never diverge) for any input?",
@@ -387,6 +389,8 @@ end process;`,
         "Convergence is not in fact guaranteed: whether the state settles depends on the input, and a sustained full-scale input will walk it to the rail",
       ],
       correct: 1,
+      explain:
+        "The update is y += (x - y) >> K, which is y[n] = (1 - 2^-K) y[n-1] + 2^-K x[n]. The feedback gain 1 - 2^-K is below 1 for every K >= 1, so the pole sits inside the unit circle and the gap between y and a constant x shrinks every sample. With truncation the last few LSB of that gap can stall, but y never runs away from x.",
     },
     {
       q: "What's the practical difference between Direct Form I and Direct Form II for implementing a general IIR filter?",
@@ -397,6 +401,8 @@ end process;`,
         "They compute genuinely different results: DF-II applies the feedback before the feedforward taps, which shifts the filter's phase response",
       ],
       correct: 2,
+      explain:
+        "Direct Form I keeps one delay line for the inputs and another for the outputs. Direct Form II reorders the same transfer function so one delay line feeds both the feedback and the feedforward taps, which is the minimum number of registers for that order. In exact arithmetic they compute the same thing; in fixed point DF-II's internal node can need more headroom.",
     },
     {
       q: "Why can't an IIR filter defer rounding to 'the very end,' the way Module 11's FIR filters could?",
@@ -407,16 +413,20 @@ end process;`,
         "An IIR filter needs no rounding at all: the feedback path is a shift, and a shift discards low bits without introducing any error to round",
       ],
       correct: 1,
+      explain:
+        "In a FIR every product feeds one final sum, so you can keep full precision to the end and round once. In an IIR the output is stored and fed back into the next sample, so whatever width y[n-1] is stored at, it stays at. Rounding has to happen inside the loop, every cycle, and the feedback then shapes its error, which is what the noise-gain question is about.",
     },
     {
-      q: "In the coursework, why doesn't saturating the accumulator make it a genuinely stable filter?",
+      q: "In the coursework, saturating the accumulator keeps its output inside the representable range. Why does that still not make it a stable filter?",
       options: [
-        "Saturating logic is not synthesisable, so the clamp exists in simulation only and the real hardware would still wrap on the first overflow",
         "Saturation makes instability worse rather than better, because clamping introduces a nonlinearity that can push a marginal loop into oscillation",
-        "It does make it stable: a filter whose state cannot leave the representable range satisfies the definition of bounded-input bounded-output stability",
         "Saturation only prevents the wraparound glitch by clamping at the rails; it does nothing about a feedback gain of 1 having nothing to pull it back",
+        "Saturating logic is not synthesisable, so the clamp exists in simulation only and the real hardware would still wrap on the first overflow",
+        "It does make it stable: a filter whose state cannot leave the representable range satisfies the definition of bounded-input bounded-output stability",
       ],
-      correct: 3,
+      correct: 1,
+      explain:
+        "This filter's pole is at exactly z = 1, so a constant input still drives the state steadily towards a rail. Saturation stops the wraparound glitch, but the output then sits at the rail, no longer related to the input. Its output is bounded only because the arithmetic ran out of range. BIBO stability is a property of the linear filter, and that filter still has nothing pulling it back.",
     },
     {
       q: "(Stretch) In z-transform terms, a causal IIR filter is stable if and only if:",
@@ -427,6 +437,8 @@ end process;`,
         "It is implemented in Direct Form II rather than Direct Form I",
       ],
       correct: 0,
+      explain:
+        "A causal filter's impulse response is a sum of terms p^n, one for each pole p. Those terms die away only if |p| < 1 for every pole; a single pole on or outside the unit circle gives a term that never decays, or grows. Zeros shape the response but do not affect stability.",
     },
     {
       q: "You increase K in the leaky integrator from 2 to 6 to get more smoothing. What else changes?",
@@ -438,7 +450,7 @@ end process;`,
       ],
       correct: 3,
       explain:
-        "The fix is extra fractional bits on the state, ROUNDED not truncated — a truncation bias inside a feedback loop accumulates towards a DC offset rather than averaging away.",
+        "The pole is at z = 1 - 2^-K. Rounding noise injected into the loop each cycle reaches the output with power gain 1/(1 - (1 - 2^-K)^2): about 2.3 at K = 2 and 32 at K = 6, 14 times more, or about 11.5 dB. DC gain stays 1 and the filter stays stable. The fix is extra fractional bits on the state, rounded rather than truncated: a truncation bias inside a feedback loop builds up into a DC offset instead of averaging away.",
     },
   ],
 };

@@ -429,7 +429,6 @@ case state is
         example: `subtype byte_t  is std_logic_vector(7 downto 0);
 subtype index_t is integer range 0 to 15;`,
         detect: /^\s*subtype\b/im,
-        seenIn: "m06",
       },
       {
         token: "function",

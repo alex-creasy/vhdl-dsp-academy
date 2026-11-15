@@ -235,7 +235,7 @@ right.
 |---|---|---|
 | E1 | Close the browser, reopen the app | Progress should still be there |
 | E2 | Tick some checklist items, answer some quiz questions, then delete browser data and reopen | Should restore from `progress.json` on disk |
-| E3 | Open the app by double-clicking `index.html` instead of the helper | Should work fully except RUN buttons become copy buttons |
+| E3 | Stop the helper while `npm run dev` is running | Everything except RUN works; RUN buttons become copy buttons. (Double-clicking `index.html` is not a supported route: it loads TypeScript and shows a blank page.) |
 | E4 | Resize the browser narrow | Prev/Next should stack vertically |
 
 ---

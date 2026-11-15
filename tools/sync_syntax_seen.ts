@@ -24,9 +24,21 @@
    reference solution, a bonus file or a generated stimulus bench has
    not been put in front of the reader yet, and saying it has would
    repeat the original mistake in the other direction.
+
+   AS COMMITTED, NOT AS EDITED
+   ---------------------------
+   The coursework skeletons are the files the learner edits in place.
+   Reading them from disk meant the reference was computed from whatever
+   half-finished answer was in the working tree: `subtype` was recorded
+   as "first seen in m06" because the author's own M06 testbench answer
+   used it, and on every clean checkout the check then failed. A file
+   with local edits is read as committed (`git show HEAD:path`), and an
+   untracked one is ignored. Without git (an unpacked release) the disk
+   is all there is, and is used as-is.
    ============================================================ */
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allSyntax } from "../src/content/syntax.ts";
@@ -35,10 +47,30 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SYNTAX_TS = join(ROOT, "src", "content", "syntax.ts");
 const SHOWN = new Set(["examples", "coursework"]);
 
+function git(args: string[]): string | null {
+  try {
+    return execFileSync("git", args, {
+      cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Files under modules/ whose disk copy is not the committed one, or null without git. */
+function localState(): { edited: Set<string>; untracked: Set<string> } | null {
+  const edited = git(["ls-files", "-m", "--", "modules"]);
+  const untracked = git(["ls-files", "-o", "--exclude-standard", "--", "modules"]);
+  if (edited === null || untracked === null) return null;
+  const set = (t: string) => new Set(t.split("\n").map((l) => l.trim()).filter(Boolean));
+  return { edited: set(edited), untracked: set(untracked) };
+}
+
 /** module number -> all the VHDL the reader is shown there, comments stripped. */
 export function shownSource(): Map<number, string> {
   const out = new Map<number, string>();
   const mods = join(ROOT, "modules");
+  const local = localState();
   for (const d of readdirSync(mods).sort()) {
     const m = /^(\d\d)-/.exec(d);
     if (!m) continue;
@@ -49,7 +81,11 @@ export function shownSource(): Map<number, string> {
       if (!statSync(dir).isDirectory()) continue;
       for (const f of readdirSync(dir).sort()) {
         if (!f.endsWith(".vhd")) continue;
-        text += readFileSync(join(dir, f), "utf8").replace(/--[^\n]*/g, "") + "\n";
+        const rel = `modules/${d}/${sub}/${f}`;
+        if (local?.untracked.has(rel)) continue;
+        const committed = local?.edited.has(rel) ? git(["show", `HEAD:${rel}`]) : null;
+        const src = committed ?? readFileSync(join(dir, f), "utf8");
+        text += src.replace(/--[^\n]*/g, "") + "\n";
       }
     }
     out.set(Number(m[1]), text);

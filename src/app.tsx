@@ -84,10 +84,21 @@ export default function App() {
         if (cancelled) return;
         setProgress((local) => {
           // The mirror on disk predates stamps just as localStorage does,
-          // so it gets the same treatment rather than reintroducing what
-          // was just cleared.
-          const merged = P.chooseProgress(local, disk);
-          const { progress: chosen, cleared } = P.dropStaleQuizAnswers(merged, MODULES);
+          // so it gets the same treatment -- BEFORE the merge. Dropping
+          // only afterwards let a long stale attempt on disk win the merge
+          // over a short current one in this browser, and then be thrown
+          // away, taking the current answers with it.
+          const diskClean = disk ? P.dropStaleQuizAnswers(disk, MODULES) : null;
+          const merged = P.chooseProgress(local, diskClean?.progress ?? null, (id) => {
+            const m = MODULE_BY_ID[id];
+            return m ? P.quizStamp(m.quiz) : undefined;
+          });
+          const { progress: chosen, cleared: after } = P.dropStaleQuizAnswers(merged, MODULES);
+          // A module is only "cleared" for the reader if nothing current
+          // survived the merge for it.
+          const cleared = [...(diskClean?.cleared ?? []), ...after].filter(
+            (id) => Object.keys(chosen[id]?.quizAnswers ?? {}).length === 0,
+          );
           if (cleared.length) setStaleQuiz((prev) => [...new Set([...prev, ...cleared])]);
           // Adopt before unlocking the mirror, so the first thing written
           // to disk is the merged state and not whatever this session has
@@ -220,7 +231,9 @@ export default function App() {
     });
 
   const resetQuiz = () =>
-    update(mod.id, (m) => ({ ...m, quizAnswers: {}, quizScore: 0, quizStamp: undefined }));
+    // quizScore undefined, not 0: a stored 0 with no stamp was read on the
+    // next load as answers to an old quiz, and announced as such.
+    update(mod.id, (m) => ({ ...m, quizAnswers: {}, quizScore: undefined, quizStamp: undefined }));
 
   const blocksFor = (tab: Tab) =>
     tab === "theory" ? mod.theory : tab === "examples" ? mod.examples : mod.coursework;

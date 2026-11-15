@@ -7,7 +7,7 @@
    ============================================================ */
 
 import type { QuizQuestion } from "~/schema";
-import { QUIZ_PASS_MARK } from "~/lib/progress";
+import { passMark } from "~/lib/progress";
 
 interface Props {
   questions: QuizQuestion[];
@@ -27,12 +27,13 @@ export default function Quiz({ questions, answers, onAnswer, onReset }: Props) {
     0,
   );
   const complete = answered === questions.length;
+  const mark = passMark(questions.length);
 
   return (
     <div class="quiz">
       <h2>Quick check</h2>
       <p>
-        {questions.length} questions. Score {QUIZ_PASS_MARK} or more, with the coursework
+        {questions.length} questions. Score {mark} or more, with the coursework
         checklist complete, to mark this module done.
       </p>
 
@@ -80,8 +81,8 @@ export default function Quiz({ questions, answers, onAnswer, onReset }: Props) {
           {answered > 0 && <> · {score} correct</>}
         </span>
         {complete && (
-          <strong class={score >= QUIZ_PASS_MARK ? "pass" : "fail"}>
-            {score >= QUIZ_PASS_MARK ? "PASSED" : `Need ${QUIZ_PASS_MARK} to pass`}
+          <strong class={score >= mark ? "pass" : "fail"}>
+            {score >= mark ? "PASSED" : `Need ${mark} to pass`}
           </strong>
         )}
         {answered > 0 && (

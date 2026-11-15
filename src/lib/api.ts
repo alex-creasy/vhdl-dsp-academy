@@ -131,8 +131,8 @@ export async function run(exercise: string, opts: RunOptions = {}): Promise<RunR
  * a cached copy is exactly the thing being avoided.
  *
  * Returns null rather than throwing when the file cannot be fetched --
- * opening index.html directly is a supported mode, and there the bundled
- * snapshot is the only copy there is.
+ * with no helper behind the page, the bundled snapshot is the only copy
+ * there is.
  */
 export async function readFile(path: string): Promise<string | null> {
   try {

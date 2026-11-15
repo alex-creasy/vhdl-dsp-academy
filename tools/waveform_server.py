@@ -22,11 +22,17 @@ browser has open. So:
 
   * It binds to 127.0.0.1 only, never 0.0.0.0 — nothing outside this machine
     can reach it.
+  * Every request must carry a loopback Host, and any Origin must be
+    loopback too; POSTs must be application/json, which forces a CORS
+    preflight that is never approved. Without this, any website open in the
+    browser could write a .vhd through /api/save and then RUN it -- and VHDL
+    can write arbitrary files through std.textio. See request_allowed().
   * /api/run accepts an exercise KEY ONLY, checked against exercises.json.
     It never accepts a command, a file path, or a top-level entity name from
-    the page. A compromised or malicious page can at worst run one of your
-    own testbenches, which is harmless.
-  * Static file serving is confined to this folder and refuses path traversal.
+    the page.
+  * Static file serving is confined to this folder, refuses path traversal,
+    and never serves dotfiles, progress.json, waveform_config.json or the
+    run journal.
   * Simulator work products land in a scratch dir (.sim_work/), never mixed
     into your source tree.
 
@@ -221,27 +227,52 @@ def find_vivado_settings(explicit=None):
         except Exception:
             pass
 
+    hits = []
+    for pat in _vivado_patterns():
+        hits.extend(glob.glob(pat))
+    return newest_vivado(hits)
+
+
+def _vivado_patterns():
     if IS_WINDOWS:
-        patterns = [
+        return [
             r"C:\Xilinx\Vivado\*\settings64.bat",
             r"D:\Xilinx\Vivado\*\settings64.bat",
             r"C:\Program Files\Xilinx\Vivado\*\settings64.bat",
             r"C:\Xilinx\*\Vivado\*\settings64.bat",
+            # Newer AMD installers default to <root>\<version>\Vivado.
+            r"C:\AMDDesignTools\*\Vivado\settings64.bat",
+            r"D:\AMDDesignTools\*\Vivado\settings64.bat",
         ]
-    else:
-        patterns = [
-            "/opt/Xilinx/Vivado/*/settings64.sh",
-            "/tools/Xilinx/Vivado/*/settings64.sh",
-            os.path.expanduser("~/Xilinx/Vivado/*/settings64.sh"),
-        ]
-    hits = []
-    for pat in patterns:
-        hits.extend(glob.glob(pat))
-    if hits:
-        # newest version number last
-        hits.sort()
-        return hits[-1]
-    return None
+    return [
+        "/opt/Xilinx/Vivado/*/settings64.sh",
+        "/tools/Xilinx/Vivado/*/settings64.sh",
+        os.path.expanduser("~/Xilinx/Vivado/*/settings64.sh"),
+        "/opt/AMDDesignTools/*/Vivado/settings64.sh",
+        "/tools/AMDDesignTools/*/Vivado/settings64.sh",
+    ]
+
+
+_VIVADO_VERSION_RE = re.compile(r"(?<!\d)(20\d\d)\.(\d+)(?!\d)")
+
+
+def newest_vivado(paths):
+    """The path with the highest Vivado version in it, or None.
+
+    By VERSION, not by path. Sorting the paths as strings put D:\\ ahead
+    of C:\\ whatever was installed there, and C:\\Xilinx\\Vivado\\2023.1
+    ahead of C:\\Program Files\\Xilinx\\Vivado\\2025.2, because "X" sorts
+    after "P". The comment said "newest version wins"; the code said
+    "alphabetically last path wins".
+    """
+    def version(p):
+        found = _VIVADO_VERSION_RE.findall(p)
+        return tuple(int(x) for x in found[-1]) if found else (0, 0)
+    paths = list(paths)
+    if not paths:
+        return None
+    # Ties broken by path so the choice is deterministic.
+    return max(paths, key=lambda p: (version(p), p))
 
 
 def vivado_available_on_path():
@@ -407,6 +438,10 @@ def build_ghdl_script(entry, ghdl, gui=False, vcd=None):
 
     return "\n".join([
         "#!/bin/sh",
+        # Stop at the first failing step, as the Windows script does with
+        # `if errorlevel 1 exit /b 1`. Without it a failed analysis still
+        # ran -e and -r, burying the real error under two more.
+        "set -e",
         "%s -a %s %s" % (g, std, files),
         "%s -e %s %s" % (g, std, top),
         "%s -r %s %s%s" % (g, std, top, run_args),
@@ -577,6 +612,9 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024, force=False):
         if name == PRUNE_MARKER:
             continue          # deleting our own throttle would defeat it
         p = os.path.join(WORK_DIR, name)
+        with _ACTIVE_GUARD:
+            if os.path.normpath(p) in _ACTIVE_DIRS:
+                continue      # an open Vivado GUI is still using it
         try:
             size = (os.path.getsize(p) if os.path.isfile(p) else
                     sum(os.path.getsize(os.path.join(r, f))
@@ -615,6 +653,21 @@ def prune_work_dir(limit_bytes=200 * 1024 * 1024, force=False):
             pass
 
 
+def _display_path(p):
+    """p relative to the repo when it is inside it, otherwise absolute.
+
+    os.path.relpath raises ValueError on Windows when the two paths are on
+    different drives -- which is exactly where the docs suggest putting
+    work_dir -- and an exception here would have killed the whole
+    response for a run that had succeeded.
+    """
+    try:
+        rel = os.path.relpath(p, ROOT)
+    except ValueError:
+        return p
+    return p if rel.startswith("..") else rel.replace("\\", "/")
+
+
 def _kill_tree(proc):
     """Kill a process and everything it spawned.
 
@@ -637,10 +690,49 @@ def _kill_tree(proc):
         pass
 
 
+# One simulation at a time in the shared work directory.
+#
+# The helper is a ThreadingHTTPServer, and every run used to share one
+# compiled library: GHDL's work-obj08.cf and xsim's xsim.dir/work both
+# live in WORK_DIR. Two RUN presses in different panels or tabs -- or the
+# app while a --run-all sweep is going -- analysed into the same library
+# at once, and prune_work_dir could rmtree a snapshot another thread was
+# still elaborating. Headless runs are short (SIM_TIMEOUT_SEC at worst),
+# so they simply queue.
+#
+# A Vivado GUI run is the exception: it holds its process for as long as
+# the window stays open, which would block every other RUN behind it. It
+# gets a private directory of its own instead, so it shares nothing.
+_RUN_LOCK = threading.Lock()
+_ACTIVE_DIRS = set()
+_ACTIVE_GUARD = threading.Lock()
+
+
 def run_exercise(entry, settings, gui=False, waveform=False,
                  backend="vivado", ghdl=None, vcd=True, entry_key=None):
     os.makedirs(WORK_DIR, exist_ok=True)
-    prune_work_dir()
+    private = gui and backend != "ghdl"
+    if private:
+        run_dir = os.path.join(WORK_DIR, "gui_" + entry["snapshot"])
+        os.makedirs(run_dir, exist_ok=True)
+        with _ACTIVE_GUARD:
+            _ACTIVE_DIRS.add(os.path.normpath(run_dir))
+        try:
+            with _RUN_LOCK:
+                prune_work_dir()
+            return _run_exercise_in(run_dir, entry, settings, gui, waveform,
+                                    backend, ghdl, vcd, entry_key)
+        finally:
+            with _ACTIVE_GUARD:
+                _ACTIVE_DIRS.discard(os.path.normpath(run_dir))
+    with _RUN_LOCK:
+        prune_work_dir()
+        return _run_exercise_in(WORK_DIR, entry, settings, gui, waveform,
+                                backend, ghdl, vcd, entry_key)
+
+
+def _run_exercise_in(run_dir, entry, settings, gui, waveform,
+                     backend, ghdl, vcd, entry_key):
 
     # Three distinct intentions, deliberately not two:
     #
@@ -688,7 +780,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     # Elaboration writes into xsim.dir/<snapshot>/. If a previous run left
     # it behind and anything still holds a handle, xelab fails rather than
     # overwriting. Clearing it first makes runs independent of each other.
-    snap_dir = os.path.join(WORK_DIR, "xsim.dir", entry["snapshot"])
+    snap_dir = os.path.join(run_dir, "xsim.dir", entry["snapshot"])
     if os.path.isdir(snap_dir):
         shutil.rmtree(snap_dir, ignore_errors=True)
 
@@ -699,7 +791,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     else:
         # xsim is driven by a Tcl script in both modes.
         if gui or vcd_path:
-            wfd, wave_tcl_path = tempfile.mkstemp(suffix=".tcl", dir=WORK_DIR)
+            wfd, wave_tcl_path = tempfile.mkstemp(suffix=".tcl", dir=run_dir)
             with os.fdopen(wfd, "w") as wfh:
                 wfh.write("# Auto-generated by waveform_server.py.\n")
                 if gui:
@@ -724,7 +816,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
 
         script, ext = build_sim_script(entry, settings, gui=gui, wave_tcl=wave_tcl_path)
 
-    fd, path = tempfile.mkstemp(suffix=ext, dir=WORK_DIR)
+    fd, path = tempfile.mkstemp(suffix=ext, dir=run_dir)
     with os.fdopen(fd, "w", newline="") as fh:
         fh.write(script)
     if not IS_WINDOWS:
@@ -747,7 +839,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
     proc = None
     try:
         proc = subprocess.Popen(
-            cmd, cwd=WORK_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cmd, cwd=run_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, shell=False,
         )
         # GUI mode: no timeout. The user may leave the waveform window
@@ -817,7 +909,7 @@ def run_exercise(entry, settings, gui=False, waveform=False,
                 "GHDL also wrote %s, which holds every VHDL type. Open it in "
                 "GTKWave to see the state. Vivado's own viewer shows it directly."
                 % (len(hidden), "" if len(hidden) == 1 else "s", names, more,
-                   os.path.relpath(ghw, ROOT).replace("\\", "/"))
+                   _display_path(ghw))
             ]
 
     # A parser reports where it gave up, which is below where the mistake
@@ -844,6 +936,79 @@ def run_exercise(entry, settings, gui=False, waveform=False,
 # ----------------------------------------------------------------------------
 # HTTP
 # ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Who may talk to the helper
+# ----------------------------------------------------------------------------
+#
+# Binding to 127.0.0.1 keeps other MACHINES out. It does nothing about other
+# WEBSITES: any page open in the browser can send a request to
+# http://127.0.0.1:8756. A cross-origin POST whose Content-Type is text/plain
+# is a CORS "simple request" -- the browser sends it without asking first and
+# only hides the response -- so before these checks a page anywhere on the
+# internet could overwrite a coursework .vhd file through /api/save, then
+# press RUN on it through /api/run. VHDL's std.textio can write any file the
+# user can, so "at worst it runs one of your own testbenches" was not true.
+#
+# Two independent rules close that:
+#
+#   1. Host must name a loopback address. Defeats DNS rebinding, where an
+#      attacker's hostname is re-pointed at 127.0.0.1 so the page becomes
+#      "same-origin" with the helper and can read anything it serves.
+#   2. A browser-sent Origin, when present, must also be loopback; and a
+#      POST must declare Content-Type: application/json. That type is not
+#      CORS-safelisted, so a cross-origin page has to send a preflight
+#      OPTIONS first -- which this server never approves.
+#
+# Any port is accepted on loopback, because the Vite dev server (5173, or
+# the next free port) proxies to the helper and passes its own Host and
+# Origin through unchanged.
+
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def _host_only(value):
+    """'localhost:5173' -> 'localhost', '[::1]:80' -> '[::1]'."""
+    v = (value or "").strip().lower()
+    if v.startswith("["):
+        return v[: v.find("]") + 1] if "]" in v else v
+    return v.split(":", 1)[0]
+
+
+def request_allowed(host, origin):
+    """(ok, reason). host/origin are raw header values or None."""
+    if _host_only(host) not in LOOPBACK_HOSTS:
+        return False, "Host %r is not this machine" % (host,)
+    if origin is not None:
+        o = origin.strip().lower()
+        if "://" not in o:
+            # Includes "null": sandboxed frames and file:// pages.
+            return False, "Origin %r is not this machine" % (origin,)
+        if _host_only(o.split("://", 1)[1].split("/", 1)[0]) not in LOOPBACK_HOSTS:
+            return False, "Origin %r is not this machine" % (origin,)
+    return True, ""
+
+
+# Files in the repo that are nobody's business but the owner's. The page
+# reads progress through /api/progress, never as a static file; the rest
+# are never fetched at all. Same-origin pages are trusted anyway, so this
+# is belt and braces behind request_allowed -- but there is no reason to
+# serve the helper's own config or the git database to anything.
+PRIVATE_NAMES = {"progress.json", "progress.json.tmp", "waveform_config.json",
+                 "run_log.jsonl", "run_log.jsonl.1", "node_modules"}
+
+
+def _is_private(rel):
+    parts = [p for p in rel.replace("\\", "/").split("/") if p]
+    if any(p.startswith(".") for p in parts):
+        return True                       # .git, .sim_work, .env, ...
+    if any(p in PRIVATE_NAMES for p in parts):
+        return True
+    return any(p.endswith((".orig", ".discarded")) for p in parts)
+
+
+_PROGRESS_LOCK = threading.Lock()
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "WaveformHelper/1.0"
@@ -904,10 +1069,29 @@ class Handler(BaseHTTPRequestHandler):
                 return cand
             if rel == "index.html":
                 return NOT_BUILT            # sentinel: explain, do not serve raw TS
+        if _is_private(rel):
+            return None
         full = os.path.normpath(os.path.join(ROOT, rel))
         if not full.startswith(ROOT + os.sep) and full != ROOT:
             return None
         return full
+
+    def _guard(self, post=False):
+        """True if the request may proceed; otherwise a 403 has been sent."""
+        ok, why = request_allowed(self.headers.get("Host"), self.headers.get("Origin"))
+        if ok and post:
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                ok, why = False, "POST bodies must be sent as application/json"
+        if not ok:
+            sys.stderr.write("  refused %s %s: %s\n" % (self.command, self.path, why))
+            self._send_json({"error": "Refused: %s." % why}, 403)
+        return ok
+
+    def do_OPTIONS(self):
+        # A preflight is only ever sent by a cross-origin page. Never
+        # approve one: no Access-Control-Allow-* headers, ever.
+        self._send_json({"error": "Cross-origin requests are not accepted."}, 403)
 
     def _sim_path(self, url_path):
         """Map /sim/<name> to a file in WORK_DIR. Basenames only.
@@ -931,6 +1115,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- routes -----------------------------------------------------------
     def do_GET(self):
+        if not self._guard():
+            return
         if self.path.startswith("/api/ping"):
             return self._send_json({
                 "ok": True,
@@ -1119,7 +1305,13 @@ class Handler(BaseHTTPRequestHandler):
                                 "content": content, "discarded": discarded})
 
     def _read_payload(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        # Validated before use: int("abc") raised inside the handler thread,
+        # and a NEGATIVE length passed the size check and became
+        # rfile.read(-1), which blocks until the client hangs up.
+        raw = (self.headers.get("Content-Length") or "0").strip()
+        if not raw.isdigit():
+            return None, "Missing or invalid Content-Length."
+        length = int(raw)
         if length > MAX_BODY_BYTES:
             return None, "Request body too large."
         try:
@@ -1161,11 +1353,15 @@ class Handler(BaseHTTPRequestHandler):
         # the course had been reset. os.replace is atomic on both POSIX and
         # Windows, which matters here because the folder is OneDrive-synced
         # and can be touched mid-write.
+        # One writer at a time: two tabs saving together used to share this
+        # temp file, and on Windows os.replace fails while the other thread
+        # still has it open -- a lost write reported as a 500.
         tmp = PROGRESS_PATH + ".tmp"
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(doc, f, indent=2)
-            os.replace(tmp, PROGRESS_PATH)
+            with _PROGRESS_LOCK:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, indent=2)
+                os.replace(tmp, PROGRESS_PATH)
         except (IOError, OSError) as exc:
             try:
                 os.remove(tmp)
@@ -1176,6 +1372,8 @@ class Handler(BaseHTTPRequestHandler):
             {"ok": True, "savedAt": doc["savedAt"], "modules": len(modules)})
 
     def do_POST(self):
+        if not self._guard(post=True):
+            return
         if self.path.startswith("/api/progress"):
             return self._do_progress_post()
         if self.path.startswith("/api/save"):

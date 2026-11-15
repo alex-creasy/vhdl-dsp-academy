@@ -14,10 +14,22 @@ syntax entries. Everything below was run on real tools this session:
 | Vivado 2025.2 — reference solutions | 37 / 37 |
 | GHDL 6.0.0 — examples and worked exercises | 45 / 45 |
 | GHDL 6.0.0 — reference solutions | 37 / 37 |
-| Automated suites (`npm run check`) | all green |
-| Visual claims, default and driven | 110 assertions |
-| Every module × tab in a real browser (132 pages) | no render errors, no overflow |
-| Release zip, unpacked into an empty folder | serves and runs |
+| Automated suites (`npm run check`) | all 18 green **on a clean checkout** (see below) |
+| `tools/test_server.py` | all green, with or without `dist/` |
+| Visual claims, default and driven | 110 assertions across 28 diagrams |
+| Every module × tab in a real browser (132 pages) | no render errors, no overflow (author's run; no script in the repo) |
+| Release zip, unpacked into an empty folder | serves, runs GHDL, refuses cross-site requests (re-checked 15 Nov) |
+
+**Correction, 15 Nov (independent review, `REVIEW_CLAUDE_CODE.md`).** The
+"all green" above was true only on this machine. On a clean checkout
+`npm run check` and `test_server.py` both failed: the syntax card's
+"first seen in" had been computed from an uncommitted coursework answer,
+and the server test expected a `dist/` that git never has. Both are fixed,
+and `npm run check` now runs every suite and reports every failure instead
+of stopping at the first. The same review found, and this commit fixes: a
+cross-site write hole in the helper, the release bundle leaking local
+coursework edits, two quiz-progress bugs, and a flat pass mark. Details
+are in the review's Resolution section.
 
 ## Do you need GitHub? Yes — as a backup first, everything else second
 
@@ -93,6 +105,12 @@ moves your five in-progress files across.
 
 - **Whether each quiz answer is right.** Shape is machine-checked (no
   length or position tells). Truth needs reading — fold it into study.
+  M05, M09 and M12 have been read and every question there now has an
+  explanation; the other 210 questions have none yet. Correcting a key
+  is now safe: scores are recomputed from the answers, not stored.
+- **Vivado after the helper changes.** GHDL was re-run (45/45, 37/37);
+  Vivado was not available to the reviewer. A Vivado GUI run now uses its
+  own `gui_<snapshot>` folder in the work dir — worth one RUN + GUI press.
 - **Your quiz scores for M01–M06 are cleared**, and the module counter
   reads 0 / 33 until they are retaken. The stored answers were option
   numbers, and the options were reordered in August; 31 of 36 had
