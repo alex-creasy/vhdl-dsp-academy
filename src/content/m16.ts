@@ -621,12 +621,12 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
       options: [
         "Never in practice: the three-multiply form is algebraically equal but numerically worse, because the shared sub-expression is rounded twice",
         "Only when the inputs are real-valued, where one of the four products is zero anyway and the rearrangement costs nothing to apply",
-        "When the design is short of DSP blocks and has LUTs spare: it trades one multiply for two extra adds. If it is LUT-limited instead, it makes things worse",
         "Always, since fewer arithmetic operations is strictly better and the two additional additions are absorbed into the DSP slice's own adder",
+        "When the design is short of DSP blocks and has LUTs spare: it trades one multiply for three extra adds. If it is LUT-limited instead, it makes things worse",
       ],
-      correct: 2,
+      correct: 3,
       explain:
-        "Karatsuba's form computes the complex product with three real multiplies and five adds, against four multiplies and two adds, so it gives up a multiplier for extra adders. That is a win when DSP blocks are the scarce resource and LUTs are spare, and a loss when LUTs are scarce. Note that the option slightly undercounts the cost: it is three extra adds, not two (or one, if the twiddle's pre-adds are precomputed). It is exact, not numerically worse, and not always better.",
+        "Karatsuba's form computes the complex product with three real multiplies and five adds, against four multiplies and two adds, so it gives up a multiplier for extra adders. That is a win when DSP blocks are the scarce resource and LUTs are spare, and a loss when LUTs are scarce. With a fixed twiddle the two pre-adds on its side can be precomputed, leaving just one extra add. It is exact, not numerically worse, and not always better.",
     },
     {
       q: "How much does reversing an address bus cost in hardware?",

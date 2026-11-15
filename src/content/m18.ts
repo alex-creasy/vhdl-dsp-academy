@@ -43,8 +43,10 @@ const M18: ModuleInput = {
     {
       kind: "prose",
       html: `<p><strong>Scale every stage</strong> — shift right by one after each butterfly — makes overflow
-      impossible and the hardware uniform. It also discards an LSB per stage, so a 16-bit input arrives at the
-      output of a 1024-point transform with about 6 bits of signal left. Small inputs are simply destroyed.</p>
+      impossible and the hardware uniform. It also discards an LSB per stage, so a 16-bit broadband input — an
+      impulse, or noise — arrives at the output of a 1024-point transform with about 6 bits of signal left in each
+      bin. A tone gathered into one bin keeps far more, because its energy adds up in that bin as fast as the
+      shifts take it away. Small inputs are simply destroyed.</p>
       <p>This is the default in a lot of IP, and it is why people say the FFT core is noisy. The core is doing
       exactly what it was configured to do; the configuration threw the signal away.</p>
       <p>A <strong>scaling schedule</strong> is the middle ground: shift at some stages and not others, chosen
@@ -344,11 +346,11 @@ const M18: ModuleInput = {
       q: "Why do people say FFT IP cores are noisy?",
       options: [
         "Because the twiddle factors are quantised, and an angle error that is multiplicative compounds across the stages into a raised floor across the spectrum",
+        "Scale-every-stage is a common default and drops an LSB per stage, so a 16-bit broadband input through 1024 points can keep only about 6 bits",
         "Because fixed-point arithmetic is inherently noisy, and an FFT performs enough operations for the quantisation error to become visible above the signal",
         "Because the widely used cores share a genuine implementation defect in their rounding, which is why a floating-point reference always looks cleaner",
-        "Scale-every-stage is a common default and discards an LSB per stage — 16-bit input through a 1024-point transform arrives with about 6 bits of signal",
       ],
-      correct: 3,
+      correct: 1,
       explain:
         "Scaling every stage shifts right by one after each butterfly, which rules out overflow but throws away the bottom bit ten times in a 1024-point transform. A full-scale 16-bit impulse, for example, comes out as values around 2^5 in every bin, the 'about 6 bits' here; a tone gathered into one bin keeps more, but small and broadband inputs lose most of their precision. The core is doing what it was configured to do, so it is a configuration choice, not a defect; twiddle quantisation is real but far smaller.",
     },

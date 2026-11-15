@@ -373,12 +373,12 @@ odd  = -743, 8978, 8978, -743`,
       options: [
         "A rate change halves the amplitude each time it is applied, and interpolating by four applies it twice, which is a factor of four in amplitude",
         "The anti-image filter is too aggressive, its stopband reaching into the passband and removing a portion of the signal along with the images",
-        "Inserting L\u22121 zeros divides the average power by L, so the interpolation filter needs a gain of L to compensate — 20\u00b7log10(4) is about 12 dB",
+        "Once the filter removes the L\u22121 images that zero-stuffing made, 1/L of the amplitude is left, so it needs a gain of L — 20\u00b7log10(4) is about 12 dB",
         "Rounding loss in the polyphase branches: four branches each round their own sum, and four independent roundings cost about 12 dB of headroom",
       ],
       correct: 2,
       explain:
-        "Stuffing L−1 zeros between samples keeps the signal's spectrum but adds L−1 images of it, and the signal's energy is shared among all L copies. When the interpolation filter removes the images, what is left has 1/L of the original amplitude, so the filter needs a passband gain of L to restore the level: 20·log10(4) ≈ 12 dB for L = 4. It is not rounding loss or an over-tight filter, and the loss is a factor of L, not a halving per stage.",
+        "Stuffing L−1 zeros between samples keeps the signal's spectrum but adds L−1 images of it, and the signal's energy is shared among all L copies. When the interpolation filter removes the images, what is left has 1/L of the original amplitude, so the filter needs a passband gain of L to restore the level: 20·log10(4) ≈ 12 dB for L = 4. Measured as power, zero-stuffing alone divides it by L (6 dB here); the image filter then removes all but 1/L of what is left, which is where the second 6 dB goes. It is not rounding loss or an over-tight filter, and the loss is a factor of L, not a halving per stage.",
     },
     {
       q: "What is a Farrow structure for?",

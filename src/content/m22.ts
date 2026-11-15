@@ -102,11 +102,14 @@ const M22: ModuleInput = {
       push MTBF from "very good" to "effectively never fails across the product's lifetime," at the cost of one
       extra cycle of latency per stage added.</p>
       <p style="margin-bottom:0;"><strong>A Vivado-specific practical note:</strong> synchronizer registers need an
-      <code>ASYNC_REG</code> attribute set in the constraints, telling the synthesis and place-and-route tools to
-      keep the synchronizer flops physically close together and exempt from ordinary timing analysis between them
-      (since by design, that path is expected to sometimes violate setup/hold — that's the entire premise of CDC).
-      Without it, the tools might "optimize" your carefully-built synchronizer in ways that break the very property
-      it exists to provide.</p>`,
+      <code>ASYNC_REG</code> attribute set in the constraints. It tells the synthesis and place-and-route tools to
+      keep the synchronizer flops physically close together, so a metastable first flop has as long as possible to
+      settle before the second samples it; not to merge them into a shift-register primitive; and, in simulation,
+      not to drive X when the first flop's setup is violated. It does <em>not</em> relax timing between the two
+      flops: that path is inside one clock domain and should meet timing with as much slack as possible. The path
+      that is expected to violate setup/hold is the one <em>into</em> the first flop, and that is constrained
+      separately (next callout). Without the attribute, the tools might "optimize" your carefully-built
+      synchronizer in ways that break the very property it exists to provide.</p>`,
     },
     {
       kind: "callout",
@@ -320,13 +323,13 @@ pulse_out <= sync2 xor sync2_delayed;`,
       q: "(Stretch) What does the ASYNC_REG attribute tell Vivado's synthesis and implementation tools about a synchronizer's flip-flops?",
       options: [
         "To clock them faster than the rest of the design, which shortens the window in which a metastable value can still be propagating",
-        "To place them physically close and exempt the path between them from ordinary setup and hold analysis, since that path is expected to violate timing by design",
         "Nothing functional: the attribute is documentation for the reader, and the tools ignore it when deciding placement and timing",
         "To duplicate them automatically for redundancy, so that a flop caught mid-transition can be outvoted by the copies that resolved cleanly",
+        "To place them physically close and keep them out of shift-register optimisation, so a metastable first flop has the longest possible time to settle",
       ],
-      correct: 1,
+      correct: 3,
       explain:
-        "ASYNC_REG marks flip-flops as a synchroniser chain, so Vivado places them as close together as it can (ideally in the same slice) to give the first as much time as possible to resolve, keeps them from being optimised into an SRL and stops simulation driving X on a timing violation. It does not exempt the path between the two flops from timing: that path is in one clock domain and must meet timing with as much slack as possible. The asynchronous path into the first flop is the one you constrain, with set_max_delay or set_clock_groups. So the marked option is right about placement but wrong about the timing exemption.",
+        "ASYNC_REG marks flip-flops as a synchroniser chain, so Vivado places them as close together as it can (ideally in the same slice) to give the first as much time as possible to resolve, keeps them from being optimised into an SRL and stops simulation driving X on a timing violation. It does not exempt the path between the two flops from timing: that path is in one clock domain and must meet timing with as much slack as possible. The asynchronous path into the first flop is the one you constrain, with set_max_delay or set_clock_groups. Faster clocks shorten the settling time rather than lengthen it, and the attribute neither duplicates flops nor is ignored.",
     },
   ],
 };
