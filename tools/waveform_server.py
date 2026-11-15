@@ -151,6 +151,20 @@ def _resolve_work_dir():
 
 WORK_DIR = _resolve_work_dir()
 
+DIST_DIR = os.path.join(ROOT, "dist")
+NOT_BUILT = object()
+NOT_BUILT_PAGE = """<!doctype html><meta charset="utf-8"><title>Waveform - not built yet</title>
+<body style="font:16px/1.6 system-ui;background:#0b0f12;color:#e6edf0;max-width:640px;margin:12vh auto;padding:0 24px">
+<h1 style="font-size:20px;color:#ffb454">The app has not been built yet</h1>
+<p>This helper is running, but there is no <code>dist/</code> folder for it to serve.
+The page is written in TypeScript and has to be compiled once before a browser can run it.</p>
+<p>In this folder, run:</p>
+<pre style="background:#12181c;padding:14px;border-radius:6px">npm install
+npm run build</pre>
+<p>then reload. Or use <code>npm run dev</code>, which serves the app directly while you work on it.</p>
+<p style="color:#7c8a91">The simulator side is fine: this page is being served by the helper that runs it.</p>
+</body>"""
+
 IS_WINDOWS = os.name == "nt"
 SIM_TIMEOUT_SEC = 180
 # Generous for a VHDL file, small enough that a runaway request can't
@@ -855,6 +869,29 @@ class Handler(BaseHTTPRequestHandler):
         rel = url_path.split("?", 1)[0].lstrip("/")
         if rel == "":
             rel = "index.html"
+
+        # The BUILT app, when there is one.
+        #
+        # index.html in the repo root loads /src/main.tsx, which only a
+        # bundler can serve. For as long as the legacy app existed that
+        # did not matter; once it was retired, this helper went on
+        # handing out the raw file, the browser received TypeScript it
+        # could not run, and the documented "just double-click
+        # start_waveform.bat, no Node needed" route showed a blank page.
+        # Nothing tested it, because every test either drove Vite or
+        # called the API directly.
+        #
+        # `npm run build` writes dist/. Serve the page and its hashed
+        # assets from there when it exists; everything else -- the VHDL,
+        # visuals.js, the waveforms -- still comes from the repo, so
+        # there is one copy of each and the RUN button compiles what the
+        # page shows.
+        if rel == "index.html" or rel.startswith("assets/"):
+            cand = os.path.normpath(os.path.join(DIST_DIR, rel))
+            if cand.startswith(DIST_DIR + os.sep) and os.path.isfile(cand):
+                return cand
+            if rel == "index.html":
+                return NOT_BUILT            # sentinel: explain, do not serve raw TS
         full = os.path.normpath(os.path.join(ROOT, rel))
         if not full.startswith(ROOT + os.sep) and full != ROOT:
             return None
@@ -902,6 +939,14 @@ class Handler(BaseHTTPRequestHandler):
             full = self._sim_path(self.path)
         else:
             full = self._safe_path(self.path)
+        if full is NOT_BUILT:
+            body = NOT_BUILT_PAGE.encode("utf-8")
+            self.send_response(503)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if not full or not os.path.isfile(full):
             self.send_error(404, "Not found")
             return
@@ -912,6 +957,8 @@ class Handler(BaseHTTPRequestHandler):
             ".json": "application/json; charset=utf-8",
             ".vhd": "text/plain; charset=utf-8",
             ".md": "text/plain; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".woff2": "font/woff2",
             # VCDs live in .sim_work/ and are fetched by the waveform viewer.
             ".vcd": "text/plain; charset=utf-8",
         }.get(os.path.splitext(full)[1].lower(), "application/octet-stream")

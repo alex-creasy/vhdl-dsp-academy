@@ -1326,6 +1326,52 @@ def test_sim_route_is_as_narrow_as_the_rest():
     check("a query string is stripped, not treated as part of the name",
           h._sim_path("/sim/a.vcd?x=../../y") is not None)
 
+def test_built_app_is_served():
+    """The helper must serve the BUILT app, never the raw TypeScript.
+
+    index.html in the repo root loads /src/main.tsx, which only a bundler
+    can serve. When the legacy app was retired this helper went on
+    handing out that file, so the documented "double-click
+    start_waveform.bat, no Node needed" route showed a blank page --
+    for months, undetected, because every test either drove Vite or
+    called the API directly.
+    """
+    print("\n[15] the helper serves the built app, or says why it cannot")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_dist", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+
+    class Fake(ws.Handler):
+        def __init__(self):
+            pass
+
+    tmp = tempfile.mkdtemp(prefix="waveform_dist_")
+    real = ws.DIST_DIR
+    try:
+        ws.DIST_DIR = os.path.join(tmp, "dist")
+        h = Fake()
+        check("with no build, / is the explanation and not raw TypeScript",
+              h._safe_path("/") is ws.NOT_BUILT)
+        check("...which tells the reader what to run",
+              "npm run build" in ws.NOT_BUILT_PAGE)
+
+        os.makedirs(os.path.join(ws.DIST_DIR, "assets"))
+        open(os.path.join(ws.DIST_DIR, "index.html"), "w").write("<html>built</html>")
+        open(os.path.join(ws.DIST_DIR, "assets", "app.js"), "w").write("1")
+        check("with a build, / is dist/index.html",
+              h._safe_path("/") == os.path.join(ws.DIST_DIR, "index.html"))
+        check("hashed assets come from dist/",
+              h._safe_path("/assets/app.js") == os.path.join(ws.DIST_DIR, "assets", "app.js"))
+        check("everything else still comes from the repo, one copy of each",
+              h._safe_path("/visuals.js") == os.path.join(ws.ROOT, "visuals.js"))
+        check("assets/ is not a way out of dist/",
+              h._safe_path("/assets/../../../etc/passwd") is None)
+    finally:
+        ws.DIST_DIR = real
+        shutil.rmtree(tmp, ignore_errors=True)
+
 
 def main():
     if not os.path.exists(os.path.join(ROOT, "exercises.json")):
@@ -1463,6 +1509,7 @@ def main():
     test_enum_signals_and_ghw()
     test_bundled_ghdl_lookup()
     test_sim_route_is_as_narrow_as_the_rest()
+    test_built_app_is_served()
 
     print("\n%s" % ("All server tests passed." if not failures
                     else "%d FAILURE(S): %s" % (len(failures), ", ".join(failures))))

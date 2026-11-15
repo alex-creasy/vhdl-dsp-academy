@@ -38,3 +38,9 @@ run_log.jsonl.1
 
 # What REVERT threw away, kept so one click is not irreversible.
 *.discarded
+
+# release archives and throwaway local scripts
+waveform-*.zip
+_*.bat
+_*.log
+_*.done

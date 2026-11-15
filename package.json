@@ -9,6 +9,7 @@
     "dev:web": "vite",
     "dev:sim": "python tools/waveform_server.py --no-browser",
     "build": "tsc --noEmit && vite build",
+    "release": "npm run build && python tools/make_release.py",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "validate": "tsx tools/validate_content.ts",

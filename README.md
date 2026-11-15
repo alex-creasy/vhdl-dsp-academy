@@ -24,7 +24,22 @@ choose to move something to hardware).
 
 ## 1. Running the app
 
-**Recommended: double-click `start_waveform.bat`.** This starts a small local
+**If you are working on the course itself:** `npm install` once, then
+`npm run dev`. That starts the page and the simulator helper together.
+
+**If you were handed a release zip:** unzip it and double-click
+`start_waveform.bat`. You need Python 3 and one simulator, and nothing
+else — no Node, no build step. A release is made with `npm run release`,
+which builds the page into `dist/` and zips it with the VHDL and the
+helper; see §3.6.
+
+> `start_waveform.bat` serves the *built* page from `dist/`. In a fresh
+> clone there is no `dist/` yet, and the helper says so rather than
+> showing a blank page — run `npm run build` once, or use `npm run dev`.
+> (For several months it did show a blank page: the helper served the
+> TypeScript source to the browser, and this README recommended it.)
+
+**What the helper does: double-click `start_waveform.bat`.** This starts a small local
 helper and opens the app in your browser. With the helper running, every
 exercise gets a real **▶ RUN SIMULATION** button — press it and the compile,
 elaborate and simulate steps happen for you, with the PASS/FAIL transcript
@@ -448,6 +463,28 @@ with no internet" is a requirement you actually have.
 
 *Not legal advice — if this ever ships commercially, have someone check
 the GPL obligations properly.*
+
+### Making a release
+
+```
+npm run release
+```
+
+builds the page and writes `waveform-<version>.zip` (under 1 MB). The
+recipient unzips and double-clicks `start_waveform.bat`; they need
+Python 3 and a simulator.
+
+Three things it is careful about, each because the obvious version gets
+it wrong:
+
+- **Coursework skeletons come from git, not from disk.** You learn from
+  this same folder, so the skeleton files in your working tree are
+  part-finished answers. The zip takes the committed versions and lists
+  any it substituted.
+- **Your progress, run history and install paths are left out** —
+  `progress.json`, `run_log.jsonl`, `waveform_config.json`.
+- **It will tell you there is no LICENSE file**, which there currently
+  is not. Decide one before sharing beyond people you know.
 
 ## 4. Extending the course
 

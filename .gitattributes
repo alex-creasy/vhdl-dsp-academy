@@ -1,0 +1,7 @@
+# One line-ending convention, whatever the checkout machine thinks.
+# The helper writes LF, VHDL tools accept either, and without this a
+# Windows clone shows every file as modified.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.zip binary
