@@ -281,6 +281,8 @@ odd  = -743, 8978, 8978, -743`,
         "Exactly (M\u22121)/M of it: the filter computes M outputs for every one that is kept, and the rest are discarded the instant they are produced",
       ],
       correct: 3,
+      explain:
+        "A decimate-by-M filter followed by throwing away M−1 of every M outputs computes M outputs for each one it keeps, so (M−1)/M of the multiplies feed discarded values: 7/8 of the work for M = 8. Polyphase decomposition avoids computing them at all. Zero taps are a separate saving, and the waste is not a fixed half.",
     },
     {
       q: "What do the Noble identities let you do?",
@@ -291,6 +293,8 @@ odd  = -743, 8978, 8978, -743`,
         "Reduce the number of coefficients a filter needs, by showing that taps related by the rate-change factor can be combined into a single term",
       ],
       correct: 2,
+      explain:
+        "A Noble identity says that a filter H(z^M) followed by decimation by M equals decimation by M followed by H(z), and similarly for interpolation. That lets the rate change move to the side where the filter runs at the lower rate. Most filters are not of the form H(z^M), which is why polyphase decomposition first rewrites the filter as a sum of such pieces. The identities do not turn a FIR into an IIR or reduce the number of coefficients.",
     },
     {
       q: "Polyphase decomposition splits a filter by:",
@@ -301,6 +305,8 @@ odd  = -743, 8978, 8978, -743`,
         "Cutting the coefficient list in half at the centre tap, which works because a linear-phase filter's two halves are mirror images of each other",
       ],
       correct: 0,
+      explain:
+        "For decimation by 2, the even-indexed coefficients only ever multiply samples of one parity and the odd-indexed ones samples of the other, at each kept output. Splitting by coefficient index parity therefore gives two independent short filters, each fed every other input sample and running at the output rate; in general the split is by index mod M, giving M branches. It is not a split by frequency band or by magnitude.",
     },
     {
       q: "You build a polyphase decimator and pair each even coefficient with an odd sample from the wrong side. What do you see?",
@@ -323,6 +329,8 @@ odd  = -743, 8978, 8978, -743`,
         "It processes only half the samples, the other half passing through untouched, which is what makes it a natural fit for a decimate-by-two stage",
       ],
       correct: 2,
+      explain:
+        "A half-band filter has its cutoff at fs/4 with a transition symmetric about it, and that symmetry forces every second coefficient to zero, apart from the centre tap, which is 0.5. In a decimate-by-2 polyphase structure one branch therefore has a single non-zero coefficient and is just a scaled delay, so almost half the multiplies vanish. It is the cutoff position that does this; storing coefficients narrower or skipping samples is unrelated.",
     },
     {
       q: "M19's filter turns out to be half-band. Coincidence?",
@@ -333,6 +341,8 @@ odd  = -743, 8978, 8978, -743`,
         "Yes: it fell out of the Hamming window's particular taper, and a different window over the same specification would not have produced the zeros",
       ],
       correct: 1,
+      explain:
+        "M19's filter had its cutoff at fs/4, because that is where an anti-alias filter for decimate-by-2 belongs: it must stop everything above the new Nyquist frequency of fs/4. A sinc whose cutoff is fs/4 is zero at every second sample away from its centre, and windowing multiplies those zeros by something and keeps them zero. So it is half-band by design of the cutoff, for any window and any odd tap count, not by coincidence.",
     },
     {
       q: "Why is a decimate-by-8 usually built as three cascaded stages?",
@@ -343,6 +353,8 @@ odd  = -743, 8978, 8978, -743`,
         "One stage needs a transition of fs/16 and so a great many taps, all at the input rate; three half-band stages have gentle transitions and each runs slower",
       ],
       correct: 3,
+      explain:
+        "A single decimate-by-8 filter must pass up to just below fs/16 and stop at fs/16, so it needs a very narrow transition, many taps and all of them running at the input rate. Three decimate-by-2 stages each have a gentle transition (the later stages' filters can be loose where the earlier ones will reject), and each stage runs at half the previous rate, so the total arithmetic is far smaller. Polyphase works for any M; it is the transition widths that favour stages.",
     },
     {
       q: "In polyphase interpolation, what happens to the inserted zeros?",
@@ -353,6 +365,8 @@ odd  = -743, 8978, 8978, -743`,
         "They are never inserted: each sub-filter produces one output phase from the real input samples, so no coefficient is ever multiplied by a zero",
       ],
       correct: 3,
+      explain:
+        "In a polyphase interpolator the L sub-filters each compute one of the L output phases directly from the real input samples, using only the coefficients that would have met a non-zero sample. The zeros are never inserted, so no multiply is ever spent on a zero, and every multiply runs at the input rate. Removing images is the filter's job in the equivalent zero-stuffed view, but the efficient structure never creates the zeros in the first place.",
     },
     {
       q: "Your interpolate-by-4 output is 12 dB quieter than expected. Why?",
@@ -363,6 +377,8 @@ odd  = -743, 8978, 8978, -743`,
         "Rounding loss in the polyphase branches: four branches each round their own sum, and four independent roundings cost about 12 dB of headroom",
       ],
       correct: 2,
+      explain:
+        "Stuffing L−1 zeros between samples keeps the signal's spectrum but adds L−1 images of it, and the signal's energy is shared among all L copies. When the interpolation filter removes the images, what is left has 1/L of the original amplitude, so the filter needs a passband gain of L to restore the level: 20·log10(4) ≈ 12 dB for L = 4. It is not rounding loss or an over-tight filter, and the loss is a factor of L, not a halving per stage.",
     },
     {
       q: "What is a Farrow structure for?",
@@ -385,6 +401,8 @@ odd  = -743, 8978, 8978, -743`,
         "Equivalent only for symmetric coefficient sets, where the two polyphase branches are mirror images and the reordering therefore cancels exactly",
       ],
       correct: 0,
+      explain:
+        "A polyphase decimator performs exactly the multiplies of the full-rate filter that feed the kept outputs, and adds the same products together. With integer (fixed-point) accumulation and a wide enough accumulator, addition order does not change the result, and the rounding happens once at the output in both cases. So the outputs are bit-identical, and nothing is approximated or depends on coefficient symmetry.",
     },
   ],
 };

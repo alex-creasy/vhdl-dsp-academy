@@ -312,6 +312,8 @@ const M19: ModuleInput = {
         "The sample rate — every doubling halves the time available per output and so doubles the arithmetic the filter has to fit into a sample period",
       ],
       correct: 1,
+      explain:
+        "The number of taps a FIR filter needs is roughly inversely proportional to the transition width: halve the gap between the passband and stopband edges and the tap count about doubles. Stopband attenuation also costs taps, but only in proportion to the dB required, so going from 40 to 80 dB roughly doubles the length rather than doubling it per decibel. A perfect vertical edge would need infinitely many taps.",
     },
     {
       q: "Why is the ideal lowpass impulse response a sinc?",
@@ -322,6 +324,8 @@ const M19: ModuleInput = {
         "It is not a sinc: the ideal lowpass response is a Gaussian, which is the only shape that is its own transform and so has no ringing in either domain",
       ],
       correct: 0,
+      explain:
+        "An ideal lowpass filter is a rectangle in frequency: gain 1 below the cutoff and 0 above. The inverse Fourier transform of a rectangle is exactly a sinc, so the sinc is the true answer, not an approximation. Its problem is that it extends to infinity in both directions, so it is infinitely long and non-causal; real designs truncate and window it. A Gaussian is the shape that is its own transform, but it is not a lowpass with a sharp cutoff.",
     },
     {
       q: "You truncate the sinc to N taps and apply no window. What have you actually done?",
@@ -332,6 +336,8 @@ const M19: ModuleInput = {
         "Introduced a DC offset, because the discarded tails of the sinc do not sum to zero and their absence shifts the coefficient sum away from unity",
       ],
       correct: 1,
+      explain:
+        "Keeping N taps and dropping the rest is the same as multiplying the sinc by a rectangle, a rectangular window. In frequency that convolves the ideal response with the rectangle's transform, whose −13 dB sidelobes leave the filter's stopband stuck at about −21 dB however many taps you add. More taps only narrow the transition. The tails are not negligible, which is the whole lesson: their abrupt loss causes the ripple.",
     },
     {
       q: "Your stopband attenuation is poor. Does adding taps help?",
@@ -342,6 +348,8 @@ const M19: ModuleInput = {
         "No. Taps sharpen the TRANSITION; the stopband floor is set by the window's sidelobe level. Confusing the two is the standard way to waste a week",
       ],
       correct: 3,
+      explain:
+        "Taps buy a sharper transition, not a deeper stopband: the stopband floor is set by the window's sidelobe level, around −21 dB for rectangular, −53 dB for Hamming and adjustable with Kaiser. Adding taps to a Hamming design narrows the transition and leaves the floor where it was. To get more attenuation, change the window (or use an optimiser); then use taps to restore the transition width the new window widened.",
     },
     {
       q: "Your windowed-sinc filter measures \u22126 dB at its stated cutoff. Is it wrong?",
@@ -352,6 +360,8 @@ const M19: ModuleInput = {
         "Yes: the cutoff of any lowpass filter is defined at the half-power point, \u22123 dB, so a response 3 dB below that means the design has come out too narrow",
       ],
       correct: 1,
+      explain:
+        "A windowed-sinc filter's transition is roughly symmetric about the design cutoff in amplitude, so at the stated cutoff the gain is half: 0.5 in amplitude, −6 dB. The −3 dB convention is the half-power point used for analogue filters such as Butterworth. Both are legitimate definitions, so measuring −6 dB at the stated cutoff means the filter is correct and the conventions differ; the design is not too narrow.",
     },
     {
       q: "What does Parks-McClellan do that a windowed sinc doesn't?",
@@ -362,6 +372,8 @@ const M19: ModuleInput = {
         "It produces IIR rather than FIR coefficients, which is where the saving comes from: feedback achieves the same selectivity with far fewer terms",
       ],
       correct: 2,
+      explain:
+        "Parks-McClellan finds the coefficients that make the largest error in each band as small as possible, so the ripple is equal across the band (equiripple). A windowed sinc wastes accuracy: its error is largest near the transition and far smaller than needed deep in the stopband. Spreading the error evenly meets the same spec with typically 20–30% fewer taps. Both methods give linear-phase FIR filters, and both still need a transition band.",
     },
     {
       q: "What does the bilinear transform guarantee?",
@@ -372,6 +384,8 @@ const M19: ModuleInput = {
         "That frequencies are preserved exactly, so an analogue prototype designed at a given cutoff produces a digital filter with the same cutoff",
       ],
       correct: 1,
+      explain:
+        "The bilinear transform maps the whole left half of the s-plane, where a stable analogue filter's poles live, into the inside of the unit circle, where a stable digital filter's poles must be. So any stable analogue prototype becomes a stable digital filter, Module 12's criterion seen from the analogue side. It does not preserve frequencies (they warp), it does not give linear phase, and it says nothing about fixed-point representability.",
     },
     {
       q: "Your bilinear-designed filter's cutoff came out lower than you asked for. Why?",
@@ -382,6 +396,8 @@ const M19: ModuleInput = {
         "The sample rate used in the design script did not match the one the filter runs at, so every critical frequency is scaled by the ratio between them",
       ],
       correct: 1,
+      explain:
+        "The bilinear transform squeezes the analogue frequency axis, which runs to infinity, onto the digital one, which ends at fs/2, so frequencies are warped: hardly at all near DC and more and more towards fs/2. An analogue cutoff ends up at a lower digital frequency than intended. Prewarping fixes this by designing the analogue prototype at a cutoff chosen so that, after warping, it lands where you wanted.",
     },
     {
       q: "Why is coefficient quantisation mild for a FIR and dangerous for an IIR?",
@@ -392,6 +408,8 @@ const M19: ModuleInput = {
         "A FIR filter carries a wider accumulator, which absorbs the coefficient error before it reaches the output, whereas an IIR filter rounds at every step",
       ],
       correct: 0,
+      explain:
+        "A FIR filter has no feedback, so quantising its coefficients only perturbs the response slightly, and it remains stable whatever the values. An IIR filter's feedback coefficients set the positions of its poles, and a high-order or sharp filter with poles near the unit circle can have them pushed onto or outside it by rounding, making it unstable where the floating-point design was fine. The danger is the pole sensitivity, not the number of coefficients.",
     },
     {
       q: "Why do IIR design tools output cascaded second-order sections instead of one coefficient list?",
@@ -414,6 +432,8 @@ const M19: ModuleInput = {
         "You cannot get there: coefficient word length sets a stopband floor near 6\u00b7B dB, so 12 bits caps you around 72 dB however many taps you add",
       ],
       correct: 3,
+      explain:
+        "Rounding each coefficient to B bits adds a small error to every tap, which acts like a noise floor in the frequency response at roughly 6 dB per bit. With 12-bit coefficients that floor is near 72 dB, so 80 dB is out of reach: more taps cannot help, because each new tap has its own rounding error. You need wider coefficients, about 14 bits or more for 80 dB; the result is a filter that misses its stopband spec, not an unstable one.",
     },
     {
       q: "Why must the coefficients sum to EXACTLY 32768 rather than approximately?",
@@ -424,6 +444,8 @@ const M19: ModuleInput = {
         "Because Q1.15 can only represent values whose scaled sum is a power of two, so any other total cannot be written back into the coefficient format",
       ],
       correct: 1,
+      explain:
+        "In Q1.15 the value 1.0 is 32768, and the coefficients' sum is the filter's gain at DC. A sum of 32932 instead is a gain of 1.005, a 0.5% error that a single measurement might never notice, but anything that integrates the output, such as an accumulator or a control loop, adds that error up without limit. It is about getting the DC gain exactly right, not overflow, symmetry or what Q1.15 can represent.",
     },
   ],
 };
