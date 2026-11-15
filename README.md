@@ -355,6 +355,12 @@ pass/fail transcript without opening a project, but Option A is the smoother day
 
 ## 3.5. After changing anything — the checks
 
+**On GitHub, CI runs these for you.** Every push runs
+`.github/workflows/ci.yml`: everything below, the helper tests
+(`python tools/test_server.py`), and the full GHDL sweep of examples and
+reference solutions on both Linux and Windows. Vivado cannot run on
+GitHub's machines, so a Vivado run is still yours to do locally.
+
 `app.js` is gone; content now lives as typed data in `src/content/mNN.ts`, validated by a schema. One command
 runs everything:
 
@@ -362,7 +368,10 @@ runs everything:
 npm run check
 ```
 
-That is sixteen suites in sequence, and each exists because of a specific bug that shipped:
+That is eighteen suites. All of them run even when one fails, and the
+table at the end lists every failure (`npm run check -- quiz` runs only
+the suites whose name matches). Each exists because of a specific bug
+that shipped:
 
 | Suite | Guards |
 |---|---|

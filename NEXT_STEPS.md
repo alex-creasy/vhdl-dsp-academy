@@ -55,13 +55,14 @@ repository that will not open. Three months of work has one copy.
 
 What GitHub then gives you beyond backup, in order of value:
 
-- **CI on a real simulator, free.** GHDL installs on GitHub's Linux
-  runners. A workflow running `npm run check` and the GHDL sweep on
-  every push means a broken exercise is caught before you sit down to
-  study it. Not written yet, deliberately: an untested CI file is
-  exactly the kind of unverified claim this project keeps finding. It
-  wants writing with the repo actually on GitHub so it can be seen to
-  run.
+- **CI on a real simulator — done, 15 Nov.** `.github/workflows/ci.yml`
+  runs on every push and pull request: `npm run check` and the helper
+  tests (with and without `dist/`) on Linux, and the full GHDL sweep —
+  45 examples, 37 reference solutions — on Linux (Ubuntu's GHDL 4.1) and
+  on Windows through the `.bat` path with MSYS2's UCRT64 mcode GHDL 6.0,
+  the same build used locally. Its first run was read step by step, not
+  taken on the green tick: every suite and every sweep ran and passed.
+  Vivado cannot run on a hosted runner, so it stays a local check.
 - **Releases.** `npm run release` produces the zip; a GitHub release is
   somewhere to put it with a version number on it.
 - **Issues**, for things you notice while studying. `UNTESTED.md` stays
