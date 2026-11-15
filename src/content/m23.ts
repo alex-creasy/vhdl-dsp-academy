@@ -226,6 +226,8 @@ end if;`,
         "A transfer happens whenever the value on TDATA changes from the previous cycle",
       ],
       correct: 2,
+      explain:
+        "AXI4-Stream uses the same rule as Module 8's handshake: a beat transfers on a clock edge where TVALID and TREADY are both high, and on no other edge. TVALID alone means the source is offering data, not that anyone took it; TREADY alone means the destination could accept, not that anything was offered. A change on TDATA means nothing by itself, since the data may legally sit unchanged for many beats.",
     },
     {
       q: "What must a source do when TREADY is low?",
@@ -236,6 +238,8 @@ end if;`,
         "Discard the current beat and move on to the next one, since a destination that is not ready has declined the data it was offered",
       ],
       correct: 1,
+      explain:
+        "Once a source raises TVALID it is committed: it must hold TVALID high and TDATA (and the other payload signals) unchanged until the cycle in which TREADY is also high and the beat transfers. Lowering TVALID or advancing the data while waiting is withdrawing an offer the destination may already have started to act on. TREADY low does not mean the beat was refused; it means not yet.",
     },
     {
       q: "Why must TVALID never depend combinationally on TREADY?",
@@ -246,6 +250,8 @@ end if;`,
         "Because TREADY is permitted to depend combinationally on TVALID, and a language rule forbids two ports of one interface from depending on each other",
       ],
       correct: 2,
+      explain:
+        "The specification says a source must not wait for TREADY before asserting TVALID, because whether it has data has nothing to do with whether the destination is ready. If TVALID waits for TREADY and the destination's TREADY waits for TVALID, which the spec permits, neither ever goes high and the link deadlocks. A combinational path between ports is legal VHDL; the rule is about protocol, not language or style.",
     },
     {
       q: "In AXI-Stream naming convention, what does the 's_' prefix mean?",
@@ -256,6 +262,8 @@ end if;`,
         "'Slave' — an interface that receives data from upstream",
       ],
       correct: 3,
+      explain:
+        "In Xilinx and ARM naming, s_ (as in s_axis_tdata) marks a slave port, the receiving side, and m_ marks a master port, the sending side; recent AXI documents call them subordinate and manager. A block in the middle of a pipeline usually has one of each: s_axis in from upstream and m_axis out to downstream. It says nothing about signedness or synchrony, and a source is a master, the opposite of s_.",
     },
     {
       q: "When wiring a master interface to a slave interface, which signal flows in the OPPOSITE direction from the data itself?",
@@ -266,6 +274,8 @@ end if;`,
         "TDATA, which carries the payload of each beat",
       ],
       correct: 1,
+      explain:
+        "TDATA, TVALID, TLAST and the other payload signals all travel from master to slave, the same way as the data. TREADY is the one signal that the slave drives back towards the master, to say whether it can accept the current beat. When wiring two blocks this is the connection most often reversed, giving a port driven from both ends and an input left floating.",
     },
     {
       q: "(Stretch) What does the TLAST signal add to a plain AXI4-Stream connection?",
@@ -276,6 +286,8 @@ end if;`,
         "It indicates which byte lanes of TDATA carry meaningful data on a beat where the payload is narrower than the bus",
       ],
       correct: 0,
+      explain:
+        "TLAST is high on the final beat of a packet, so the destination knows where one packet ends and the next begins, which turns a continuous stream into frames such as a block of FFT samples or a network packet. It does not replace TREADY, which is still needed for back-pressure. Marking which byte lanes are valid is TKEEP's (and TSTRB's) job, not TLAST's.",
     },
   ],
 };

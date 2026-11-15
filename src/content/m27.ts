@@ -291,6 +291,8 @@ end if;`,
         "It works in a testbench only: a synthesiser cannot infer a bidirectional buffer from a conditional assignment and needs an explicit primitive",
       ],
       correct: 0,
+      explain:
+        "std_logic is a resolved type: when several drivers drive one signal, a resolution function combines their values, and 'Z' (high impedance) loses to any '0' or '1'. So when dir is 0 this design drives 'Z' and whatever drives the pin from outside sets its value. Synthesis maps the same pattern onto the I/O pin's tri-state buffer (IOBUF), so it works on hardware, not only in simulation; 'Z' is not the same as '0'.",
     },
     {
       q: "Why does every GPIO input need a double-flop synchronizer, per this module's theory?",
@@ -301,6 +303,8 @@ end if;`,
         "Because an input pin's rise time is slower than an internal net's, so the first flop is needed to square the edge before the logic sees it",
       ],
       correct: 0,
+      explain:
+        "An input pin is driven by something outside the design, a switch, another chip or a cable, with no relationship to this design's clock. The pin can change at any instant, including within a flip-flop's setup and hold window, so the first flop can go metastable; it is the clock domain crossing of Module 22, in its commonest form. A slow source such as a switch is no exception: it is the edge's timing, not its speed, that matters.",
     },
     {
       q: "In the debounce filter, what causes the stability counter to reset to 0?",
@@ -311,6 +315,8 @@ end if;`,
         "The input differing from what was seen last cycle (`noisy_in /= last_sample`) — any change at all restarts the count from scratch",
       ],
       correct: 3,
+      explain:
+        "The counter measures how long the input has stayed the same. Each cycle, if `noisy_in` differs from `last_sample`, the input has just changed, so the count is reset to zero and timing starts again; only when it reaches its limit without a change is the input accepted as stable. That is what makes bounce, many rapid changes, reset the counter repeatedly. A fixed timer would accept a bouncing input at whatever moment it happened to expire.",
     },
     {
       q: "Why does a 'press to toggle' button need to detect an EDGE rather than just react to the debounced LEVEL?",
@@ -321,6 +327,8 @@ end if;`,
         "Edge detection is required by VHDL-2008 for any sequential logic driven from an external pin rather than from an internal register",
       ],
       correct: 1,
+      explain:
+        "The debounced level stays at 1 for as long as the button is held, which is millions of clock cycles, so logic that toggles whenever the level is 1 would toggle on every one of those cycles. Detecting the rising edge, the single cycle where the clean signal is 1 now and was 0 last cycle, gives exactly one event per press. Debouncing removes the bounce, not the length of the press; levels are fine to read in a clocked process.",
     },
     {
       q: "What does `prev_clean <= clean_button;` (updated every cycle, unconditionally) actually provide?",
@@ -331,6 +339,8 @@ end if;`,
         "A one-cycle-old copy of the clean signal, so the next cycle's edge check (`clean='1' and prev_clean='0'`) has something valid to compare against",
       ],
       correct: 3,
+      explain:
+        "Because prev_clean is a signal updated every clock, it always holds clean_button as it was on the previous cycle. The edge detector compares the two: `clean_button = '1' and prev_clean = '0'` is true for exactly the one cycle after the clean signal rises. If prev_clean were only updated sometimes, it could be stale and give false edges or miss real ones. It feeds the edge detector, not the counter or the output pin.",
     },
     {
       q: "(Stretch) This module's DEBOUNCE_CYCLES teaching value is 4. Why would a real design targeting a mechanical switch use a much larger value (e.g. 1-2 million, at 100MHz)?",
@@ -341,6 +351,8 @@ end if;`,
         "Real bounce settles over 1-20 ms, which is 100,000 to 2,000,000 cycles at 100 MHz — the value of 4 is chosen to keep a testbench short and traceable",
       ],
       correct: 3,
+      explain:
+        "A mechanical switch's contacts bounce for something like 1 to 20 ms before settling, and at 100 MHz that is 100,000 to 2,000,000 clock cycles, so the stability counter must run that long to accept a stable level. With a limit of 4, a testbench can show the filter working in a few dozen cycles; on real hardware it would pass most of the bounce through. A larger value does cost something: a wider counter and a longer response.",
     },
     {
       q: "Your testbench drives a tri-state `pin` during an input test. The output test then fails with the pin reading 'U'. Why?",
