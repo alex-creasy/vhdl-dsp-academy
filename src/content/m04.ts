@@ -312,6 +312,8 @@ wait for 1 ns;                 -- let the registered output settle
         "Just clk, for a purely synchronous design whose reset is also synchronous",
       ],
       correct: 3,
+      explain:
+        "A process with `if rising_edge(clk)` only does anything on a clock edge, so the clock is the only signal whose change matters; with a synchronous reset that reset is sampled on the edge too, and does not belong in the list either. Listing every signal read, as for combinational logic, does no harm but only wakes the process to do nothing. A process with no sensitivity list at all never wakes unless it contains a wait statement.",
     },
     {
       q: "Inside a process, if you write `a <= b; c <= a;` in that order on a clock edge, what does c end up with?",
@@ -322,6 +324,8 @@ wait for 1 ns;                 -- let the registered output settle
         "Nothing: assigning a signal twice in one process is an error in VHDL-2008",
       ],
       correct: 1,
+      explain:
+        "A signal assignment schedules a new value that takes effect only when the process suspends, so every read during this run of the process sees the value from before the edge. `c <= a` therefore takes a's old value, and the pair forms a two-stage shift register. Reading the new value immediately is how a variable behaves; assigning a signal more than once in a process is also legal, and the last assignment wins.",
     },
     {
       q: "What's the key practical difference between a variable and a signal inside a process?",
@@ -332,6 +336,8 @@ wait for 1 ns;                 -- let the registered output settle
         "A variable updates immediately; a signal only updates when the process suspends",
       ],
       correct: 3,
+      explain:
+        "A variable takes its new value the moment it is assigned, so later statements in the same process run see it, just as in software. A signal assignment only schedules an update, which happens after the process suspends. Both can hold any type, VHDL-2008 kept the distinction, and synthesis handles both, including variables in clocked processes that end up as registers.",
     },
     {
       q: "An asynchronous reset differs from a synchronous one in that it:",
@@ -342,6 +348,8 @@ wait for 1 ns;                 -- let the registered output settle
         "Cannot be combined with a clock enable on the same register",
       ],
       correct: 2,
+      explain:
+        "An asynchronous reset acts the moment it is asserted, without waiting for a clock edge, so the process has to wake on reset as well as on the clock, which is why it goes in the sensitivity list. It synthesises to the flip-flop's dedicated clear or preset pin, so it is real hardware, not a simulation trick. Nothing in IEEE requires one style, and it combines with a clock enable without trouble.",
     },
     {
       q: "Why does `count_i + 1` on a 4-bit unsigned silently produce 0 when count_i was 15?",
@@ -352,6 +360,8 @@ wait for 1 ns;                 -- let the registered output settle
         "numeric_std wraps on overflow by default; there is no automatic saturation",
       ],
       correct: 3,
+      explain:
+        "numeric_std's `+` on an unsigned returns a result the width of its widest operand, so 15 + 1 = 16 needs a fifth bit that is not there and the result wraps to 0 (arithmetic modulo 16). That is the defined behaviour in every simulator and in hardware; nothing saturates unless you write the comparison yourself. An integer literal as the second operand is exactly what numeric_std's `unsigned + natural` overload expects.",
     },
     {
       q: "(Stretch) What is the 'async-assert, sync-deassert' reset strategy, and why use it?",
@@ -362,6 +372,8 @@ wait for 1 ns;                 -- let the registered output settle
         "A naming convention with no behavioural difference from a synchronous reset",
       ],
       correct: 2,
+      explain:
+        "The reset reaches the flip-flops' asynchronous inputs, so asserting it works even with the clock stopped, but its release passes through two flip-flops clocked by the domain, so it ends on a clock edge. Releasing an asynchronous reset at an arbitrary moment can land inside a register's recovery window and leave some flip-flops out of reset a cycle before others. The two-flop synchroniser removes that risk while keeping the immediate assertion.",
     },
   ],
 };

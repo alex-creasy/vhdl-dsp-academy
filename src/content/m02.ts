@@ -298,6 +298,8 @@ set_max_delay -datapath_only 8.000 \\
         "The clock frequency the design will be asked to run at on the board",
       ],
       correct: 0,
+      explain:
+        "Synthesis turns VHDL into a netlist of generic cells such as LUTs, flip-flops, block RAMs and DSPs, deciding what logic the design needs. Implementation (placement and routing) then picks which physical site on the die each cell occupies and which wires connect them, and only then are real delays known. Checking syntax and types happens at elaboration, before either step, and the clock frequency comes from your constraints, not from either tool.",
     },
     {
       q: "A design with no create_clock constraint reports zero timing violations. What does that mean?",
@@ -308,6 +310,8 @@ set_max_delay -datapath_only 8.000 \\
         "It meets timing comfortably, with margin to spare on every path",
       ],
       correct: 0,
+      explain:
+        "Static timing analysis checks paths against clocks that you declare with create_clock; with no clock declared there is no requirement to check, so every register-to-register path is unconstrained and the report comes up empty. Zero violations then means nothing was checked, not that timing was met. The tool does not infer a period from the VHDL, and the design is clearly not combinational if it has registers.",
     },
     {
       q: "Slack is:",
@@ -318,6 +322,8 @@ set_max_delay -datapath_only 8.000 \\
         "The difference in delay between the fastest and the slowest path in a design",
       ],
       correct: 1,
+      explain:
+        "Slack is the time a signal is required to arrive minus the time it actually arrives, worked out by adding up cell and wire delays along each path; positive slack is margin and negative slack is a violation. Static timing analysis does this arithmetically for every path, without simulating any vectors. Unused resources and the spread between fast and slow paths are both real quantities, but neither is slack.",
     },
     {
       q: "Why does slowing the clock fix setup violations but not hold violations?",
@@ -328,6 +334,8 @@ set_max_delay -datapath_only 8.000 \\
         "Hold time applies only to block RAM and DSP blocks, which ignore the clock period",
       ],
       correct: 2,
+      explain:
+        "A setup check asks whether data launched on one edge arrives before the next edge, so a longer period gives it more time. A hold check asks whether data launched on an edge reaches the next register so quickly that it disturbs the capture of that same edge, and that race has nothing to do with the period. Hold is fixed by adding delay on the short path, which the router does automatically, not by slowing the clock.",
     },
     {
       q: "Why does a correct two-flip-flop synchroniser still need a timing constraint?",
@@ -350,6 +358,8 @@ set_max_delay -datapath_only 8.000 \\
         "A fabric-divided clock has no dedicated network, real skew, and its own domain",
       ],
       correct: 3,
+      explain:
+        "A clock made by dividing in the fabric is a flip-flop output that has to travel on general routing, not the dedicated low-skew clock network, so the registers it drives see real skew. It also forms a new clock domain, and every signal crossing between it and the main clock is a CDC problem. A clock enable keeps everything on one clock and simply tells the registers which edges to act on; it does need a counter, so saving flip-flops is not the reason.",
     },
   ],
 };

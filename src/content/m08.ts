@@ -232,6 +232,8 @@ const M08: ModuleInput = {
         "One clock edge after both are high, once the data has been registered",
       ],
       correct: 0,
+      explain:
+        "A transfer happens on a clock edge where valid and ready are both high, and only then; it does not matter which went high first or in which order they rose. On that edge the consumer takes the data and the producer may present the next item. Ready alone moves nothing, because the producer may have nothing to send, and valid alone moves nothing, because the consumer may not be able to take it.",
     },
     {
       q: "Why must valid never depend combinationally on ready?",
@@ -254,6 +256,8 @@ const M08: ModuleInput = {
         "One extra cycle of latency per stage, because ready now has to be sampled before the stage can accept the next item behind it",
       ],
       correct: 0,
+      explain:
+        "Passing ready straight through makes it combinational all the way back up the chain: one stage's in_ready is the next stage's out_ready, and so on, so the far end's ready ripples through every stage within a single cycle. With a few stages chained this becomes the longest path in the design and limits the clock. It loses no data and adds no latency, which is why it looks free; the fix is a skid buffer that registers ready.",
     },
     {
       q: "Why does a skid buffer need exactly one spare slot?",
@@ -264,6 +268,8 @@ const M08: ModuleInput = {
         "At most one item can already be in flight when the consumer deasserts ready; one slot catches it, and ready then drops before anything else arrives",
       ],
       correct: 3,
+      explain:
+        "With ready registered, the producer sees the consumer's ready one cycle late, so in the cycle the consumer drops ready the producer can still complete one more transfer that the stage cannot pass on. One spare slot holds that single item; by the next edge the registered ready has fallen, so nothing else arrives. Two slots are not needed, and the spare slot is about not losing data, not doubling throughput.",
     },
     {
       q: "A design asserts out_valid, then withdraws it two cycles later because no one took the data. What happens?",
@@ -274,6 +280,8 @@ const M08: ModuleInput = {
         "It only matters across clock domains, where the far side may sample the withdrawn valid a cycle after it has already gone away",
       ],
       correct: 2,
+      explain:
+        "The rule is that once valid is high, the producer must hold it and the data steady until a transfer happens. A downstream block may already have started on that item, or a monitor may have counted it, so withdrawing it causes a mismatch that surfaces elsewhere: a missing or duplicated sample several blocks away. Nothing in the simulator catches it automatically unless you wrote an assertion for it, which is exactly why it is hard to find.",
     },
     {
       q: "Why does the coursework's consumer stall for 3 cycles in every 5 instead of always being ready?",
@@ -284,6 +292,8 @@ const M08: ModuleInput = {
         "Against a permanently-ready consumer almost any controller passes — stalling is what exposes a withdrawn valid, a mistimed ready, and lost data",
       ],
       correct: 3,
+      explain:
+        "A consumer that is always ready never produces back-pressure, so the cases where controllers go wrong never happen: valid withdrawn while waiting, ready acted on a cycle too late, an item lost or duplicated during a stall. Stalling on an irregular pattern forces the producer through those paths, so the testbench can catch them. It is not modelling a second clock domain and it does not make the run shorter.",
     },
   ],
 };

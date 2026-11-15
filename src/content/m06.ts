@@ -367,6 +367,8 @@ end if;`,
         "It runs faster, because one loop avoids the setup a directed test repeats",
       ],
       correct: 2,
+      explain:
+        "A loop over every input combination checks cases the author would never have thought to pick, which is where bugs hide: the carry into the top bit, the all-ones input, the corner nobody considered. It still needs a golden model to say what each answer should be; the DUT cannot check itself. Speed is not the point, since an exhaustive run is usually far longer than a few directed vectors.",
     },
     {
       q: "In a VHDL testbench, what is a 'golden model'?",
@@ -377,6 +379,8 @@ end if;`,
         "An independently written reference implementation used to compute expected results",
       ],
       correct: 3,
+      explain:
+        "A golden model is a second, independent description of what the design should do, usually written in plain behavioural VHDL (integers, no hardware detail), and the testbench compares the DUT's outputs against it. It has to be independent: comparing the DUT with its own synthesised netlist only shows that synthesis preserved the behaviour, bugs included, not that the behaviour was right.",
     },
     {
       q: "Based on how they've been used across this course, what's the practical difference between a `function` and a `procedure`?",
@@ -387,6 +391,8 @@ end if;`,
         "A function returns a value and avoids side effects; a procedure may drive signals",
       ],
       correct: 3,
+      explain:
+        "A function computes and returns one value from its arguments, has no side effects, and is used inside an expression. A procedure is called as a statement and can have out and inout parameters, so it can drive signals and wait, which is why testbench helpers that apply a stimulus and wait are procedures. Both can be called inside processes, and pure functions are synthesisable and common in RTL, for example to compute widths.",
     },
     {
       q: "Why does exhaustive testing become impractical for many real designs?",
@@ -397,6 +403,8 @@ end if;`,
         "VHDL loop bounds must be static, which caps how many iterations a testbench can run",
       ],
       correct: 1,
+      explain:
+        "Each extra input bit doubles the number of combinations, so a single 32-bit operand already has 2^32, about 4.3 billion, cases, and two 32-bit operands have 2^64, far more than any simulator can run. The language does not limit this; loop bounds can be as large as you like and golden models work fine. The cost is time, which is why large designs fall back on random and coverage-driven testing.",
     },
     {
       q: "Which VHDL assertion severity level actually halts an xsim simulation by default?",
@@ -407,6 +415,8 @@ end if;`,
         "failure",
       ],
       correct: 3,
+      explain:
+        "By default xsim stops the simulation on an assertion of severity failure; note, warning and error print a message and let the run continue. error is the tempting answer because it sounds fatal, but a testbench that reports a mismatch with severity error keeps running and can still end looking like a clean finish. Use failure (or std.env.stop or finish) where the run really must stop.",
     },
     {
       q: "(Stretch) What is 'functional coverage' as used in verification methodologies like OSVVM/UVVM?",
@@ -417,6 +427,8 @@ end if;`,
         "A measurable record of which interesting scenarios were actually exercised",
       ],
       correct: 3,
+      explain:
+        "Functional coverage records which scenarios you care about actually happened during the run, such as a full FIFO, a back-to-back write and read, or each opcode, usually as bins that fill up as the test proceeds. It answers whether the test exercised the cases that matter. Code coverage, the fraction of source lines executed, is a different and weaker measure: a line can run without the interesting combination ever occurring.",
     },
   ],
 };
