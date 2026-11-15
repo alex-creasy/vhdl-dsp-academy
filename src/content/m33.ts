@@ -215,6 +215,8 @@ const M33: ModuleInput = {
         "It does not: a frame store is needed for any 2D filter, and the line buffers are an optimisation that reduces how often it has to be read",
       ],
       correct: 1,
+      explain:
+        "A 3×3 window needs the current pixel and the pixels directly above it from the previous two rows, and nothing earlier. Two line buffers, each holding one row (a few kilobytes for a typical width), supply those rows as the new pixels arrive, so the filter can stream with a latency of about two rows. A frame store would need megabytes and add a whole frame of latency. Separability is a separate saving in arithmetic, not storage.",
     },
     {
       q: "In the line buffer, why must the read come before the write to the same address?",
@@ -225,6 +227,8 @@ const M33: ModuleInput = {
         "Read-first returns the value written one whole row earlier, which is the delay you want; write-first would hand back the pixel going in now",
       ],
       correct: 3,
+      explain:
+        "Each line buffer must give back the pixel from exactly one row earlier at the same column. With read-first behaviour, a read and a write to the same address in one cycle return the old contents, the pixel written a row ago, and then store the new one, which is precisely a one-row delay. With write-first the read would return the pixel being written now, giving no delay at all. Block RAM supports reads and writes in the same cycle; the mode decides which value you see.",
     },
     {
       q: "Two line buffers are cascaded, the current row tapped straight from the input. What is wrong?",
@@ -247,6 +251,8 @@ const M33: ModuleInput = {
         "The intermediate sums wrap at 8 bits, producing an image full of wrapped values that still looks almost right",
       ],
       correct: 3,
+      explain:
+        "numeric_std's `+` returns a result as wide as its wider operand, so adding 8-bit values gives an 8-bit result and anything above 255 wraps. Nine pixels can sum to 9 × 255 = 2295, which needs 12 bits, so each term must be resized to 12 bits before adding. The wrapped output is wrong only where the sum is large, so the image often looks almost right with odd dark patches in bright areas. VHDL does not widen automatically, and nothing becomes signed.",
     },
     {
       q: "Inside a clocked process, does the order of `r0(2) <= r0(1); r0(1) <= r0(0);` matter?",
@@ -257,6 +263,8 @@ const M33: ModuleInput = {
         "Only when the array holds more than three elements, at which point the assignments no longer all resolve within a single delta cycle",
       ],
       correct: 1,
+      explain:
+        "In a clocked process signal assignments only take effect when the process suspends, so both right-hand sides read the values from before the edge, and the shift is the same in either order. That is a genuine shift register in simulation and synthesis alike. With variables, which update immediately, writing `r0(1) := r0(0)` first would copy r0(0) into both positions, so there the order matters a great deal.",
     },
     {
       q: "What should a 3x3 filter output at the frame border, where part of the window falls outside the image?",
@@ -267,6 +275,8 @@ const M33: ModuleInput = {
         "The unfiltered input pixel, passed straight through, so that the border of the output image matches the border of the input exactly",
       ],
       correct: 2,
+      explain:
+        "At the border part of the window has no real pixel, so the design has to choose: replicate the nearest edge pixel, treat missing pixels as zero, mirror the image, or mark the border outputs invalid. Each is reasonable for some application and each gives different results at the edge. What matters is choosing deliberately and documenting it, so that the testbench's golden model makes the same choice. Zero is not automatically right, since it darkens the border.",
     },
   ],
 };

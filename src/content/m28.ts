@@ -275,6 +275,8 @@ miso <= shift_reg(7);`,
         "SPI moves a single bit per transfer and UART a whole byte, which is why SPI needs a chip select to mark where a word ends",
       ],
       correct: 0,
+      explain:
+        "SPI's master drives a clock line, SCLK, alongside the data, and both ends shift on its edges, so the bit timing is set by that clock and there is nothing to agree in advance or resynchronise. UART has no clock wire, so it needs an agreed baud rate and start and stop bits to mark each frame. Both move one bit per clock or bit period; chip select marks which device is addressed, not where a word ends.",
     },
     {
       q: "What does 'full duplex' mean in the context of SPI?",
@@ -285,6 +287,8 @@ miso <= shift_reg(7);`,
         "The clock runs at twice the data rate, giving one edge for the outgoing bit and a second for the incoming one",
       ],
       correct: 2,
+      explain:
+        "SPI has a separate wire for each direction: MOSI from master to slave and MISO from slave to master. On each clock the master shifts a bit out on MOSI while the slave shifts a bit out on MISO, so after eight clocks each side has sent a byte and received one: both directions at once. There is still one clock, shared by both directions, and one data bit per clock on each line.",
     },
     {
       q: "What do CPOL and CPHA together determine?",
@@ -295,6 +299,8 @@ miso <= shift_reg(7);`,
         "How many chip-select lines the master provides, and whether they are asserted individually or decoded from an address",
       ],
       correct: 0,
+      explain:
+        "CPOL sets the level SCLK rests at between transfers (0 for low, 1 for high). CPHA sets whether data is sampled on the first clock edge after chip select or on the second, with the other edge used to change the data. The four combinations are SPI modes 0 to 3, and master and slave must use the same one. Bit order, bit rate and the number of chip selects are separate settings.",
     },
     {
       q: "SPI shifts data MSB-first. Why does mixing this up with UART's LSB-first convention produce a particularly confusing bug?",
@@ -305,6 +311,8 @@ miso <= shift_reg(7);`,
         "It crashes the simulation the moment the first byte is assembled, so the fault is obvious but the message points at the wrong line",
       ],
       correct: 0,
+      explain:
+        "If one end sends LSB-first and the other assumes MSB-first, every byte arrives with its bits in reverse order: 0x01 reads as 0x80, 0x0F as 0xF0. Nothing fails: the link is stable, the framing is fine and some bytes, such as 0x00, 0xFF and 0x81, come through unchanged, so the data looks plausible and the bug is easy to blame on something else. Nothing crashes and the timing is unaffected.",
     },
     {
       q: "Why must a DESELECTED SPI slave on a shared bus ignore clock edges entirely, per this module's theory?",
@@ -315,6 +323,8 @@ miso <= shift_reg(7);`,
         "Ignoring the clock while deselected saves power on a bus with many devices, but has no bearing on whether the data ends up correct",
       ],
       correct: 1,
+      explain:
+        "On a shared SPI bus every slave sees the same SCLK and MOSI. Chip select tells one slave that the transfer is for it; any other slave that kept shifting on the clock would fill its shift register with bytes meant for someone else, and might act on them as commands. So a deselected slave must ignore the clock entirely, as well as keeping MISO in high impedance. It is about correctness, not power.",
     },
     {
       q: "(Stretch) This module's examples only implement Mode 0 (CPOL=0, CPHA=0). What's the practical consequence of connecting to a real peripheral that requires a different mode?",
@@ -325,6 +335,8 @@ miso <= shift_reg(7);`,
         "Nothing at all: the four modes are electrically identical and differ only in how the timing diagram in the datasheet is drawn",
       ],
       correct: 2,
+      explain:
+        "In the wrong mode, master and slave disagree about which clock edge carries stable data, so one side samples just as the other is changing the line, reading the previous bit or the next one. The result is shifted or corrupted bytes that still look like data. SPI has no framing bits, parity or mode negotiation, so nothing signals the mismatch. The device does respond; it simply responds wrongly, and the modes are electrically different.",
     },
     {
       q: "A testbench checks MOSI on every system clock against a table, and reports failures on the last clock of most bit windows. What's wrong?",

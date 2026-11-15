@@ -332,6 +332,8 @@ end case;`,
         "Nothing of consequence: the shared design does the same arithmetic in the same time, arranged so that fewer resources are occupied",
       ],
       correct: 2,
+      explain:
+        "A fully parallel N-tap FIR has N multipliers and produces one output every clock. The resource-shared version reuses one multiplier for all N taps in turn, so it needs about N cycles per output: the multipliers are divided by N and so is the throughput. The arithmetic is the same, so accuracy is unchanged when the accumulator is wide enough; what is traded is time.",
     },
     {
       q: "In this module's design, what is the FSM actually responsible for?",
@@ -342,6 +344,8 @@ end case;`,
         "Holding the filter coefficients, each state's encoding doubling as the index into the coefficient set for that tap's multiply",
       ],
       correct: 2,
+      explain:
+        "The FSM is the control: on each cycle it selects which sample and coefficient reach the shared multiplier, tells the accumulator whether to clear or add, and raises a done signal when the last tap has been added. The multiply and the accumulation happen in the datapath. It does not generate a slower clock, which would bring clock-domain problems, and it does not store the coefficients.",
     },
     {
       q: "Why does this module's design compute one result from 3 directly-supplied samples, rather than continuously streaming samples through a delay line like Module 11?",
@@ -352,6 +356,8 @@ end case;`,
         "A streaming interface cannot be driven from an FSM, because the handshake has to be combinational and an FSM output is registered",
       ],
       correct: 0,
+      explain:
+        "Resource sharing, FSM sequencing and a streaming input with a delay line and handshake are each lessons in their own right, and combining all three at once makes the design harder to get right and harder to debug. Supplying the three samples directly lets the module concentrate on time-multiplexing one multiplier under FSM control. A streaming, time-multiplexed filter is quite possible and common; it is simply the next step.",
     },
     {
       q: "The coursework's accumulator process clears itself when 'state=S_IDLE and start=1'. Why check both conditions rather than just start='1'?",
@@ -362,6 +368,8 @@ end case;`,
         "It is unnecessary: testing start on its own behaves identically, and the second condition is defensive rather than load-bearing",
       ],
       correct: 0,
+      explain:
+        "The start input may be high while the machine is still busy in another state, for example when start is held for more than one cycle. Clearing the accumulator on start alone would then wipe a computation in progress. Requiring S_IDLE as well limits the clear to the one cycle when a new computation actually begins. It is functional, not defensive, and VHDL imposes no rule about how many conditions a process must test.",
     },
     {
       q: "Which earlier modules does this capstone design most directly combine?",
@@ -372,6 +380,8 @@ end case;`,
         "Module 22's clock domain crossing and Module 23's AXI4-Stream handshake, the sharing being a matter of interface rather than arithmetic",
       ],
       correct: 2,
+      explain:
+        "The capstone's control is Module 5's two-process FSM, its datapath is Module 10's multiply-accumulate, its widths follow Module 9's fixed-point reasoning, and its coefficients come from Module 11's FIR filter. It uses no clock domain crossing or AXI4-Stream handshake. It is the combination of all four, not just the FIR, that makes it a capstone.",
     },
     {
       q: "(Stretch) What's the most concrete, direct way to confirm this module's resource-sharing design actually uses fewer DSP48 slices than Module 11's parallel FIR for the same tap count?",
@@ -382,6 +392,8 @@ end case;`,
         "Count the lines of VHDL in each file, since one instantiated multiplier corresponds to one arithmetic statement in the source",
       ],
       correct: 2,
+      explain:
+        "Resource use is a property of the synthesised hardware, so the direct evidence is Vivado's post-synthesis utilisation report: the shared design should show about one DSP48, the parallel design about one per tap. Simulation time measures the simulator, not the hardware, and the line count of the source does not map to multipliers. The report is the evidence; the theory only predicts it.",
     },
   ],
 };

@@ -214,6 +214,8 @@ const M31: ModuleInput = {
         "The bit stream carries nothing marking where one word ends and the next begins — guess wrong by one bit and every byte is a blend of two real ones",
       ],
       correct: 3,
+      explain:
+        "A serial link delivers a continuous stream of bits, and nothing in the bits themselves says where each word starts. If the receiver's guess is one bit off, every word it assembles is made of the end of one real word and the start of the next. A comma is a special pattern the receiver can search for to find the true word boundary. Clock recovery and error detection are separate problems.",
     },
     {
       q: "What must be true of a comma pattern?",
@@ -224,6 +226,8 @@ const M31: ModuleInput = {
         "It must be identical on every link in a system, so that a receiver moved from one link to another does not need reconfiguring",
       ],
       correct: 1,
+      explain:
+        "The receiver aligns by searching the bit stream for the comma, so the comma must never appear anywhere else, either inside an encoded word or across the boundary between two words; otherwise the receiver would align to a false position. 8b/10b's coding ensures exactly this for its K28.5 comma, which is a large part of why it is used. A comma is sent occasionally, not in every byte, and an all-ones pattern carries no transitions at all.",
     },
     {
       q: "The transmitter sends LSB-first and the receiver assumes MSB-first. What do you see?",
@@ -234,6 +238,8 @@ const M31: ModuleInput = {
         "Intermittent errors whose rate rises with cable length, because the reversal shifts where in the eye the receiver samples each bit",
       ],
       correct: 0,
+      explain:
+        "Reversing the bit order changes each byte's value but nothing about the link's timing or framing, so it runs stably and delivers a steady stream of bytes, all bit-reversed. That looks like data corruption, but it is completely consistent and reproducible, which is the clue that it is a convention mismatch. It does not depend on cable length, and data arriving reliably wrong is not the same as a link failing to align.",
     },
     {
       q: "Why must the comma comparison use a variable holding this cycle's shift register?",
@@ -256,6 +262,8 @@ const M31: ModuleInput = {
         "They have been superseded on current parts, where the same function is reached through the transceiver wizard rather than by instantiating a primitive",
       ],
       correct: 2,
+      explain:
+        "OSERDES, ISERDES and ODDR are Xilinx device primitives: they need the vendor's simulation libraries and exist only for particular device families, so code using them no longer runs on other simulators or other parts. The course keeps its examples portable, so it models serialisation in plain VHDL and stops where vendor primitives would be needed, the same limit it accepts for synthesis. The primitives are not obsolete and can be used from VHDL.",
     },
     {
       q: "Why does the serialiser refuse a load while it is still shifting?",
@@ -266,6 +274,8 @@ const M31: ModuleInput = {
         "To keep the start-of-word strobe aligned to the clock, since a load part-way through would move the strobe off the boundary the receiver expects",
       ],
       correct: 1,
+      explain:
+        "If a new word were loaded while the previous one was still shifting out, the bits already sent would belong to the old word and the rest to the new one. The receiver would still count eight bits and assemble a byte, so the corruption would be invisible: a plausible but wrong value. Refusing the load until the word is complete guarantees that each word goes out whole. It is about data integrity, not power.",
     },
   ],
 };
