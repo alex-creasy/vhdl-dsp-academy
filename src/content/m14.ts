@@ -263,6 +263,8 @@ stage1: cordic_stage
         "It settles for an approximation of the rotation rather than computing it properly, and the error is absorbed by the gain factor",
       ],
       correct: 2,
+      explain:
+        "Each CORDIC stage rotates by the angle whose tangent is 2^-i, so the update x' = x - y·2^-i, y' = y + x·2^-i needs only a right shift by i and an add or subtract. Many such rotations, each either positive or negative, add up to any angle in range. It is not a lookup table of whole rotations, and the iteration is exact except for a constant magnitude scaling, which is the gain factor.",
     },
     {
       q: "What is the CORDIC 'gain factor', and why does it exist?",
@@ -273,6 +275,8 @@ stage1: cordic_stage
         "It is a property of the input vector's own magnitude, not of the iteration, so it varies from sample to sample and cannot be corrected in advance",
       ],
       correct: 2,
+      explain:
+        "Each shift-and-add stage is a rotation that also stretches the vector by sqrt(1 + 2^-2i), because the cos term was left out to avoid a multiply. Over all stages the stretch is a constant, about 1.647, that does not depend on the angle or the input, so it can be compensated once by pre-scaling the input or post-scaling the output by 1/1.647 ≈ 0.607. It appears in both rotation and vectoring mode, and it is part of the algorithm, not a mistake.",
     },
     {
       q: "Module 15 builds an integer square root directly. How does CORDIC get sqrt(i\u00b2 + q\u00b2) instead?",
@@ -295,6 +299,8 @@ stage1: cordic_stage
         "Hyperbolic functions — sinh and cosh, and through a follow-up trick log and square root — as well as plain linear multiply and divide",
       ],
       correct: 3,
+      explain:
+        "Change the recurrence slightly and the same shift-and-add structure works in other coordinate systems. In hyperbolic mode, with an atanh(2^-i) table, it computes sinh and cosh and, with a little extra work, ln, exp and square root; in linear mode it multiplies and divides. The circular mode is only one of three. It is not a format converter and it is not tied to the FFT.",
     },
   ],
 };

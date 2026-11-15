@@ -250,6 +250,8 @@ else
         "The voltage of the high state, the low state contributing nothing",
       ],
       correct: 2,
+      explain:
+        "A PWM output switches between two fixed levels in a fixed period, so its average over a period is the high level times the fraction of the period it is high, the duty cycle. At 25% duty with a 3.3 V high, the average is about 0.8 V, which a low-pass filter or slow load then sees. The counting direction and the number of periods elapsed do not change the average.",
     },
     {
       q: "What is the core structure of a basic PWM generator?",
@@ -260,6 +262,8 @@ else
         "A shift register clocked at the PWM frequency and a multiplexer selecting which of its taps reaches the pin",
       ],
       correct: 2,
+      explain:
+        "A counter runs from 0 to PERIOD−1 and wraps, and a comparator sets the output high while the count is below DUTY and low otherwise. So each period has DUTY clocks high and PERIOD − DUTY low, and changing DUTY changes the width directly. No FSM, filter or shift register is needed.",
     },
     {
       q: "At a fixed clock frequency, what happens to PWM resolution (distinct duty steps available) if you raise the PWM frequency?",
@@ -270,6 +274,8 @@ else
         "Resolution goes DOWN: raising the frequency lowers PERIOD, and resolution equals PERIOD exactly — a real trade-off, not an implementation artefact",
       ],
       correct: 3,
+      explain:
+        "With a fixed clock, the PWM period in clock cycles is PERIOD = fclk / fpwm, and the duty can only take whole numbers of cycles, so there are PERIOD distinct steps. Doubling the PWM frequency halves PERIOD and so halves the resolution: at 100 MHz, a 100 kHz PWM has 1000 steps but a 1 MHz PWM has only 100. This is a real trade-off, and the only way past it with a simple counter is a faster clock.",
     },
     {
       q: "What is a 'runt pulse' in the context of changing PWM duty cycle?",
@@ -280,6 +286,8 @@ else
         "A pulse that comes out longer than either the old or the new duty asks for, because the comparator misses its match and runs to the wrap",
       ],
       correct: 0,
+      explain:
+        "If DUTY changes while the counter is part-way through a period, the comparator switches to the new threshold immediately, so that period's high time is set partly by the old value and partly by the new. The result can be a pulse narrower than either value intended, a runt, or an extra brief pulse, which can upset a motor driver or power stage. It is caused by when DUTY is updated, not by any particular DUTY value.",
     },
     {
       q: "How does the glitchless design (Example 2) prevent a runt pulse?",
@@ -290,6 +298,8 @@ else
         "It refuses duty changes altogether once the counter is running, which is why the duty input is sampled only during reset in that example",
       ],
       correct: 1,
+      explain:
+        "The glitchless design keeps two registers: the duty value supplied from outside, and the one the comparator actually uses. The comparator's copy is updated only when the counter wraps, so a change made mid-period waits until the next period begins and every period is governed by a single duty value. It does not reset the counter, which would distort the period, and it does accept changes while running.",
     },
     {
       q: "(Stretch) The coursework's ramp generator uses its OWN independent counter rather than reading pwm_glitchless's internal one. Why does this still stay glitchless?",
@@ -300,6 +310,8 @@ else
         "Both counters share a clock, reset and PERIOD, so they wrap in lockstep — and the wraparound-gated latch inside pwm_glitchless is what actually prevents runts",
       ],
       correct: 3,
+      explain:
+        "Runt pulses are prevented by the latch inside pwm_glitchless, which only takes a new duty value at its own counter's wrap. However the ramp generator times its updates, they can only take effect at a period boundary. Since the ramp counter shares the same clock, reset and PERIOD, it also wraps at the same moments, which keeps the ramp aligned with the PWM periods, but the guarantee itself comes from the latch.",
     },
   ],
 };

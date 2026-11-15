@@ -265,6 +265,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "It can verify metastability provided the two clock periods are chosen to be very different, so that the sampling window is exercised at every offset",
       ],
       correct: 1,
+      explain:
+        "RTL simulation treats every flip-flop as ideal, so it can show that the synchroniser is wired correctly, that the handshake logic follows the protocol and that the bits arrive in order. It cannot show metastability, which is an analogue state between 0 and 1 that a two-value or nine-value digital simulator has no way to represent. Simulation is still worth doing for the logic; the metastability protection is shown by MTBF analysis and structure, not by running vectors.",
     },
     {
       q: "Why does a double-flop synchronizer need NO combinational logic between the two flip-flops?",
@@ -275,6 +277,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "It is a style preference rather than a functional requirement: the second flop resolves whatever it is given, so intervening logic changes nothing",
       ],
       correct: 0,
+      explain:
+        "The first flop may be metastable for part of a cycle, and its output may sit at an in-between voltage. If that output feeds logic, different gates or paths can read it differently, so the logic's outputs may be inconsistent or glitch, and the second flop may catch a value that does not correspond to any valid input. The second flop needs a clean, direct path to give the first as much time as possible to resolve. VHDL allows the logic; it is a functional requirement, not a language rule.",
     },
     {
       q: "Why can't a single-cycle pulse just be double-flopped directly, the way a level signal can?",
@@ -285,6 +289,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "Double-flopping is defined for buses only; a single bit has no companion to compare against and so cannot be resolved by the same technique",
       ],
       correct: 1,
+      explain:
+        "A double-flop synchroniser samples its input on destination clock edges. A pulse one source cycle long may sit entirely between two destination edges, especially if the destination clock is slower, so it is never sampled and the event is silently lost. A level stays put long enough to be sampled, so it is safe. The usual fixes are a toggle synchroniser or a handshake, which turn the event into a level; a third flop does not help.",
     },
     {
       q: "What goes wrong if you double-flop each bit of a multi-bit bus independently?",
@@ -295,6 +301,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "It only fails once the bus is wider than eight bits, at which point the skew between the first and last bit exceeds one destination clock period",
       ],
       correct: 0,
+      explain:
+        "Each bit's synchroniser resolves independently, so when the bus changes, some bits may be seen with their new value one cycle and others a cycle later. For that cycle the destination sees a word made of some old and some new bits, a value the source never held, such as 0111 turning into 1000 being read as 1111. It fails for any width of two bits or more. The fixes are Gray coding, a handshake with a stable bus, or a FIFO.",
     },
     {
       q: "What property does Gray coding give a value's binary representation that makes it useful for CDC?",
@@ -305,6 +313,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "It corrects any single-bit error introduced while crossing, because the coding is redundant enough for the receiving domain to detect and repair it",
       ],
       correct: 1,
+      explain:
+        "Consecutive Gray code values differ in exactly one bit, so when a counter steps by one only one synchronised bit is in doubt. Whichever way that bit resolves, the destination reads either the old value or the new one, never a third value that never existed. That is why FIFO pointers cross clock domains in Gray code. It does not save bits, compare magnitudes or correct errors.",
     },
     {
       q: "(Stretch) What does the ASYNC_REG attribute tell Vivado's synthesis and implementation tools about a synchronizer's flip-flops?",
@@ -315,6 +325,8 @@ pulse_out <= sync2 xor sync2_delayed;`,
         "To duplicate them automatically for redundancy, so that a flop caught mid-transition can be outvoted by the copies that resolved cleanly",
       ],
       correct: 1,
+      explain:
+        "ASYNC_REG marks flip-flops as a synchroniser chain, so Vivado places them as close together as it can (ideally in the same slice) to give the first as much time as possible to resolve, keeps them from being optimised into an SRL and stops simulation driving X on a timing violation. It does not exempt the path between the two flops from timing: that path is in one clock domain and must meet timing with as much slack as possible. The asynchronous path into the first flop is the one you constrain, with set_max_delay or set_clock_groups. So the marked option is right about placement but wrong about the timing exemption.",
     },
   ],
 };

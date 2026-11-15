@@ -245,6 +245,8 @@ const M25: ModuleInput = {
         "1 bit",
       ],
       correct: 2,
+      explain:
+        "QPSK has four constellation points, one in each quadrant, and log2(4) = 2, so each symbol carries 2 bits: one bit chooses the sign of I and the other the sign of Q. BPSK, with two points, carries 1 bit and 16-QAM, with sixteen, carries 4. The carrier frequency has nothing to do with the bits per symbol.",
     },
     {
       q: "Why is QPSK's constellation mapping Gray-coded (adjacent points differ by only 1 bit)?",
@@ -255,6 +257,8 @@ const M25: ModuleInput = {
         "If the receiver mistakes one phase for its nearest neighbour — much the likeliest error — that mistake costs one wrong bit rather than two",
       ],
       correct: 3,
+      explain:
+        "Noise most often pushes a received point into the neighbouring quadrant, not the opposite one. Gray coding labels the points so that neighbours differ in only one bit (00, 01, 11, 10 going round), so that common mistake costs one bit error rather than two. Only the diagonal, much less likely error costs two bits. It is about bit error rate, not regulations or carrier generation.",
     },
     {
       q: "Why does jumping instantly between constellation points (no pulse shaping) waste bandwidth?",
@@ -265,6 +269,8 @@ const M25: ModuleInput = {
         "The instant transition needs a faster sample clock than the receiver runs at, so the receiver has to oversample and widen its front end",
       ],
       correct: 1,
+      explain:
+        "A jump from one constellation point to another is a step in I and Q, and a step contains energy at all frequencies, falling off only slowly, so the transmitted spectrum is far wider than the symbol rate needs and spills into neighbouring channels. Pulse shaping smooths the transitions so the energy stays in the allocated band. A phase jump also changes I and Q abruptly, so constant envelope does not help, and the pulse-shaping filter is the cure, not something that happens anyway.",
     },
     {
       q: "The final I/Q-to-carrier modulation equation is tx[n] = I[n]*cos(...) - Q[n]*sin(...). What kind of computation is this?",
@@ -275,6 +281,8 @@ const M25: ModuleInput = {
         "Structurally a MAC — two multiplies combined with a subtract, exactly Module 10's building block",
       ],
       correct: 3,
+      explain:
+        "The modulator multiplies I by one carrier sample and Q by another and combines the two products with a subtraction, which is exactly a multiply-accumulate: two multiplies feeding an adder, Module 10's building block. The carrier samples are general sine and cosine values from a DDS, not powers of two, so it cannot be done with shifts or a comparison, and the products depend on data, so a single lookup table will not do it.",
     },
     {
       q: "Why does this module's coursework stop at the baseband I/Q stage rather than also building the final carrier-mixing step?",
@@ -285,6 +293,8 @@ const M25: ModuleInput = {
         "Verifying it by hand — pulse-shaped values against DDS carrier samples over many cycles — crosses into harder-to-check territory, the scoping choice M14 also made",
       ],
       correct: 3,
+      explain:
+        "Checking the baseband stage by hand is manageable: each pulse-shaped I or Q value is a short convolution. Adding the carrier mix means checking many cycles of products of pulse-shaped values against DDS samples, which can no longer reasonably be verified by hand, so the coursework stops where checking is still tractable, the same choice Module 14 made. The step is perfectly expressible in VHDL, and many real transmitters do mix digitally.",
     },
     {
       q: "(Stretch) What does the Nyquist ISI criterion require of a pulse-shaping filter, specifically?",
@@ -295,6 +305,8 @@ const M25: ModuleInput = {
         "That it occupy the widest bandwidth the channel allows, since a wider pulse in frequency is a narrower one in time and overlaps less",
       ],
       correct: 0,
+      explain:
+        "The Nyquist criterion requires the overall pulse to be 1 at its own symbol's sampling instant and exactly 0 at every other symbol's sampling instant. The pulses then overlap in time, which saves bandwidth, but at each sampling instant only one symbol contributes, so there is no intersymbol interference. Raised-cosine pulses are the usual family meeting it. It does not ask for maximum bandwidth or a specific short kernel.",
     },
   ],
 };

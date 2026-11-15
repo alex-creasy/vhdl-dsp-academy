@@ -337,6 +337,8 @@ const M18: ModuleInput = {
         "It does not grow at all: the FFT is magnitude-preserving, and any widening in a real core is headroom for the twiddle quantisation rather than for the signal",
       ],
       correct: 2,
+      explain:
+        "A twiddle has magnitude exactly 1, so W·B is as large as B and A + W·B can be twice the larger input: one bit of growth per butterfly stage, log2(N) bits in all. The bound is reached exactly, not just in theory: a full-scale DC input puts the sum of all N samples into bin 0, which is N times full scale. Rounding error is a separate, much smaller effect, and quantised twiddles are not what makes the values grow.",
     },
     {
       q: "Why do people say FFT IP cores are noisy?",
@@ -347,6 +349,8 @@ const M18: ModuleInput = {
         "Scale-every-stage is a common default and discards an LSB per stage — 16-bit input through a 1024-point transform arrives with about 6 bits of signal",
       ],
       correct: 3,
+      explain:
+        "Scaling every stage shifts right by one after each butterfly, which rules out overflow but throws away the bottom bit ten times in a 1024-point transform. A full-scale 16-bit impulse, for example, comes out as values around 2^5 in every bin, the 'about 6 bits' here; a tone gathered into one bin keeps more, but small and broadband inputs lose most of their precision. The core is doing what it was configured to do, so it is a configuration choice, not a defect; twiddle quantisation is real but far smaller.",
     },
     {
       q: "What does overflow inside an FFT look like on the output spectrum?",
@@ -357,6 +361,8 @@ const M18: ModuleInput = {
         "A raised noise floor across the whole spectrum, because the butterflies spread the error over every remaining stage — it looks like a poor ADC or a bad ground",
       ],
       correct: 3,
+      explain:
+        "A value that wraps in an early stage becomes a large error, and every remaining layer of butterflies mixes it into more outputs, so by the end it is spread across every bin. The spectrum shows a raised noise floor everywhere, which looks like a poor ADC or a bad ground rather than an arithmetic fault. A single spike would be easy to spot; the spread is what makes FFT overflow hard to diagnose, and why cores have an overflow flag.",
     },
     {
       q: "What is block floating point?",
@@ -391,6 +397,8 @@ const M18: ModuleInput = {
         "Because a converter always introduces a small frequency offset of its own, so a tone that is on-bin at the source is off-bin by the time it is sampled",
       ],
       correct: 1,
+      explain:
+        "A tone lands exactly on a bin only when its frequency is an exact multiple of fs/N, so that a whole number of cycles fits in the block. That happens naturally when the test signal is generated from the same clock and counter that samples it, which is what a testbench does. A real signal from outside has no reason to line up with the sampling clock, so in practice it falls between bins and shows leakage and scalloping.",
     },
     {
       q: "A Hann-windowed sine reads half its true amplitude. What's going on?",
@@ -401,6 +409,8 @@ const M18: ModuleInput = {
         "The window has genuinely attenuated the signal by 6 dB, and the measurement is correct — recovering the level needs a wider window, not a correction",
       ],
       correct: 2,
+      explain:
+        "Multiplying by a window scales every sample by a coefficient between 0 and 1, so a tone's peak bin is reduced by the window's average value, its coherent gain. For Hann that mean is 0.5, so a tone reads half its height (−6 dB) until you divide by 0.5. Scalloping is a different, smaller loss (at most about 1.4 dB for Hann) that depends on where the tone falls between bins; this one is the same for every tone.",
     },
     {
       q: "Why does an instrument measuring a tone's amplitude use a flat-top window?",
@@ -411,6 +421,8 @@ const M18: ModuleInput = {
         "It is the one window that needs no coherent-gain correction, because its coefficients average to exactly one over the length of the block",
       ],
       correct: 2,
+      explain:
+        "A flat-top window has an unusually flat main lobe, so a tone reads within about 0.01 dB of its true height whether it lands on a bin or halfway between two. A rectangular window can read up to 3.9 dB low, about 36%, depending on where the tone falls, which is useless for an amplitude measurement. The flat top pays with the widest main lobe of the common windows, and it still needs a coherent-gain correction; low sidelobes are not its distinguishing feature.",
     },
     {
       q: "Two tones are closer together than fs/N. Which window separates them?",
@@ -433,6 +445,8 @@ const M18: ModuleInput = {
         "It does not matter: the window coefficients are approximate to begin with, so a half-LSB difference in how they are applied is lost in that approximation",
       ],
       correct: 0,
+      explain:
+        "Truncating always rounds towards minus infinity, so each product is biased by about half an LSB in the same direction. A window's coefficients are all positive, so that bias does not average out across the block but adds up, giving a small DC offset that appears in bin 0. numeric_std does not require any rounding mode, and the coefficients' own accuracy does not hide a systematic bias.",
     },
     {
       q: "Your windowing block's counter wraps one sample early. What do you see downstream?",
@@ -443,6 +457,8 @@ const M18: ModuleInput = {
         "Nothing at all: the window is still applied to every sample, and the coefficient each sample receives differs from the intended one by less than an LSB",
       ],
       correct: 0,
+      explain:
+        "If the counter wraps a sample early, each block gets one coefficient out of place and the window no longer ends where it should, so each block boundary has a small step. A step contains every frequency, so its energy appears across all bins as a raised floor rather than a visible fault. The bin spacing does not change, because the FFT length is still N; the effect is subtle, not obviously broken, which is why it gets past a quick look.",
     },
     {
       q: "ENBW (equivalent noise bandwidth) tells you:",
@@ -453,6 +469,8 @@ const M18: ModuleInput = {
         "The highest frequency the transform can represent without aliasing, which is fs/2 for a real input and the full fs for a complex one",
       ],
       correct: 2,
+      explain:
+        "ENBW says how wide a rectangular filter collecting the same noise power would be, in bins; for Hann it is 1.5 bins, for rectangular 1. A bin's reading of broadband noise includes that much bandwidth, so to get noise density you divide by ENBW × fs/N. A tone falls in one bin and is corrected by coherent gain instead, which is why tones and noise need different corrections. Bin spacing and main-lobe width are related but different quantities.",
     },
   ],
 };

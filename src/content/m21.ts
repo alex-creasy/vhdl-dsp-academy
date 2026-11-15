@@ -297,6 +297,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "The same operation with the coefficients reversed — so a FIR filter with h[k] = p[N-1-k] IS a correlator, and no new structure is needed",
       ],
       correct: 3,
+      explain:
+        "Correlating x with a pattern p computes the sum of x[n+k]·p[k], and convolving with h computes the sum of x[n−k]·h[k]; reversing the pattern turns one into the other. So a FIR filter whose coefficients are the pattern time-reversed, h[k] = p[N−1−k], outputs the correlation, with the same delay line and multiply-add structure. No new hardware or frequency-domain transform is needed.",
     },
     {
       q: "In white noise, the filter that maximises SNR at the sampling instant is:",
@@ -307,6 +309,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "A lowpass filter at the symbol rate, which passes the whole signal while removing everything above the band the symbols can occupy",
       ],
       correct: 1,
+      explain:
+        "For a known signal in white noise, the filter with the highest output SNR at the sampling instant is the matched filter, whose impulse response is the signal itself reversed in time; this is a proof, not a rule of thumb. It works because the filter weights each instant by how much signal is there, adding signal coherently and noise incoherently. A bandpass or lowpass filter only matches the signal's spectrum, not its shape, and is never better.",
     },
     {
       q: "Why send a Barker code rather than a single pulse?",
@@ -317,6 +321,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "It halves the bandwidth the packet occupies, since a coded preamble varies more slowly than a single pulse of the same total duration",
       ],
       correct: 1,
+      explain:
+        "A single pulse correlates with itself to give one peak, but with noise and a received copy that is spread out, that peak is neither tall nor sharp. A Barker code of length N correlates with itself to give a peak of N with sidelobes of magnitude at most 1 everywhere else, so the detector has a tall, sharp peak and a clear time reference. Detection depends on the total energy sent, so the code is not a power saving; it is the sharp peak, far above every sidelobe, that a single pulse cannot give.",
     },
     {
       q: "A Barker-7 correlator contains how many multipliers?",
@@ -327,6 +333,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "Four, after exploiting the symmetry of the code, which lets three of the seven taps share a multiplier with their mirror partners",
       ],
       correct: 2,
+      explain:
+        "Each Barker coefficient is +1 or −1, so multiplying a sample by it means either adding the sample or subtracting it. The correlator is therefore seven additions and subtractions, with no multipliers or DSP blocks. Symmetry does not reduce the number of multipliers below zero, and a correlator runs at the full sample rate, one output per input.",
     },
     {
       q: "Why is the detection threshold a comparison rather than a test for exact equality with N?",
@@ -337,6 +345,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "Equality would work perfectly well; the comparison is simply easier to write and saves describing the exact peak value in the RTL",
       ],
       correct: 0,
+      explain:
+        "In simulation with ideal ±1 samples the peak is exactly N, but real samples come through a channel, a filter and an ADC, so they are scaled, noisy and never exactly ±1, and the peak is seldom an exact value. An equality test would almost never fire on real data. A threshold below the ideal peak and well above the sidelobes detects reliably. The choice is about real signals, not simulation speed or signedness.",
     },
     {
       q: "How does M31's comma detector differ from a matched filter?",
@@ -347,6 +357,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "M31's operates on a complex signal, where this module's correlator handles a real one and so cannot recover the carrier phase alongside the timing",
       ],
       correct: 0,
+      explain:
+        "M31's comma detector compares the incoming bits with a fixed pattern and fires only when every bit matches, which is correlation with a threshold of 'all N agree'. A single wrong bit makes it miss, so it is the most fragile detector there is; it works for SerDes because the bit error rate there is extremely low. A matched filter sums soft values and compares against a threshold that tolerates noise, so it is far more robust.",
     },
     {
       q: "What does a correlation peak give a receiver, beyond 'the packet is here'?",
@@ -357,6 +369,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "The data rate, because the width of the peak is set by the chip period and so reveals the rate at which the symbols that follow will arrive",
       ],
       correct: 0,
+      explain:
+        "The correlation peak carries more than presence: its height scales with the received signal's amplitude, so it estimates signal strength; interpolating between the samples either side of the peak locates the true instant to a fraction of a sample, giving timing offset; and with a complex correlation the phase of the peak gives the carrier phase. Channel sounding uses the same idea with a longer sequence, but that is a different measurement from a single peak.",
     },
     {
       q: "In the LMS update w[k] += mu\u00b7e[n]\u00b7x[n\u2212k], why is the input sample in the product?",
@@ -367,6 +381,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "It is a convention inherited from the derivation and has no functional significance; dropping it changes the convergence rate but not the result",
       ],
       correct: 0,
+      explain:
+        "The update is the gradient of the squared error with respect to each coefficient: e[n] times the sample that coefficient multiplied, x[n−k]. A tap that saw a large sample contributed a lot to the error and is corrected strongly; a tap that saw zero had no part in it and is left unchanged. Dropping x would move every coefficient by the same amount regardless of its effect. Normalising by input power is a different variant (NLMS) that divides by the power rather than multiplying by x.",
     },
     {
       q: "What bounds the LMS step size mu, and why is that awkward?",
@@ -377,6 +393,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "Nothing bounds it in practice: a larger step always converges faster, and the only cost is a noisier coefficient set once it has settled",
       ],
       correct: 2,
+      explain:
+        "LMS converges only if mu is below roughly 2 / (N × input power), so the safe step size depends on how loud the input is. A design tuned for a quiet input can become unstable and diverge when the signal level rises, which is why normalised LMS divides mu by a running estimate of input power. A larger step converges faster only up to that limit; beyond it, the filter blows up.",
     },
     {
       q: "A fixed-point LMS filter stops improving and its coefficients stop moving. What's the likely cause?",
@@ -399,6 +417,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "It applies only to real-valued signals, since the sign of a complex quantity is not defined, so a complex adaptive filter cannot use the shortcut",
       ],
       correct: 2,
+      explain:
+        "Sign-sign LMS replaces both e[n] and x[n−k] with their signs, so each update is just +mu or −mu, an increment or a decrement, and the multiplier in the update disappears. The price is that the update ignores how large the error is, so it converges more slowly and settles with more jitter. It does not converge faster or need a second coefficient set.",
     },
     {
       q: "What do equalisation, echo cancellation and noise cancellation have in common?",
@@ -409,6 +429,8 @@ w[k] = w[k] + mu * e[n] * x[n-k]  nudge each coefficient`,
         "Something you know, something you want, and a filter that closes the gap — which also makes an adaptive filter a control loop, with the stability questions that implies",
       ],
       correct: 3,
+      explain:
+        "Each has a reference you know (the transmitted signal, the far-end voice, the noise pick-up), a signal you want (the received data, the near-end voice, the clean signal) and an adaptive filter that drives the difference towards zero. Because that filter changes in response to its own error, it is a feedback control loop, and like any loop it can be too slow or unstable. None of them needs to work in the frequency domain, and only some need a training sequence.",
     },
   ],
 };

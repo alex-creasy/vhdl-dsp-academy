@@ -312,6 +312,8 @@ end process stage2;`,
         "It typically increases latency — results take more cycles to appear — in exchange for a higher clock frequency and unchanged or better throughput",
       ],
       correct: 3,
+      explain:
+        "Inserting registers shortens the longest combinational path, so the clock can run faster; the cost is that each result takes more cycles to come out, plus the registers themselves. Throughput stays at one result per cycle, and since cycles are shorter, results per second usually goes up. Pipelining does not reduce latency or resources, and the synthesised hardware is genuinely different, not just faster to simulate.",
     },
     {
       q: "Once a pipeline is full, what is its throughput compared to an equivalent unpipelined design?",
@@ -322,6 +324,8 @@ end process stage2;`,
         "Pipelining doubles throughput regardless of depth, since two results are in flight at any moment",
       ],
       correct: 1,
+      explain:
+        "Once the pipeline is full, a new result leaves on every cycle, just as with the unpipelined design, so throughput in results per cycle is unchanged; only latency, the delay for one particular result, has grown by the number of stages. Latency and throughput are different quantities, and only latency is stretched by depth. In practice pipelining also allows a faster clock, so throughput per second rises.",
     },
     {
       q: "Why does a control signal like `enable` need to be pipelined alongside the data, rather than just checked directly at the final stage?",
@@ -332,6 +336,8 @@ end process stage2;`,
         "VHDL requires every control input to be registered before use in a clocked process, so the delay line is a language rule rather than a design choice",
       ],
       correct: 1,
+      explain:
+        "Each value is in a different stage on every cycle, so the enable that applies to a value is the one that came in with it, several cycles ago. Checking `enable` directly at the last stage uses this cycle's enable on a value that entered under an older one, so values are dropped or accepted wrongly whenever enable changes. Carrying enable through a matching delay line keeps each one paired with its data; this is a design fact, not a language rule.",
     },
     {
       q: "In `entity mac_unit is generic (DATA_WIDTH : integer := 8; ...)`, what does `:= 8` mean?",
@@ -342,6 +348,8 @@ end process stage2;`,
         "DATA_WIDTH is fixed at 8 and an instance cannot override it without editing the entity",
       ],
       correct: 2,
+      explain:
+        "`:= 8` gives the generic a default value: an instance that does not mention DATA_WIDTH in its generic map gets 8, and one that writes `generic map (DATA_WIDTH => 16)` gets 16. It places no restriction on which values are legal and does not lock the value. A generic's value comes from the generic map, not the port map, and declaring one with a default is ordinary syntax.",
     },
     {
       q: "Why is a MAC's accumulator typically made very wide (e.g. real DSP48 accumulators are commonly 48 bits) rather than saturated every cycle like Module 9's adder?",
@@ -352,6 +360,8 @@ end process stage2;`,
         "There is no technical reason: 48 bits is a historical convention inherited from early DSP chips and carried forward for compatibility",
       ],
       correct: 0,
+      explain:
+        "An accumulator that adds N products, each up to 2^P, needs about P + log2(N) bits to never overflow, and a 48-bit accumulator after a 43-bit DSP48 product leaves five guard bits: room for 32 worst-case products in a row, and far more for real signals, which rarely sit at full scale. With that headroom there is nothing to check each cycle; you saturate or round once, at the output. numeric_std does not forbid saturation, and the 48 bits are a sizing choice, not a mere habit.",
     },
     {
       q: "(Stretch) What does a DSP48 slice's built-in pre-adder let you do, at effectively no extra resource cost over a plain multiply?",
@@ -362,6 +372,8 @@ end process stage2;`,
         "Replace the accumulator entirely, by folding the running sum into the multiplier's own partial-product tree",
       ],
       correct: 2,
+      explain:
+        "The DSP48's pre-adder computes (A + D) before the multiplier, so two samples that share a coefficient can be summed first and multiplied once. A symmetric FIR filter, where h[k] = h[N-1-k], uses this to halve its multipliers, and the add costs no fabric because the adder is already inside the slice. It has nothing to do with floating point, and it does not add pipeline stages to your own logic.",
     },
     {
       q: "You round each product back to the data width instead of accumulating at full width. What does a 32-tap filter lose?",

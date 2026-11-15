@@ -337,6 +337,8 @@ const M01: ModuleInput = {
         "The truth table of the function: one output bit per input combination",
       ],
       correct: 3,
+      explain:
+        "A k-input LUT is a tiny memory of 2^k bits, and configuration writes the function's truth table into it; the inputs act as the address that selects one bit. Nothing is executed or compiled at run time, so it is neither a stored program nor a copy of your source, and no gates are assembled at power-up: the same LUT becomes an AND or an XOR purely by what is written into it.",
     },
     {
       q: "Why does a function of more than six inputs cost you timing, not just area?",
@@ -347,6 +349,8 @@ const M01: ModuleInput = {
         "Wider functions need more configuration memory, which takes longer to load",
       ],
       correct: 2,
+      explain:
+        "A six-input LUT can hold any function of up to six inputs in one lookup, but a seventh input forces the synthesiser to split the function across several LUTs, with some feeding others. Each extra level adds a LUT delay plus the routing between LUTs, so logic depth turns directly into propagation delay on the path. It is not only an area cost, and the synthesiser keeps optimising above six inputs; it simply cannot fit the function in one level.",
     },
     {
       q: "Why is registering a result usually close to free on an FPGA?",
@@ -357,6 +361,8 @@ const M01: ModuleInput = {
         "It is not free: each register consumes a slice that logic could otherwise use",
       ],
       correct: 2,
+      explain:
+        "Each LUT in a slice has a flip-flop right next to it on a short dedicated connection, and that flip-flop is there whether you use it or not. Registering a LUT's output therefore costs no extra LUTs and very little routing. Flip-flops are not built from spare LUTs, nor do they live in block RAM; they are their own resource, and modern parts provide more of them than LUTs.",
     },
     {
       q: "Why are block RAM and DSP blocks hard silicon rather than built from fabric?",
@@ -367,6 +373,8 @@ const M01: ModuleInput = {
         "Their behaviour cannot be described in synthesisable VHDL, so it is fixed in advance",
       ],
       correct: 0,
+      explain:
+        "Memories and multipliers turn up in almost every design, and building them from LUTs would waste a lot of fabric and run slowly. Vendors therefore put dedicated block RAM and DSP circuits on the die. Both are perfectly describable in synthesisable VHDL; the synthesiser infers the hard block from ordinary code, so being impossible to describe is not the reason.",
     },
     {
       q: "What does an I/O bank constrain?",
@@ -377,6 +385,8 @@ const M01: ModuleInput = {
         "The number of differential pairs that can be formed from its pins",
       ],
       correct: 0,
+      explain:
+        "All the pins in a bank share one output supply (VCCO), and the output voltage of an I/O standard is set by that supply, so one bank cannot drive both 1.8 V and 3.3 V signalling. That is why pin planning starts with voltage: signals of different standards have to go in banks powered for them. Clock inputs, toggle rates and differential pairs are separate pin-level constraints, not what a bank fundamentally imposes.",
     },
     {
       q: "Your coursework builds a full adder from two LUTs. Why is that not how a real adder is implemented?",
@@ -387,6 +397,8 @@ const M01: ModuleInput = {
         "Two LUTs and their routing will not fit inside a single slice on most parts",
       ],
       correct: 0,
+      explain:
+        "The two-LUT adder is correct but slow, because the carry has to leave one LUT and travel through general routing to the next bit. Real devices have a dedicated carry chain (CARRY4 or CARRY8 on Xilinx) that ripples the carry between adjacent slices on hard-wired paths, much faster than the routing fabric, and synthesis maps `+` onto it automatically. The truth table does not grow with width, since each bit is still a small fixed function; it is the carry path that matters.",
     },
   ],
 };

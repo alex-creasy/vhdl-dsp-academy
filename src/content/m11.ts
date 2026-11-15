@@ -370,6 +370,8 @@ end process sum_proc;`,
         "The filter's coefficients (taps) — they are what determines the filter's behaviour",
       ],
       correct: 3,
+      explain:
+        "The h[k] are the coefficients, also called taps: the weight each delayed input sample gets in the sum. They set the filter's behaviour, whether low-pass, high-pass or band-pass, and the same hardware with different h becomes a different filter. The index k names which delayed sample a coefficient multiplies, but h[k] itself is the weight, not an index, a width or a cycle count.",
     },
     {
       q: "Why is it called a Finite Impulse Response filter specifically?",
@@ -380,6 +382,8 @@ end process sum_proc;`,
         "A single impulse affects the output for exactly N samples and then stops — unlike an IIR filter, whose feedback can ring on indefinitely",
       ],
       correct: 3,
+      explain:
+        "Feed an N-tap FIR filter a single impulse and the output is h[0], h[1], ... h[N-1] and then exactly zero, because the impulse has left the delay line and there is no feedback to bring it back. An IIR filter feeds its output back in, so one impulse can go on producing output indefinitely, in principle forever. The name is a precise technical description, and a FIR filter runs on a continuous stream with no flushing.",
     },
     {
       q: "What does `for i in 0 to NUM_TAPS-1 generate ... end generate;` actually do?",
@@ -390,6 +394,8 @@ end process sum_proc;`,
         "Produces random test vectors across the range of the loop variable, which is why it is normally seen wrapped around a stimulus process",
       ],
       correct: 0,
+      explain:
+        "A for-generate is unrolled during elaboration: it creates NUM_TAPS copies of whatever is inside it, so with 8 taps you get 8 multipliers, and with a different generic a different number. It is a structural statement that synthesis fully supports, which is its main purpose. A for loop inside a process is a different construct that describes behaviour within one process.",
     },
     {
       q: "Why does feeding a FIR filter a single impulse (one nonzero sample, rest zero) make for a useful testbench technique?",
@@ -400,6 +406,8 @@ end process sum_proc;`,
         "It exercises the clock and reset paths under the simplest possible stimulus, which is what makes it the standard first test for any clocked design",
       ],
       correct: 0,
+      explain:
+        "Convolving a single impulse of height A with h gives A·h[0], A·h[1], ... A·h[N-1], then zeros, so the output simply replays the coefficient list and checking it is a direct comparison, with no arithmetic by hand. It is equally useful for IIR filters, but it is especially clean for a FIR filter, where the response ends after N samples. Other inputs can be checked too, against a golden model; the impulse is simply the easiest.",
     },
     {
       q: "This module's examples widen the summing stage by a generous 'one extra bit per tap' rather than the tighter ceil(log2(NUM_TAPS)) bound. Why?",
@@ -410,6 +418,8 @@ end process sum_proc;`,
         "The tighter bound cannot be computed in VHDL, because log2 is not available at elaboration time and a generic cannot depend on a function call",
       ],
       correct: 2,
+      explain:
+        "Adding N values of the same width needs only ceil(log2 N) extra bits, but working that out in a generic needs math_real's log2 or a hand-written function, which distracts from the filter itself. One extra bit per tap is clearly enough and needs no explanation; the cost is a few unused high bits, which synthesis may well prune. log2 is available at elaboration time, on constants, so the tighter bound is perfectly possible; it is simply left out here for clarity.",
     },
     {
       q: "(Stretch) A FIR filter's coefficients are symmetric (h[0]=h[N-1], h[1]=h[N-2], etc). What optimization does this enable?",
@@ -420,6 +430,8 @@ end process sum_proc;`,
         "Halve the delay line, because a symmetric filter only needs to store the newer half of the samples and can mirror the rest on demand",
       ],
       correct: 1,
+      explain:
+        "With h[k] = h[N-1-k], the two samples that meet the same coefficient can be added first: h[k]·(x[n-k] + x[n-N+1+k]) costs one multiplier where there were two, so an N-tap filter needs about N/2. It is exactly the DSP48 pre-adder's purpose. The delay line still needs every sample, since both halves contribute different data, and the clock rate does not change.",
     },
     {
       q: "What's the difference between a filter's L1 and L2 norm, and why does it matter?",
@@ -430,6 +442,8 @@ end process sum_proc;`,
         "They are two names for the same quantity, and which one is quoted depends on whether the filter is described in the time or frequency domain",
       ],
       correct: 0,
+      explain:
+        "The L1 norm, sum of |h[k]|, is the gain when every input sample is at full scale with the same sign as its tap; it is the worst case, and sizing for it guarantees no overflow. The L2 norm, the square root of the sum of h[k]², is the RMS gain for white noise, so it describes what typical noise-like signals see. Both apply to any filter with an impulse response, and they are different numbers: L1 is always at least L2.",
     },
   ],
 };

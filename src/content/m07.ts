@@ -276,6 +276,8 @@ end process;`,
         "Whichever the simulator schedules first, so the result is not defined by the language",
       ],
       correct: 1,
+      explain:
+        "`ram` is a signal, so the write `ram(addr) <= din` is only scheduled and does not happen until the process suspends. The read `dout <= ram(addr)` in the same run of the process sees the array as it was before the edge, so it returns the old contents. Reading the new value immediately is how a variable behaves. Nothing here is non-deterministic: one process drives the whole array and signal update order is fixed by the language.",
     },
     {
       q: "Why can ieee.math_real's sin() appear in synthesisable code here?",
@@ -286,6 +288,8 @@ end process;`,
         "math_real is synthesisable whenever its result ends up in a fixed-width signal, which the table's std_logic_vector entries are",
       ],
       correct: 1,
+      explain:
+        "A function call in a constant's initial value is evaluated during elaboration, before synthesis maps any hardware, so `sin()` runs only in the tool, once per table entry, and the result is a fixed ROM. The circuit that runs just indexes that table. Synthesisers do not turn `sin()` into a CORDIC, and math_real is no more synthesisable in a signal expression than anywhere else; only the elaboration-time use is accepted, and that works in GHDL and Yosys too.",
     },
     {
       q: "Why can't a FIFO's read and write pointers alone distinguish full from empty?",
@@ -296,6 +300,8 @@ end process;`,
         "They can for power-of-two depths, where the wrap is free, but not for other depths, where the comparison needs a modulo the fabric cannot do",
       ],
       correct: 0,
+      explain:
+        "With one pointer for write and one for read, both an empty FIFO and a full one have them equal: empty because the reader has caught up with the writer, full because the writer has gone a whole lap and caught up with the reader from behind. The pointers alone carry no information about which happened. The usual fixes are an extra count, a full or empty flag, or pointers one bit wider than the address, whose top bit records the lap.",
     },
     {
       q: "Why is a sine table scaled by 2^(N-1) - 1 rather than 2^(N-1)?",
@@ -306,6 +312,8 @@ end process;`,
         "It keeps every entry below 0x80, which makes the ROM contents readable as plain hex and easy to diff against a reference table by eye",
       ],
       correct: 0,
+      explain:
+        "Eight-bit two's complement runs from -128 to +127, so a sine scaled by 128 wants +128 at its positive peak, a code that does not exist, while its negative peak of -128 fits. The positive peaks clip (or wrap to -128 with `to_signed`), and the table is no longer symmetric, which puts a small DC offset and distortion into it. Scaling by 127 keeps both peaks representable; it is not about downstream headroom or storage, since every entry still needs all eight bits.",
     },
     {
       q: "What goes wrong if the occupancy count is updated with two separate if-statements, one adding and one subtracting?",

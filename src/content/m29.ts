@@ -272,6 +272,8 @@ else
         "It applies to SCL only, the clock being the one line more than one device may hold, while SDA is driven push-pull by whichever end is sending",
       ],
       correct: 0,
+      explain:
+        "An open-drain output can only pull the wire low or let go of it; a pull-up resistor brings a released wire high. Because no device ever drives high, two devices driving at once cannot fight: if any one pulls low the line is low, otherwise it is high (a wired-AND). That is what lets any number of devices share SDA and SCL, and it applies to both lines, since slaves hold SCL low to stretch the clock.",
     },
     {
       q: "How does I2C signal a START condition?",
@@ -282,6 +284,8 @@ else
         "A dedicated start bit is sent first, in the manner of UART, after which the address and data bytes follow on the falling clock edges",
       ],
       correct: 2,
+      explain:
+        "In normal data transfer SDA only changes while SCL is low and must be stable while SCL is high. A START is the one deliberate exception: SDA falls while SCL is high, a transition that cannot occur in the middle of a transfer, so every device recognises it unambiguously. STOP is the mirror image, SDA rising while SCL is high. There is no separate start bit, as in UART.",
     },
     {
       q: "After the 8 address+R/W bits, what happens during the ACK bit specifically?",
@@ -292,6 +296,8 @@ else
         "The clock stops entirely at that point and does not resume until software on the master side has read and cleared the status register",
       ],
       correct: 1,
+      explain:
+        "For the ninth clock after the eight address and R/W bits, the master releases SDA (drives 'Z' in VHDL) and the addressed slave pulls it low to acknowledge. If no device answers, nothing pulls the line low and the pull-up makes it high, which is NACK. So for this one bit the direction of SDA reverses, on the same wire; there is no separate acknowledge line, and clock stretching is a different mechanism.",
     },
     {
       q: "Why is `if sda = '0' then ack<='1' else ack<='0';` correct, while `ack <= not sda;` is a bug?",
@@ -302,6 +308,8 @@ else
         "The `not` operator is not defined over std_logic at all, so the second form fails to compile once the signal is a resolved type",
       ],
       correct: 1,
+      explain:
+        "When nothing pulls SDA low, a simulation without a pull-up model leaves it at 'Z', and std_logic's `not 'Z'` is 'X', so `ack <= not sda` sets ack to 'X' on a NACK instead of 0. The explicit test `sda = '0'` is false for 'Z' (and for 'H' from a pull-up), so a released line correctly gives NACK. `not` is defined for std_logic and both compile; they just differ for values other than '0' and '1'.",
     },
     {
       q: "Why do this module's examples have the master generate SCL unconditionally, rather than making SCL open-drain too?",
@@ -312,6 +320,8 @@ else
         "An open-drain clock cannot be described in VHDL, because a signal driven to 'Z' by one process cannot also be a clock in another",
       ],
       correct: 2,
+      explain:
+        "In real I2C SCL is also open-drain, so a slave can hold it low to stretch the clock while it gets ready, and several masters can arbitrate for the bus. Modelling that needs more logic and harder testbenches, so the examples have the master drive SCL directly and leave out stretching and arbitration, keeping START, STOP and ACK the focus. An open-drain clock is easy to describe in VHDL; this is a scoping decision.",
     },
     {
       q: "(Stretch) What would happen if a DESELECTED slave's shift register still updated on every SCL edge in a naive I2C slave implementation, ignoring addressing entirely?",
@@ -322,6 +332,8 @@ else
         "It would shift in bits meant for a different device, since every slave shares the same SDA and SCL wires — the bug M28's chip-select discussion warned about",
       ],
       correct: 3,
+      explain:
+        "Every I2C slave sees the same SDA and SCL, and a transfer is meant only for the slave whose address matches. A slave that shifted on every SCL edge regardless of the address would collect the bytes sent to other devices, and could act on them or answer when it should be silent. It is the same bug as an SPI slave ignoring chip select. Arbitration resolves competing masters, not misbehaving slaves.",
     },
   ],
 };

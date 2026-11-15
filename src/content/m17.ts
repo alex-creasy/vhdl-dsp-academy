@@ -295,6 +295,8 @@ const M17: ModuleInput = {
         "Where the data comes from — continuous ADC samples suit a pipelined core, which needs no input buffer; data already in memory suits a memory-based one",
       ],
       correct: 3,
+      explain:
+        "A pipelined core accepts one sample per clock and streams results out, so it suits samples that arrive continuously from an ADC: no block has to be captured first. A memory-based core runs one butterfly over a stored block many times, so it suits data that is already sitting in a RAM and is much smaller. Speed and DSP count follow from that choice, but the deciding question is the shape of the data flow.",
     },
     {
       q: "A pipelined (R2SDF) core holds N\u22121 words in its delay lines. What does that buy, given a whole-block buffer is only N words?",
@@ -305,6 +307,8 @@ const M17: ModuleInput = {
         "The ability to handle sizes that are not powers of two, because the delay line length is set per stage rather than by the transform size",
       ],
       correct: 2,
+      explain:
+        "The R2SDF delay lines total N/2 + N/4 + ... + 1 = N - 1 words, only one word less than buffering a block, so there is no real memory saving. What it buys is that the core consumes a sample every clock and is always doing useful work, with no sample waiting for a block to fill, so latency is one block instead of two. Twiddle precision and non-power-of-two sizes are unaffected.",
     },
     {
       q: "What does radix-4 buy over radix-2?",
@@ -315,6 +319,8 @@ const M17: ModuleInput = {
         "Half as many stages, so fewer twiddle multiplies and fewer memory passes — and its internal twiddles are 1, \u2212j, \u22121, j, all free",
       ],
       correct: 3,
+      explain:
+        "A radix-4 stage does the work of two radix-2 stages, so a radix-4 FFT has half as many stages: fewer twiddle multiplies between stages and fewer passes through memory. Its internal factors are 1, -j, -1 and j, which are only swaps and negations, so the four-point combine itself is multiplier-free. It still needs power-of-four sizes (or a radix-2 stage to make up the difference), and accuracy is about the same.",
     },
     {
       q: "Why does a twiddle ROM only need to store an eighth of the circle?",
@@ -325,6 +331,8 @@ const M17: ModuleInput = {
         "Because an FFT only ever uses twiddle factors from the first octant; angles beyond 45\u00b0 belong to the inverse transform rather than the forward one",
       ],
       correct: 0,
+      explain:
+        "Every twiddle is a point on the unit circle, and the circle's symmetries map one eighth of it to all the rest: adding half a turn negates, adding a quarter turn swaps real and imaginary parts with a sign change, and reflecting about 45° swaps them again. Each of these is wiring and negation, so storing 0° to 45° is enough to generate the whole set. A full-size FFT does use twiddles all round the circle; it simply does not need to store them all.",
     },
     {
       q: "Why do twiddle factors need MORE bits than the data path?",
@@ -359,6 +367,8 @@ const M17: ModuleInput = {
         "It lets the core hold exactly N words rather than two buffers, and the reads and writes go to known paired addresses — which is what makes a two-bank scheme work",
       ],
       correct: 3,
+      explain:
+        "Because each butterfly writes its results back where it read its operands, a memory-based core needs exactly N words, not two N-word buffers, which halves its RAM. The read and write addresses also come in predictable pairs, so the RAM can be split into two banks that always hold one operand each, letting both be fetched in one cycle. In-place operation does not remove bit reversal or change the number of twiddles.",
     },
     {
       q: "How can an FFT-based convolution avoid any bit-reversal pass at all?",
@@ -369,6 +379,8 @@ const M17: ModuleInput = {
         "Use a radix-4 core, whose four-way decomposition leaves the output in natural order and so needs no reordering pass in either direction",
       ],
       correct: 1,
+      explain:
+        "A decimation-in-frequency FFT takes natural-order input and produces bit-reversed output; a decimation-in-time FFT takes bit-reversed input and produces natural output. For a convolution you multiply bin by bin, which does not care about order, so DIF forward, multiply, then DIT inverse returns to natural order with no reordering pass anywhere. Storing the twiddles reversed does not fix the data order, and radix-4 still needs its own digit reversal.",
     },
     {
       q: "The three-multiply complex multiply works because:",
@@ -379,6 +391,8 @@ const M17: ModuleInput = {
         "The bc term appears in both the real and imaginary results, so computing it once and cancelling it out of one is exact — the same idea as Karatsuba",
       ],
       correct: 3,
+      explain:
+        "With k1 = c(a + b) = ac + bc, k2 = a(d - c) = ad - ac and k3 = b(c + d) = bc + bd: k1 - k3 = ac - bd and k1 + k2 = ad + bc, which are exactly the real and imaginary parts. The shared product k1 is computed once, and its unwanted term cancels algebraically in each result, so the method is exact for any operands. It is the complex-number version of Karatsuba's trick; no approximation or unit-magnitude assumption is involved.",
     },
     {
       q: "You mis-pair the operands in a Karatsuba complex multiplier. What's the symptom?",
@@ -389,6 +403,8 @@ const M17: ModuleInput = {
         "Every result is obviously wrong from the first sample, because the shared sub-expression feeds both outputs and a mis-pairing corrupts both of them",
       ],
       correct: 1,
+      explain:
+        "With purely real inputs (b = d = 0), several of the terms that a mis-pairing confuses are zero, so a wrong formula can still give the right answer. As soon as both operands have imaginary parts, the error appears. In an FFT the first stage's twiddles are often trivial (1, or a swap), so it can pass while a later stage fails, pointing the debugging at the wrong stage. That is why the test cases need complex values on both operands.",
     },
   ],
 };

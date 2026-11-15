@@ -273,6 +273,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "There is no shared clock wire between the two ends — both sides agree a baud rate in advance and free-run their own timing from it",
       ],
       correct: 3,
+      explain:
+        "A UART line carries data only, with no clock wire. Each end runs its own clock, and both are set in advance to the same baud rate; the receiver resynchronises at each start bit and times the rest of the frame from its own clock. Asynchronous here means no shared clock; it says nothing about delivery guarantees or bit order, and a UART does carry one bit at a time, but that is what serial means.",
     },
     {
       q: "What is the correct UART frame shape used in this module?",
@@ -283,6 +285,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "A shared clock pulse, then the 8 data bits sent MSB-first",
       ],
       correct: 1,
+      explain:
+        "The idle line is high. A frame starts with a start bit that pulls the line low, then sends 8 data bits least significant bit first, then a stop bit that returns the line high, ready for the next frame. The start bit's falling edge is what the receiver detects to find the frame; putting it anywhere but first would leave nothing to mark the frame's beginning.",
     },
     {
       q: "Why does the receiver sample each data bit at its MIDPOINT rather than right at the start of the bit period?",
@@ -293,6 +297,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "Sampling at the start would read the bit before the transmitter had finished driving it, so the receiver would always be one bit period behind",
       ],
       correct: 2,
+      explain:
+        "The transmitter and receiver clocks differ slightly, so the receiver's sampling points drift relative to the bits across a frame. Sampling in the middle of each bit leaves half a bit of margin in each direction before the sample slides onto an edge, which is the most mismatch the link can tolerate, about 5% of clock mismatch in total over a 10-bit frame. Sampling at the start of each bit would leave almost no margin, so a tiny drift would read the previous bit.",
     },
     {
       q: "When the receiver detects a falling edge while idle and waits half a bit period, what is it actually checking at that point?",
@@ -303,6 +309,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "Whether the line is still low at the presumed start bit's midpoint — confirming a real start bit rather than a glitch, before committing to a whole frame",
       ],
       correct: 3,
+      explain:
+        "After a falling edge the receiver waits half a bit and checks that the line is still low. A real start bit lasts a full bit period, so it will be low; a short noise spike will have gone, and the receiver returns to idle instead of capturing a frame of rubbish. The half-bit wait also places every following sample in the middle of its bit, but that is not all it does. Parity and clock rate are not checked here.",
     },
     {
       q: "This module's examples use a small CLKS_PER_BIT generic (default 4) rather than a real value like 868 (100MHz/115200 baud). Why?",
@@ -313,6 +321,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "It keeps a whole frame to a few dozen clock edges — easy to simulate and trace by hand — using exactly the FSM structure a real baud divisor would",
       ],
       correct: 3,
+      explain:
+        "With CLKS_PER_BIT = 4, a whole ten-bit frame is about 40 clock edges, short enough to simulate quickly and follow edge by edge in the waveform. The FSM and counters are identical to those for 868, which is why the generic is there: change it at instantiation and the same code runs at a real baud rate. A wide counter is easily synthesisable, and UARTs routinely use divisors in the thousands.",
     },
     {
       q: "(Stretch) This module's uart_rx has no parity checking. If one data bit is corrupted in transit, what happens?",
@@ -323,6 +333,8 @@ if clk_count = CLKS_PER_BIT - 1 then
         "The receiver detects and corrects the error, because the start and stop bits together provide enough redundancy to locate a single flipped bit",
       ],
       correct: 2,
+      explain:
+        "Without parity, a flipped data bit simply reads as the other value: the framing is still correct, the start and stop bits are still in place, so the receiver assembles the wrong byte and pulses rx_valid as usual. Nothing in the frame can detect the error. A parity bit would catch any single-bit error, but neither start nor stop bit carries information about the data, so neither can detect or correct it.",
     },
   ],
 };

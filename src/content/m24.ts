@@ -249,6 +249,8 @@ end process;`,
         "How much the phase accumulator increments each cycle — a bigger increment wraps round faster, which produces a higher output frequency",
       ],
       correct: 3,
+      explain:
+        "A DDS adds a fixed increment to a phase accumulator every clock, and the top bits of the accumulator index the sine table. Each time the accumulator wraps, one output cycle is complete, so the output frequency is fout = increment × fclk / 2^N for an N-bit accumulator. A larger increment wraps sooner and gives a higher frequency, without changing the clock or the table. The table only sets how finely each cycle is sampled.",
     },
     {
       q: "What makes an LFSR 'maximal-length'?",
@@ -259,6 +261,8 @@ end process;`,
         "It computes its feedback with a multiplier rather than an XOR chain, which is what lengthens the cycle beyond a plain shift register's",
       ],
       correct: 2,
+      explain:
+        "An N-bit LFSR has 2^N states, but one of them, all zeros, is stuck (see the next question), leaving 2^N − 1. With tap positions chosen from a primitive polynomial, the register steps through every one of those states once before repeating, which is the longest sequence possible: maximal length. It is pseudo-random, entirely determined by the seed, and it uses XOR feedback, not a multiplier; register width only sets how long the maximum is.",
     },
     {
       q: "Why must an LFSR's seed (and reset value) always be nonzero?",
@@ -269,6 +273,8 @@ end process;`,
         "It is a style convention inherited from the reference designs, and a zero seed works correctly on any LFSR with more than one tap",
       ],
       correct: 2,
+      explain:
+        "The feedback is an XOR of some register bits, and XOR of all zeros is zero, so from the all-zero state the next state is again all zeros and the register never leaves it. A zero seed or reset value therefore produces a constant 0 output for ever, not a delayed start. Any non-zero seed lies on the main cycle. (An XNOR LFSR has the all-ones state as its lock-up state instead.) VHDL itself allows any initial value.",
     },
     {
       q: "What's the relationship between CORDIC (Module 14) and DDS+LUT (this module) for generating sin/cos values?",
@@ -279,6 +285,8 @@ end process;`,
         "CORDIC is strictly the better of the two in every case, and a lookup table survives only in designs written before CORDIC was widely understood",
       ],
       correct: 0,
+      explain:
+        "Both generate sin and cos for a phase: a DDS reads them from a table addressed by the phase, and CORDIC computes them by shift-and-add rotations, both from the same phase accumulator. The table is simple and fast but costs memory that grows with precision, while CORDIC needs almost no storage (a short angle table) at the cost of one stage of latency per bit of precision. Each produces both outputs, and neither is better in every case.",
     },
     {
       q: "Why does the coursework subtract 8 from the LFSR's 4-bit output before adding it to the sine sample?",
@@ -289,6 +297,8 @@ end process;`,
         "It serves no real purpose and could be removed without changing anything, since the noise is symmetric about its own mean either way",
       ],
       correct: 2,
+      explain:
+        "The LFSR's four bits, read as unsigned, range from 0 to 15 with a mean of about 7.5, so adding them directly to the sine would shift the whole waveform up by about 7.5 LSB as well as adding noise. Subtracting 8 maps the range to −8 to +7, centred near zero, so the noise has almost no DC component. It is not an encoding conversion or a scaling; it is the offset that the unsigned noise would otherwise introduce.",
     },
     {
       q: "(Stretch) Why do real DDS designs use a phase accumulator considerably wider than the sine lookup table's own address width?",
@@ -299,6 +309,8 @@ end process;`,
         "A wider accumulator gives finer frequency resolution without a faster clock, at the cost of phase-truncation spurs in the output spectrum",
       ],
       correct: 3,
+      explain:
+        "The frequency step of a DDS is fclk / 2^N, so each extra accumulator bit halves it; a 32-bit accumulator at 100 MHz gives steps of about 0.023 Hz with no change of clock. Only the top bits address the table, so the table stays small. Discarding the lower phase bits is a periodic phase error, which shows up as spurs in the output spectrum; dithering or a larger table reduces them. The extra bits are phase, not amplitude, and the table does not shrink because of them.",
     },
   ],
 };
