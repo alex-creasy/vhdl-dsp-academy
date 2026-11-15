@@ -135,15 +135,27 @@ def _resolve_work_dir():
     somewhere outside the synced tree. On Windows %LOCALAPPDATA% is the
     natural home.
     """
+    def usable(raw):
+        # A variable that does not exist on this machine is left in
+        # place by expandvars, not removed. "%LOCALAPPDATA%\\waveform"
+        # on Linux therefore became a directory literally named
+        # %LOCALAPPDATA%\waveform inside the repo -- and got committed.
+        # An unexpanded variable means the setting was written for a
+        # different machine, so ignore it rather than obey it.
+        p = os.path.expanduser(os.path.expandvars(raw))
+        if "%" in p or "$" in p:
+            return None
+        return os.path.abspath(p)
+
     env = os.environ.get("WAVEFORM_WORK_DIR")
-    if env:
-        return os.path.abspath(os.path.expanduser(os.path.expandvars(env)))
+    if env and usable(env):
+        return usable(env)
     if os.path.exists(CONFIG_PATH):
         try:
             cfg = json.load(open(CONFIG_PATH, encoding="utf-8"))
             p = cfg.get("work_dir")
-            if p:
-                return os.path.abspath(os.path.expanduser(os.path.expandvars(p)))
+            if p and usable(p):
+                return usable(p)
         except Exception:
             pass
     return os.path.join(ROOT, ".sim_work")
