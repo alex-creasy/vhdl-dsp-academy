@@ -1,0 +1,101 @@
+# CI for Waveform.
+#
+# Three jobs, each answering one question:
+#
+#   checks         Do the content, the app and the helper hold together?
+#                  npm run check (all 18 suites) and tools/test_server.py,
+#                  once without dist/ and once with it, because the helper
+#                  serves differently in the two cases.
+#   ghdl-linux     Does every example, worked exercise and reference
+#                  solution still compile and pass on a real simulator?
+#   ghdl-windows   The same, through the Windows .bat path the course is
+#                  actually used with, on the GHDL build the author uses
+#                  (MSYS2 UCRT64, mcode backend).
+#
+# Vivado cannot run here (vendor licence, 100 GB install), so it stays a
+# local check. GHDL is the only simulator CI can prove anything about.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (npm run check, helper tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: npm run check (every suite, every failure reported)
+        run: npm run check
+      - name: Helper tests, no build (the clean-clone case)
+        run: python tools/test_server.py
+      - name: Build the page
+        run: npm run build
+      - name: Helper tests, with dist/ (the release case)
+        run: python tools/test_server.py
+
+  ghdl-linux:
+    name: GHDL sweep (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WAVEFORM_VIVADO_SETTINGS: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install GHDL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghdl
+          ghdl --version
+      - name: Examples and worked exercises
+        run: python tools/waveform_server.py --run-all --backend ghdl
+      - name: Reference solutions
+        run: python tools/waveform_server.py --run-all --solutions --backend ghdl
+
+  ghdl-windows:
+    name: GHDL sweep (Windows, MSYS2 UCRT64 mcode)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      WAVEFORM_VIVADO_SETTINGS: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-ghdl-mcode
+      - name: Locate GHDL
+        shell: msys2 {0}
+        run: |
+          ghdl --version
+          echo "WAVEFORM_GHDL=$(cygpath -w "$(command -v ghdl)")" >> "$GITHUB_ENV"
+      - name: Examples and worked exercises
+        run: python tools/waveform_server.py --run-all --backend ghdl
+      - name: Reference solutions
+        run: python tools/waveform_server.py --run-all --solutions --backend ghdl
