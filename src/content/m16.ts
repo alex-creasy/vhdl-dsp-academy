@@ -505,6 +505,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "True — it trades a little accuracy for a large speed-up, which is why a direct DFT is still used where precision matters more than throughput",
       ],
       correct: 2,
+      explain:
+        "The FFT computes exactly the same sum as the direct DFT; it only rearranges the arithmetic so that shared partial sums are computed once, cutting the work from N² to about N·log2(N) operations. Mathematically the answer is identical for any size. In fixed point it is usually more accurate, because each output passes through about log2(N) roundings instead of N. The speed is gained without trading away accuracy.",
     },
     {
       q: "What is a butterfly?",
@@ -515,6 +517,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "A way of plotting a spectrum in which positive and negative frequencies are drawn as mirrored wings about the centre bin",
       ],
       correct: 1,
+      explain:
+        "A radix-2 butterfly takes two values A and B and outputs A + W·B and A - W·B, where W is a twiddle factor; it is named for the crossing lines in the usual diagram. An N-point FFT is log2(N) layers of N/2 butterflies. It is not a window function, an error correction step or a plotting style.",
     },
     {
       q: "Why do the inputs to an FFT network appear in the order 0, 4, 2, 6, 1, 5, 3, 7?",
@@ -525,6 +529,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "It spreads the memory accesses evenly across the RAM banks, which is what lets both operands of a butterfly be fetched in the same cycle",
       ],
       correct: 2,
+      explain:
+        "Decimation in time splits the input into even and odd samples, then splits each half again, and so on; each split sorts by the next bit up, starting from the least significant. After log2(N) splits each input's position is its index with the bits reversed: 1 = 001 becomes 100 = 4, so input 4 sits second, and so on. Any other order would need different butterflies, so it is not an arbitrary convention.",
     },
     {
       q: "Multiplying a complex value (re, im) by \u2212j gives:",
@@ -535,6 +541,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "(\u2212im, re) — a swap and a negate on the other component, which is the quarter turn in the opposite direction",
       ],
       correct: 0,
+      explain:
+        "(re + j·im)·(-j) = -j·re - j²·im = im - j·re, so the result is (im, -re): swap the two parts and negate the new imaginary part. In hardware that is crossed wires and a negation, no multiplier. Multiplying by +j would give (-im, re), the quarter turn the other way, and (re, -im) is the conjugate, which is a reflection, not a rotation.",
     },
     {
       q: "A 4-point FFT needs no multiplier. At what point does that stop being true, and why?",
@@ -545,6 +553,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "It never stops being true: every twiddle factor is a power of j, so an FFT of any size can be built from swaps, negations and adds",
       ],
       correct: 2,
+      explain:
+        "Up to 4 points, every twiddle factor is a power of -j: 1, -j, -1 and j, all of which are swaps and negations. An 8-point FFT also needs W¹ = e^(-jπ/4) = 0.7071 - 0.7071j, and its parts are irrational, so they must be quantised to a fixed-point constant and genuinely multiplied. Larger sizes need more such factors, so the claim that twiddles are always powers of j is false from N = 8 on.",
     },
     {
       q: "In one sentence, what is a single DFT bin?",
@@ -567,6 +577,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "It is a mathematical convention carried over from continuous-time analysis and has no practical consequence for a real-valued input signal",
       ],
       correct: 2,
+      explain:
+        "Correlating a signal against cos(ωn) measures only its cosine component at ω; a sine at the same frequency correlates to zero, so a pure tone could be present and invisible depending on its phase. Correlating against e^(-jωn) = cos(ωn) - j·sin(ωn) measures both at once, as the real and imaginary parts, so the magnitude reveals the tone whatever its phase. It is the phase problem, not speed or convention, that forces the complex form.",
     },
     {
       q: "\"Exploit symmetry in the twiddle factors\" means, concretely:",
@@ -577,6 +589,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "The twiddle factors are symmetric about the real axis, so only half of them have to be stored and the rest are read out conjugated",
       ],
       correct: 0,
+      explain:
+        "Twiddle factors repeat and flip: W^(k+N) = W^k, and W^(k+N/2) = -W^k, so the product W·B is used once added and once subtracted. That is why a butterfly computes A + W·B and A - W·B with a single multiply. Conjugate symmetry of a real input's output is a separate, real saving, but it is not what the FFT's speed-up comes from.",
     },
     {
       q: "Why can an FFT work in place, with no second buffer?",
@@ -587,6 +601,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "Because bit-reversed addressing visits each location exactly once per layer, so a value is never read again after the cycle in which it is overwritten",
       ],
       correct: 0,
+      explain:
+        "Each butterfly reads two values, computes two results from them and writes the results back to the same two locations, and no other butterfly in that layer needs the old values. So the transform can overwrite its own data layer by layer in one N-word memory. That is why a memory-based FFT core is a RAM plus one butterfly unit and an address generator. It is not secretly ping-ponging; bit reversal concerns the order of inputs, not why overwriting is safe.",
     },
     {
       q: "What's the difference between decimation in time and decimation in frequency?",
@@ -597,6 +613,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "DIT requires a power-of-two length whereas DIF works for any length, which is what makes DIF the usual choice for arbitrary block sizes",
       ],
       correct: 0,
+      explain:
+        "Decimation in time splits the input samples by parity, so its input is in bit-reversed order and its output is natural; decimation in frequency splits the output bins, so its input is natural and its output is bit-reversed. Both do the same number of operations and are equally exact. A DIF transform followed by a DIT inverse therefore hands over data in exactly the order the second wants, so neither needs a reordering pass.",
     },
     {
       q: "A complex multiply can be done with three real multiplies instead of four. When is that worth doing on an FPGA?",
@@ -607,6 +625,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "Always, since fewer arithmetic operations is strictly better and the two additional additions are absorbed into the DSP slice's own adder",
       ],
       correct: 2,
+      explain:
+        "Karatsuba's form computes the complex product with three real multiplies and five adds, against four multiplies and two adds, so it gives up a multiplier for extra adders. That is a win when DSP blocks are the scarce resource and LUTs are spare, and a loss when LUTs are scarce. Note that the option slightly undercounts the cost: it is three extra adds, not two (or one, if the twiddle's pre-adds are precomputed). It is exact, not numerically worse, and not always better.",
     },
     {
       q: "How much does reversing an address bus cost in hardware?",
@@ -641,6 +661,8 @@ So (re, im) becomes (im, -re): a swap and a negate.`,
         "Because the design has a corner-case bug at zero input, which is why the testbench uses a step rather than an impulse for its main check",
       ],
       correct: 2,
+      explain:
+        "A single impulse contains every frequency equally: each DFT bin is the sum of x[n]·W^(nk), and with only x[0] = 1 non-zero, every bin is W^0 = 1. This is the frequency-domain view of Module 11's result, where an impulse into a FIR filter read out its coefficients, and the flat spectrum is what an impulse looks like. The DFT of an impulse is well defined, and the result is correct, not a bug.",
     },
   ],
 };

@@ -206,6 +206,8 @@ const M15: ModuleInput = {
         "Division is not defined for std_logic_vector, and numeric_std only provides it for the integer types, which are not synthesisable in a port",
       ],
       correct: 1,
+      explain:
+        "Long division decides one quotient bit at a time, and each decision depends on the remainder left by the previous one: you cannot choose the second bit until you know whether the first subtraction happened. That makes it a chain of dependent subtract-and-compare steps, which hardware has to do either over several cycles or as one very long combinational path. A multiplier's partial products are all independent, so they can be summed in parallel; that is the difference. Signedness and the fabric's primitives are not the reason.",
     },
     {
       q: "Which division does NOT need a multi-cycle sequence?",
@@ -216,6 +218,8 @@ const M15: ModuleInput = {
         "Division by a runtime value that happens to be small, because the restoring loop exits as soon as the remainder falls below it",
       ],
       correct: 1,
+      explain:
+        "Dividing by 2^k is a right shift by k bits, which is only wiring, so it takes no cycles. Dividing by a fixed constant can usually be turned into multiplying by a precomputed reciprocal and shifting, which is a single multiply. Neither needs the sequential long-division loop; it is a runtime divisor whose value is unknown in advance that forces the multi-cycle form, however small its value happens to be.",
     },
     {
       q: "Why does the working remainder in the divider need WIDTH+1 bits?",
@@ -226,6 +230,8 @@ const M15: ModuleInput = {
         "After shifting in a new dividend bit it can approach twice the divisor before the subtract brings it back — truncating goes wrong only on large operands",
       ],
       correct: 3,
+      explain:
+        "In restoring division the remainder is kept smaller than the divisor, but each step first shifts it left and brings in the next dividend bit, giving 2r + bit, which can be almost twice the divisor. For a WIDTH-bit divisor, that intermediate needs WIDTH + 1 bits before the trial subtraction brings it back below the divisor. With only WIDTH bits the top bit is lost on large operands, which is why the error is easy to miss in tests that use only small values.",
     },
     {
       q: "Why does square root consume two input bits per step rather than one?",
@@ -236,6 +242,8 @@ const M15: ModuleInput = {
         "It is an arbitrary choice in this implementation; consuming one bit per step also works and is what the textbook version does",
       ],
       correct: 0,
+      explain:
+        "A number with 2k bits has a square root with k bits, so a 16-bit input gives an 8-bit root. Each step decides one bit of the root, and it has to take in two bits of the input to do so: appending a bit to the root multiplies its square by four, which is two input bits. One bit per step is not just a slower version of the same thing; it would not line up with the root's bits at all.",
     },
     {
       q: "Where does the trial value (root << 2) | 1 come from?",
@@ -246,6 +254,8 @@ const M15: ModuleInput = {
         "It is an empirical constant that happens to work for the operand widths used here and would need retuning for a wider input",
       ],
       correct: 2,
+      explain:
+        "Appending a 1 bit to the partial root r gives 2r + 1, and (2r + 1)² - (2r)² = 4r + 1. Since the remainder has been shifted left by two bits, 4r + 1 is exactly the amount to subtract to test whether the next root bit is 1, and 4r + 1 is (r << 2) | 1, a shift and a fixed bit set. This is the same identity as (r+1)² = r² + 2r + 1 at the doubled scale. It needs no table or multiplier and works at any width.",
     },
     {
       q: "Why do both testbenches wait for `done` rather than a fixed number of clocks?",
@@ -256,6 +266,8 @@ const M15: ModuleInput = {
         "Because latency in simulation does not match latency in hardware, so any fixed count that passes in the testbench would fail on the real device",
       ],
       correct: 0,
+      explain:
+        "A sequential divider or square root may take a different number of cycles depending on its inputs or design, and a different count is not a bug. A design that never asserts `done` is, so the testbench waits on `done` and also counts cycles as a guard, failing if it gives up. A fixed delay would build one design's latency into the test and fail a correct design that takes longer, or pass one that sampled too early.",
     },
   ],
 };

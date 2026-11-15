@@ -349,6 +349,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "It is inherently more accurate, because the integrator stages carry full precision and nothing is ever rounded on the way through",
       ],
       correct: 2,
+      explain:
+        "A CIC filter is built from integrators (running sums) and combs (differences), so it needs only adders, subtractors and registers, with no coefficient multiplies at all. A FIR filter for a large rate change needs many taps and a multiply per tap, so the saving grows with the ratio. The price is a fixed sinc-shaped response with passband droop, which is why the CIC does not beat a FIR on response quality; it is still a clocked design.",
     },
     {
       q: "An individual CIC integrator stage, on its own, is structurally identical to which earlier example in this course?",
@@ -359,6 +361,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "Module 5's Moore FSM, whose output depends only on the stored state",
       ],
       correct: 0,
+      explain:
+        "A CIC integrator computes y[n] = y[n-1] + x[n], a running sum with a feedback gain of exactly 1: Module 12's unstable accumulator, which grows without limit on a constant input. The saturating adder clamps and has no feedback, and the FIR filter has no feedback at all. The CIC uses that unbounded accumulator deliberately, which is what the next question is about.",
     },
     {
       q: "Why is it acceptable for individual CIC integrator stages to be unbounded, given Module 12 flagged exactly this as dangerous?",
@@ -369,6 +373,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "The growth does not matter because a CIC integrator is combinational rather than clocked, so nothing is retained between samples for it to accumulate into",
       ],
       correct: 2,
+      explain:
+        "Each integrator does grow without limit, but each is matched by a comb (a difference) after the rate change, and the difference of two samples of a running sum is a finite sum of inputs, whose size is bounded. As long as the registers are wide enough and use ordinary wrapping two's-complement arithmetic, the overflows inside the integrators cancel exactly in the combs, so the output is right. Saturating the integrators would break that cancellation, which is why production designs do not.",
     },
     {
       q: "What does the 'boxcar equivalence' say about a single-stage (N=1) CIC decimator?",
@@ -379,6 +385,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "It is mathematically identical to a plain R-point sum of consecutive input samples — a useful independent way to check the design is correct",
       ],
       correct: 3,
+      explain:
+        "With N = 1 and differential delay 1, the integrator keeps a running sum S and the comb after decimation by R outputs S[mR] - S[(m-1)R], which is exactly the sum of the last R input samples. That boxcar sum is easy to compute directly in a testbench, so it gives an independent check of the CIC's output. It holds for any R and for decimation; it is a mathematical identity, not a naming convention.",
     },
     {
       q: "In the coursework, why is `new_integrator` declared as a variable rather than a signal?",
@@ -389,6 +397,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "A process containing an if/else structure may only assign to variables, since a signal assignment inside a branch would give the signal two drivers",
       ],
       correct: 2,
+      explain:
+        "In the same process run, the comb needs the integrator's NEW value, the one including this cycle's input. A signal assigned in a process still reads its old value until the process suspends, so computing the comb from `integrator` would use a value one sample stale. A variable takes its new value at once, so the comb sees it. Signals can be of type signed, and assigning a signal inside an if branch does not create two drivers.",
     },
     {
       q: "(Stretch) Why do real CIC decimator designs often follow the CIC stage with a short compensation FIR filter?",
@@ -399,6 +409,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "To flatten the CIC's characteristic sinc^N passband droop, which gets worse with higher order N and higher decimation ratios",
       ],
       correct: 3,
+      explain:
+        "A CIC's response is a sinc^N shape, which droops across the passband, and the droop is steeper for higher order N and larger decimation ratio R. A short FIR at the low output rate, with a rising response that is roughly the inverse of the droop, flattens the passband again, and it is cheap because it runs after decimation. The CIC itself already changes the rate; the FIR is there to correct its response, not to discard samples.",
     },
     {
       q: "Why must a CIC integrator use wrapping arithmetic rather than a saturating adder?",
@@ -421,6 +433,8 @@ y_s <= resize(x_s, DATA_WIDTH+1) - resize(x_prev, DATA_WIDTH+1);`,
         "It cannot be worked out in advance; the accumulator is sized by experiment, widening it until a full-scale sweep stops overflowing",
       ],
       correct: 2,
+      explain:
+        "A CIC with N stages, decimation R and differential delay 1 has a DC gain of R^N, so it needs N·log2(R) extra bits to hold the worst case. Here that is 4 × log2(64) = 4 × 6 = 24 bits beyond the input width. Each integrator can grow far more than one bit, since it is an unbounded running sum, and the combs bring the growth back only for the output value, not for the registers inside, which all need the full width.",
     },
   ],
 };
