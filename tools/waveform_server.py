@@ -1768,6 +1768,31 @@ def show_journal(limit, want_key=None):
     return 0
 
 
+class HelperServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that refuses to share its port on Windows.
+
+    http.server sets SO_REUSEADDR. On Linux that only lets a restart skip
+    TIME_WAIT; on Windows it lets a SECOND process bind a port another is
+    already listening on. Double-clicking the desktop shortcut twice
+    therefore started two helpers on one port, each receiving some of the
+    requests -- found by the test for exactly that case, which expected
+    the second launch to fail to bind and it never did.
+    """
+    allow_reuse_address = not IS_WINDOWS
+    daemon_threads = True
+
+
+def _helper_already_running(port):
+    """True if a Waveform helper (not some other program) answers on port."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/api/ping" % port, timeout=3) as r:
+            return r.status == 200 and json.load(r).get("ok") is True \
+                and "WaveformHelper" in (r.headers.get("Server") or "")
+    except Exception:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser(description="Local helper for the Waveform VHDL & DSP Academy app.")
     ap.add_argument("--port", type=int, default=8756)
@@ -1857,8 +1882,17 @@ def main():
     print("=" * 66)
 
     try:
-        httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+        httpd = HelperServer(("127.0.0.1", args.port), Handler)
     except OSError as e:
+        # The commonest cause by far is this helper, already running: the
+        # desktop shortcut double-clicked twice, or a window left open
+        # behind others. Then the right response is to open the app, not
+        # to show an error and wait for a key press.
+        if _helper_already_running(args.port):
+            print("\nWaveform is already running on port %d -- opening it." % args.port)
+            if not args.no_browser:
+                webbrowser.open(url)
+            return 0
         print("\nCould not bind port %d: %s" % (args.port, e))
         print("Something else may already be using it — try:  --port 8757")
         return 1

@@ -56,11 +56,16 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-RUNTIME_TOOLS = {"waveform_server.py", "vhdl_lint.py"}
+RUNTIME_TOOLS = {"waveform_server.py", "vhdl_lint.py", "make_shortcuts.ps1", "waveform.ico"}
 TOP_LEVEL = [
-    "visuals.js", "README.md", "LICENSE", "THIRD_PARTY.md",
-    "start_waveform.bat", "check_python.bat", "run_all.bat", "run_test.bat",
+    "START_HERE.txt", "visuals.js", "README.md", "LICENSE", "THIRD_PARTY.md",
+    "start_waveform.bat", "make_desktop_shortcut.bat", "check_python.bat",
+    "run_all.bat", "run_test.bat",
 ]
+# Without these a recipient has no way in: refuse rather than ship a zip
+# that opens to a folder of files and no instructions.
+REQUIRED = ["START_HERE.txt", "start_waveform.bat", "make_desktop_shortcut.bat",
+            "tools/waveform_server.py", "tools/make_shortcuts.ps1"]
 # From git, like modules/: the manifest has to describe the shipped files.
 COMMITTED_TREES = ["modules", "common", "exercises.json"]
 SKIP_SUFFIX = (".orig", ".discarded", ".pyc", ".log", ".jou", ".wdb", ".vcd", ".ghw")
@@ -181,6 +186,8 @@ def collect():
                 for l in check_bundle_is_committed(dist_files)]
     problems += ["exercises.json names a file the zip lacks: " + m
                  for m in check_manifest(shipped)]
+    names = {rel for rel, _ in out}
+    problems += ["missing from the zip: " + r for r in REQUIRED if r not in names]
     return out, notes, problems
 
 

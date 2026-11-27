@@ -50,6 +50,18 @@ for %%R in ("C:\Xilinx\Vivado" "D:\Xilinx\Vivado" "C:\Program Files\Xilinx\Vivad
 )
 if defined PYEXE goto found
 
+REM Newer AMD installers put the version first: C:\AMDDesignTools\<ver>\Vivado
+for %%R in ("C:\AMDDesignTools" "D:\AMDDesignTools") do (
+  if exist "%%~R\*" (
+    for /f "delims=" %%V in ('dir /b /ad /o-n "%%~R" 2^>nul') do (
+      for /f "delims=" %%P in ('dir /b /ad "%%~R\%%V\Vivado\tps\win64\python*" 2^>nul') do (
+        if not defined PYEXE call :try_path "%%~R\%%V\Vivado\tps\win64\%%P\python.exe"
+      )
+    )
+  )
+)
+if defined PYEXE goto found
+
 REM ---- 3. give up, with genuinely useful advice ------------------------
 echo.
 echo   ============================================================
@@ -69,9 +81,9 @@ echo.
 echo      C^) Point this script at any python.exe you already have:
 echo         edit the top of this file, see FINDING PYTHON.
 echo.
-echo    You do NOT need the helper to use the app. Open index.html and
-echo    everything works except the in-app RUN buttons -- and you can
-echo    still run any testbench by double-clicking run_test.bat.
+echo    The app is served by this helper, so it needs Python to open.
+echo    Without Python you can still run any testbench by
+echo    double-clicking run_test.bat ^(that one needs Vivado^).
 echo.
 pause
 exit /b 1

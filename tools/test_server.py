@@ -474,6 +474,23 @@ def test_request_guard():
     check("helper still answers afterwards", get_status("/api/ping") == 200)
 
 
+def test_second_launch(env):
+    """Double-clicking the desktop shortcut while the helper runs.
+
+    The second process cannot bind the port. It must notice that the thing
+    holding the port is this helper, say so and exit cleanly -- not print
+    "could not bind" and wait for a key press in a console window.
+    """
+    print("\n[4h] a second launch finds the running helper")
+    r = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
+         "--port", str(PORT), "--no-browser"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+    check("exits cleanly", r.returncode == 0, (r.returncode, r.stdout[-200:]))
+    check("says it is already running", "already running" in r.stdout, r.stdout[-200:])
+    check("the first helper is unaffected", get_status("/api/ping") == 200)
+
+
 def test_vivado_newest():
     print("\n[6c] the newest Vivado wins, by version not by path")
     import importlib.util
@@ -1641,6 +1658,7 @@ def main():
         test_progress_endpoint()
         test_manifest_reload()
         test_request_guard()
+        test_second_launch(env)
 
         print("\n[5] verdict parsing")
         r = post({"key": "coursework_m03"})

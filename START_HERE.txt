@@ -1,0 +1,87 @@
+WAVEFORM -- VHDL & DSP ACADEMY
+==============================
+
+A self-study course in VHDL-2008 and digital signal processing on FPGAs:
+33 modules, each with theory, interactive diagrams, worked examples,
+coursework with a self-checking testbench, and a quiz. It runs in your
+web browser, entirely on your own computer.
+
+
+WHAT YOU NEED (Windows)
+-----------------------
+
+1. Python 3.
+   https://www.python.org/downloads/ -- during setup, TICK
+   "Add python.exe to PATH". (If Vivado is installed, its own Python is
+   found automatically and you can skip this.)
+
+2. A VHDL simulator, to run the exercises. GHDL is free and small.
+   Open "Command Prompt" or "PowerShell" and type:
+
+       winget install ghdl.ghdl.ucrt64.mcode
+
+   If you already have AMD/Xilinx Vivado, that works too and is found
+   automatically.
+
+Without a simulator the course still opens and everything except the
+RUN buttons works.
+
+
+FIRST TIME
+----------
+
+1. Unzip this folder somewhere you can write to, for example
+   Documents\Waveform. Not "Program Files" -- the course saves your
+   coursework into this folder.
+
+2. Double-click  make_desktop_shortcut.bat  once. It puts a "Waveform"
+   icon on your Desktop and in the Start menu.
+
+3. Double-click the Waveform icon. A black console window opens and the
+   course opens in your browser. Leave the console window open while you
+   work; closing it stops Waveform. Double-clicking the icon again while
+   it is running just reopens the course.
+
+
+WHERE YOUR WORK IS KEPT
+-----------------------
+
+* Coursework you edit in the app is saved into the .vhd files under
+  modules\...\coursework\ in this folder.
+* Your progress (ticks, quiz answers) is kept by the browser and copied
+  to progress.json in this folder.
+
+When a NEW VERSION arrives, unzip it into a NEW folder -- do not unzip it
+over this one, or your coursework will be overwritten. Then copy
+progress.json and any coursework files you have edited across from the
+old folder, and run make_desktop_shortcut.bat in the new folder.
+
+
+IF SOMETHING DOES NOT WORK
+--------------------------
+
+* "No working Python could be found": double-click check_python.bat
+  for a report of what is on your machine.
+
+* The RUN buttons say no simulator was found, though you installed GHDL:
+  close Waveform and start it again. If that is not enough, sign out of
+  Windows and back in (a fresh install only reaches programs started
+  afterwards). As a last resort, create a file called
+  waveform_config.json in this folder containing the full path, e.g.
+
+      { "ghdl": "C:\\path\\to\\ghdl.exe" }
+
+* With GHDL, a state machine's "state" signal does not appear in the
+  in-app waveform (the file format has no place for it). Module 5
+  explains this and what to do instead.
+
+
+macOS / Linux
+-------------
+
+Install Python 3 and GHDL (brew install ghdl, or apt install ghdl), then
+in a terminal in this folder run
+
+    python3 tools/waveform_server.py
+
+and the course opens in your browser.
