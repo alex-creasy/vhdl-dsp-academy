@@ -33,9 +33,16 @@ else — no Node, no build step. A release is made with `npm run release`,
 which builds the page into `dist/` and zips it with the VHDL and the
 helper; see §3.6.
 
-> `start_waveform.bat` serves the *built* page from `dist/`. In a fresh
-> clone there is no `dist/` yet, and the helper says so rather than
-> showing a blank page — run `npm run build` once, or use `npm run dev`.
+> `start_waveform.bat` serves the *built* page from `dist/`. In a
+> development checkout (one where `npm install` has been run) it rebuilds
+> `dist/` first whenever a page source or `.vhd` file is newer than the
+> build — so after a `git pull` the desktop shortcut opens the current
+> course, at the cost of about 15 seconds that once. Without `npm install`
+> and no `dist/`, the helper says so rather than showing a blank page.
+>
+> **Desktop shortcut:** double-click `make_desktop_shortcut.bat` once. It
+> puts a Waveform icon on the Desktop and in the Start menu pointing at
+> *this* folder; run it again if you move the folder.
 > (For several months it did show a blank page: the helper served the
 > TypeScript source to the browser, and this README recommended it.)
 

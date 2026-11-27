@@ -484,11 +484,49 @@ def test_second_launch(env):
     print("\n[4h] a second launch finds the running helper")
     r = subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
-         "--port", str(PORT), "--no-browser"],
+         "--port", str(PORT), "--no-browser", "--no-rebuild"],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
     check("exits cleanly", r.returncode == 0, (r.returncode, r.stdout[-200:]))
     check("says it is already running", "already running" in r.stdout, r.stdout[-200:])
     check("the first helper is unaffected", get_status("/api/ping") == 200)
+
+
+def test_build_staleness():
+    print("\n[6e] a development checkout notices a stale build")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ws_stale", os.path.join(ROOT, "tools", "waveform_server.py"))
+    ws = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ws)
+    tmp = tempfile.mkdtemp(prefix="waveform_stale_")
+    try:
+        def touch(rel, t):
+            p = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w").write("x")
+            os.utime(p, (t, t))
+        now = time.time()
+        touch("src/app.tsx", now - 100)
+        touch("modules/01-x/coursework/a.vhd", now - 100)
+        touch("modules/01-x/coursework/a.vhd.orig", now)       # not an input
+        check("a release (no package.json) is never rebuilt", ws.build_stale_reason(tmp) is None)
+        touch("package.json", now - 100)
+        check("...nor a checkout without node_modules", ws.build_stale_reason(tmp) is None)
+        touch("node_modules/.bin/vite", now - 100)
+        check("no dist/ -> build", ws.build_stale_reason(tmp) == "there is no build yet",
+              ws.build_stale_reason(tmp))
+        touch("dist/index.html", now - 50)
+        check("a build newer than every input is current", ws.build_stale_reason(tmp) is None,
+              ws.build_stale_reason(tmp))
+        touch("src/content/m01.ts", now)
+        check("an edited content file makes it stale",
+              ws.build_stale_reason(tmp) == "src/content/m01.ts changed", ws.build_stale_reason(tmp))
+        touch("dist/index.html", now + 10)
+        touch("modules/01-x/coursework/a.vhd", now + 20)
+        check("an edited .vhd makes it stale (listings are inlined)",
+              "a.vhd changed" in (ws.build_stale_reason(tmp) or ""), ws.build_stale_reason(tmp))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def test_vivado_newest():
@@ -854,7 +892,7 @@ def test_ghdl_end_to_end(mock_dir):
 
     proc = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
-         "--port", str(port), "--no-browser",
+         "--port", str(port), "--no-browser", "--no-rebuild",
          "--backend", "ghdl", "--ghdl", os.path.join(mock_dir, MOCK_GHDL)],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
@@ -1600,7 +1638,7 @@ def main():
     print("Starting helper on port %d with a mock toolchain...\n" % PORT)
     proc = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
-         "--port", str(PORT), "--no-browser"],
+         "--port", str(PORT), "--no-browser", "--no-rebuild"],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     try:
@@ -1676,7 +1714,7 @@ def main():
         env["MOCK_MODE"] = "fail"
         proc = subprocess.Popen(
             [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
-             "--port", str(PORT), "--no-browser"],
+             "--port", str(PORT), "--no-browser", "--no-rebuild"],
             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(40):
             time.sleep(0.25)
@@ -1690,7 +1728,7 @@ def main():
         env["MOCK_MODE"] = "crash"
         proc = subprocess.Popen(
             [sys.executable, os.path.join(ROOT, "tools", "waveform_server.py"),
-             "--port", str(PORT), "--no-browser"],
+             "--port", str(PORT), "--no-browser", "--no-rebuild"],
             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(40):
             time.sleep(0.25)
@@ -1728,6 +1766,7 @@ def main():
     test_sim_route_is_as_narrow_as_the_rest()
     test_built_app_is_served()
     test_vivado_newest()
+    test_build_staleness()
     test_runs_are_serialised()
 
     print("\n%s" % ("All server tests passed." if not failures

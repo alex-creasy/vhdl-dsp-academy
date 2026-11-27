@@ -1768,6 +1768,71 @@ def show_journal(limit, want_key=None):
     return 0
 
 
+# ----------------------------------------------------------------------------
+# Keeping dist/ current in a development checkout
+# ----------------------------------------------------------------------------
+#
+# This helper serves the BUILT page. In a release that is fixed. In the
+# author's own checkout it goes stale: after a `git pull`, or after editing
+# content, the desktop shortcut would keep opening yesterday's course, with
+# nothing on screen to say so. So, when this is a development checkout (it
+# has package.json and an installed vite) and any page source is newer than
+# dist/index.html, rebuild once before serving. A release has neither, so
+# nothing here runs there.
+
+BUILD_INPUTS = ["src", "modules", "index.html", "visuals.js", "styles.css",
+                "vite.config.ts", "package.json"]
+
+
+def _vite_installed(root):
+    bin_dir = os.path.join(root, "node_modules", ".bin")
+    return any(os.path.exists(os.path.join(bin_dir, n)) for n in ("vite", "vite.cmd"))
+
+
+def build_stale_reason(root=None):
+    """Why dist/ needs rebuilding, or None if it does not (or cannot be)."""
+    root = root or ROOT
+    if not (os.path.isfile(os.path.join(root, "package.json")) and _vite_installed(root)):
+        return None                                  # a release, or no npm install
+    built = os.path.join(root, "dist", "index.html")
+    if not os.path.isfile(built):
+        return "there is no build yet"
+    t = os.path.getmtime(built)
+    for rel in BUILD_INPUTS:
+        p = os.path.join(root, rel)
+        if os.path.isfile(p):
+            if os.path.getmtime(p) > t:
+                return "%s changed" % rel
+            continue
+        for base, _dirs, names in os.walk(p):
+            for n in names:
+                if rel == "modules" and not n.endswith(".vhd"):
+                    continue
+                if os.path.getmtime(os.path.join(base, n)) > t:
+                    return "%s changed" % os.path.relpath(os.path.join(base, n), root).replace("\\", "/")
+    return None
+
+
+def rebuild_if_stale():
+    why = build_stale_reason()
+    if not why:
+        return
+    npm = (shutil.which("npm.cmd") if IS_WINDOWS else None) or shutil.which("npm")
+    if not npm:
+        print(" The page sources are newer than dist/ (%s), but npm was not found;" % why)
+        print(" serving the existing build. Run `npm run build` to update it.")
+        return
+    print(" Rebuilding the page first (%s) -- about 15 seconds..." % why)
+    r = subprocess.run([npm, "run", "build", "--silent"], cwd=ROOT,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        print(" The build FAILED, so the previous build is served. Last lines:")
+        for line in (r.stderr or "").strip().splitlines()[-8:]:
+            print("   " + line)
+    else:
+        print(" Rebuilt.")
+
+
 class HelperServer(ThreadingHTTPServer):
     """ThreadingHTTPServer that refuses to share its port on Windows.
 
@@ -1829,6 +1894,9 @@ def main():
     ap.add_argument("--skeletons", action="store_true",
                     help="with --run-all, include coursework skeletons (they are "
                          "meant to fail until you fill them in)")
+    ap.add_argument("--no-rebuild", action="store_true",
+                    help="in a development checkout, serve dist/ as it is even "
+                         "if the sources are newer")
     args = ap.parse_args()
 
     if not os.path.exists(EXERCISES_PATH):
@@ -1852,6 +1920,8 @@ def main():
                        waveform=args.waveform, solutions=args.solutions)
 
     url = "http://127.0.0.1:%d/" % args.port
+    if not args.no_rebuild and not _helper_already_running(args.port):
+        rebuild_if_stale()
     print("=" * 66)
     print(" Waveform — VHDL & DSP Academy : local helper")
     print("=" * 66)
